@@ -1,7 +1,9 @@
 // The same host page with the application rendered straight into the page (no shadow root):
 // records what its rules do to the host and what the host's rules do to it.
 // Usage: node spike/probe-light.mjs <chromium|webkit> <outDir>
-import { chromium, webkit } from '@playwright/test'
+// SPIKE_PLAYWRIGHT names another Playwright install (a path to its index.mjs) when a newer
+// pair of engines than this checkout's own is wanted.
+const { chromium, webkit } = await import(process.env.SPIKE_PLAYWRIGHT || '@playwright/test')
 import fs from 'fs'
 const [engine, outDir] = process.argv.slice(2)
 fs.mkdirSync(outDir, { recursive: true })

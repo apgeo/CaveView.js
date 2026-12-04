@@ -1,7 +1,9 @@
 // Probes the phone-width layout of the application inside a shadow root: once in a narrow
 // browser window, once in a narrow container on a wide page.
 // Usage: node spike/probe-narrow.mjs <chromium|webkit> <outDir> [--viewport=600x900] [--size=normal|narrow]
-import { chromium, webkit } from '@playwright/test'
+// SPIKE_PLAYWRIGHT names another Playwright install (a path to its index.mjs) when a newer
+// pair of engines than this checkout's own is wanted.
+const { chromium, webkit } = await import(process.env.SPIKE_PLAYWRIGHT || '@playwright/test')
 import fs from 'fs'
 
 const [engine, outDir, ...flags] = process.argv.slice(2)

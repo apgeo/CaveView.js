@@ -1,7 +1,9 @@
 // Probes the host test page (spike/shadow.html) in one engine and writes what it measured.
 // Usage: node spike/probe.mjs <chromium|webkit> <outDir> [--load=param|button] [--hostile=0|1] [--fonts=doc|none]
 // Nothing here asserts: every check is recorded in results.json, and pictures are taken to be looked at.
-import { chromium, webkit } from '@playwright/test'
+// SPIKE_PLAYWRIGHT names another Playwright install (a path to its index.mjs) when a newer
+// pair of engines than this checkout's own is wanted.
+const { chromium, webkit } = await import(process.env.SPIKE_PLAYWRIGHT || '@playwright/test')
 import fs from 'fs'
 
 const [engine, outDir, ...flags] = process.argv.slice(2)
