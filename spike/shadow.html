@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Host page with two viewers</title>
+    <!-- A host page written to break an embedded viewer: an antd-like reset plus aggressive rules. -->
+    <style id="hostile-sheet" media="all">
+      *, *::before, *::after { box-sizing: content-box; font: 20px serif; --cv-bg: red; --cv-text: lime; --cv-primary: magenta; }
+      html, body { margin: 0; padding: 0; }
+      div { position: relative; z-index: 1; }
+      canvas { width: 10px !important; height: 10px !important; }
+      button { all: unset; }
+      input, select, textarea, label { all: unset; outline: 5px solid magenta; }
+      span, p, li { letter-spacing: 6px; text-transform: uppercase; }
+      svg { display: none !important; }
+      [class*="btn"], [class*="tool"] { background: magenta !important; color: yellow !important; }
+      .viewer-shell, .topbar, .welcome-main, .loading-screen, .viewer-body { display: none !important; }
+      dialog { display: none !important; }
+      h1, h2, h3, ul, li { margin: 2em; }
+      a { color: red; }
+      img { max-width: 5px; }
+      .material-symbols-outlined { font-family: serif !important; }
+    </style>
+    <style id="host-layout">
+      /* The host's own layout; written with ids so the hostile rules above do not undo it. */
+      #host-header { height: 110px; background: #dbeafe; padding: 10px 20px; }
+      #host-row { display: flex; gap: 20px; padding: 20px; align-items: flex-start; }
+      #host-text { width: 260px; height: 420px; overflow: auto; background: #fef9c3; padding: 10px; flex: none; }
+      #host-viewers { flex: none; text-align: right; line-height: 3; color: purple; word-spacing: 12px; text-indent: 40px; }
+      .viewer-host { width: 1120px; height: 640px; border: 3px solid #16a34a; }
+      body.narrow .viewer-host { width: 420px; }
+      #host-footer { padding: 20px; background: #dcfce7; }
+    </style>
+  </head>
+  <body>
+    <div id="host-header">
+      <h1 id="host-title">Host page</h1>
+      <span id="host-status">not mounted</span>
+    </div>
+    <div id="host-row">
+      <div id="host-text"></div>
+      <div id="host-viewers">
+        <p id="host-para-a">Paragraph above the first viewer</p>
+        <div id="viewer-a" class="viewer-host"></div>
+        <p id="host-para-b">Paragraph between the viewers</p>
+        <div id="viewer-b" class="viewer-host"></div>
+      </div>
+    </div>
+    <div id="host-footer">
+      <!-- Elements that carry the viewer's own class names and tags: its rules must not reach them. -->
+      <div id="probe-app" class="app">app</div>
+      <div id="probe-welcome" class="welcome-probe logo-title cad-card btn-demo">names</div>
+      <div id="probe-sidebar" class="sidebar-scrollable-body nav-item station-detail-card">sidebar</div>
+      <input id="host-input" type="text" value="" />
+      <input id="host-file" type="file" />
+      <input id="host-range" type="range" />
+      <button id="host-button" class="btn-open">Host button</button>
+      <span id="host-icon" class="material-symbols-outlined">settings</span>
+      <p id="host-para-c">Footer paragraph</p>
+    </div>
+    <script type="module" src="./shadow.tsx"></script>
+  </body>
+</html>
