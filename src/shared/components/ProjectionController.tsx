@@ -3,6 +3,7 @@ import { useThree, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import gsap from 'gsap'
 import type { ParsedCave, ViewPreset } from '@shared/types'
+import { instanceEvents } from '@shared/utils/instanceRoot'
 
 export interface ProjectionControllerProps {
   projection: 'perspective' | 'orthographic'
@@ -218,8 +219,14 @@ export function ProjectionController({ projection, cave, controlsRef }: Projecti
       })
     }
 
+    // The canvas knows which instance it belongs to: its root node is that instance's shadow root.
+    const events = instanceEvents(get().gl.domElement)
     window.addEventListener('cave-set-view', handleSetView)
-    return () => window.removeEventListener('cave-set-view', handleSetView)
+    if (events !== window) events.addEventListener('cave-set-view', handleSetView)
+    return () => {
+      window.removeEventListener('cave-set-view', handleSetView)
+      if (events !== window) events.removeEventListener('cave-set-view', handleSetView)
+    }
   }, [cave, camera, get, contextControls, controlsRef, size, invalidate])
 
   return null

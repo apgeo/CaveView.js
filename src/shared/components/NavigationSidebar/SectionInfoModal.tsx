@@ -127,7 +127,7 @@ export function SectionInfoModal({ doc, lang, onClose, onOpenHelp }: SectionInfo
         </div>
 
         {/* Content */}
-        <div style={{ padding: '16px', maxHeight: '70vh', overflowY: 'auto' }}>
+        <div style={{ padding: '16px', maxHeight: '70cqh', overflowY: 'auto' }}>
           <p
             style={{
               fontSize: '11.5px',

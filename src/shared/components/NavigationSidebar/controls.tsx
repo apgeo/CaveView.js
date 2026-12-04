@@ -149,7 +149,7 @@ export const ColorPicker = ({ value, onChange, label, t, style }: { value: strin
   useEffect(() => {
     if (!isOpen) return
     const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setIsOpen(false)
+      if (containerRef.current && !e.composedPath().includes(containerRef.current)) setIsOpen(false)
     }
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)

@@ -1,4 +1,5 @@
 import { NavigationSidebar } from '@shared/components/NavigationSidebar/NavigationSidebar';
+import { eventOrigin, instanceEvents, instanceRoot } from '@shared/utils/instanceRoot'
 import { ViewerToolbar } from '@shared/components/ViewerToolbar'
 import { ProjectSection } from '@shared/components/NavigationSidebar/ProjectSection';
 import { ViewSection } from '@shared/components/NavigationSidebar/ViewSection';
@@ -423,7 +424,7 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
   return (
     <div className="station-detail-card" role="region" aria-label={headerTitle} style={{
       position: 'fixed', left: defaultLeft + posOffset.x, top: defaultTop + posOffset.y, zIndex: 200, minWidth: 300, maxWidth: 360,
-      maxHeight: 'calc(100dvh - 112px)', overflowY: 'auto',
+      maxHeight: 'calc(100cqh - 112px)', overflowY: 'auto',
       background: 'linear-gradient(135deg,rgba(8,15,35,.97),rgba(15,25,50,.97))',
       border: stations.length === 3 ? '1px solid rgba(192,132,252,.5)' : '1px solid rgba(79,195,247,.35)',
       borderRadius: 14, padding: '16px 18px',
@@ -1056,7 +1057,9 @@ export default function App() {
 
   const toggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {})
+      const root = instanceRoot(appRef.current)
+      const target = root instanceof ShadowRoot ? root.host : document.documentElement
+      target.requestFullscreen().catch(() => {})
     } else {
       document.exitFullscreen().catch(() => {})
     }
@@ -1516,8 +1519,9 @@ export default function App() {
 
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName)) return
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(eventOrigin(e)?.tagName ?? '')) return
       if (e.ctrlKey || e.altKey || e.metaKey) return
+      const events = instanceEvents(appRef.current)
 
       if (e.key === 'o' || e.key === 'O') {
         setOpts(p => {
@@ -1544,18 +1548,18 @@ export default function App() {
       } else if (e.key === '1') {
         setOpts(p => ({ ...p, cameraProjection: 'orthographic' }))
         setActiveViewPreset('top')
-        window.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'top' } }))
+        events.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'top' } }))
       } else if (e.key === '2') {
         setOpts(p => ({ ...p, cameraProjection: 'orthographic' }))
         setActiveViewPreset('front')
-        window.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'front' } }))
+        events.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'front' } }))
       } else if (e.key === '3') {
         setOpts(p => ({ ...p, cameraProjection: 'orthographic' }))
         setActiveViewPreset('side')
-        window.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'side' } }))
+        events.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'side' } }))
       } else if (e.key === '4') {
         setActiveViewPreset('iso')
-        window.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'iso' } }))
+        events.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'iso' } }))
       }
     }
 
@@ -1566,11 +1570,17 @@ export default function App() {
       }
     }
 
-    window.addEventListener('keydown', handleGlobalKeyDown)
-    window.addEventListener('cave-set-view', handleSetViewEvent)
+    // Inside a shadow root the keys belong to the instance that has the focus; as the
+    // page itself, the application keeps listening on the window as it always did.
+    const events = instanceEvents(appRef.current)
+    const onKey = handleGlobalKeyDown as EventListener
+    events.addEventListener('keydown', onKey)
+    events.addEventListener('cave-set-view', handleSetViewEvent)
+    if (events !== window) window.addEventListener('cave-set-view', handleSetViewEvent)
     return () => {
-      window.removeEventListener('keydown', handleGlobalKeyDown)
-      window.removeEventListener('cave-set-view', handleSetViewEvent)
+      events.removeEventListener('keydown', onKey)
+      events.removeEventListener('cave-set-view', handleSetViewEvent)
+      if (events !== window) window.removeEventListener('cave-set-view', handleSetViewEvent)
     }
   }, [])
 
@@ -1582,9 +1592,10 @@ export default function App() {
   const getActiveViewerCanvas = useCallback((): HTMLCanvasElement | null => {
     const id = opts.engine === 'v2' ? 'nextgen-cave-canvas' : 'main-cave-canvas';
     // R3F puts the id on its wrapper div, not on the <canvas> itself.
-    const canvasById = document.querySelector<HTMLCanvasElement>(`#${id} canvas`);
+    const scope = instanceRoot(appRef.current);
+    const canvasById = scope.querySelector<HTMLCanvasElement>(`#${id} canvas`);
     if (canvasById) return canvasById;
-    const canvases = Array.from(document.querySelectorAll('canvas')) as HTMLCanvasElement[];
+    const canvases = Array.from(scope.querySelectorAll('canvas')) as HTMLCanvasElement[];
     return canvases.find(canvas => {
       const rect = canvas.getBoundingClientRect();
       return rect.width > 0 && rect.height > 0 && !String(canvas.className || '').includes('bg-canvas');
@@ -1997,6 +2008,7 @@ export default function App() {
     reader.readAsText(file)
   }
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const appRef = useRef<HTMLDivElement>(null)
   const lastClickRef = useRef<{time: number, idx: number}>({time: 0, idx: -1})
 
   const handleStationClick = useCallback((idx: number, screenX: number, screenY: number, ctrlKey: boolean, point?: Vec3) => {
@@ -3396,7 +3408,7 @@ export default function App() {
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
         @import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200');
-        :root {
+        :root, .lv-root {
           --cv-bg: #0b0f17;
           --cv-surface: #0f131c;
           --cv-surface-low: #181c24;
@@ -3442,8 +3454,8 @@ export default function App() {
         .cad-metric-val{font-size:12px;font-weight:700;font-family:var(--cv-font-mono);font-variant-numeric:tabular-nums;color:var(--cv-primary)}
 
         /* WELCOME */
-        .app{position:relative;z-index:1;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center}
-        .welcome{display:flex;flex-direction:row;align-items:stretch;width:100vw;height:100vh;background:#020617;overflow:hidden;position:fixed;top:0;left:0;z-index:1000}
+        .app{position:relative;z-index:1;width:100cqw;height:100cqh;display:flex;align-items:center;justify-content:center}
+        .welcome{display:flex;flex-direction:row;align-items:stretch;width:100cqw;height:100cqh;background:#020617;overflow:hidden;position:fixed;top:0;left:0;z-index:1000}
         .welcome-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3rem; padding: 4rem; overflow-y: auto; background: radial-gradient(circle at center, #111827 0%, #020617 100%); position: relative; min-width: 0; }
         .welcome-main::before { content: ""; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 800px; height: 800px; background: radial-gradient(circle at center, rgba(59, 130, 246, 0.03) 0%, transparent 70%); pointer-events: none; }
         .welcome-sidebar { width: 350px; background: rgba(15,23,42,0.5); border-left: 1px solid #1e293b; padding: 2.5rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1.5rem; text-align: left; backdrop-filter: blur(10px); }
@@ -3494,7 +3506,7 @@ export default function App() {
         .prog-pct{font-size:.82rem;color:#718096}
 
         /* VIEWER */
-        .viewer-shell{width:100vw;height:100vh;display:flex;flex-direction:column;overflow:hidden;background:var(--cv-bg);color:var(--cv-text)}
+        .viewer-shell{width:100cqw;height:100cqh;display:flex;flex-direction:column;overflow:hidden;background:var(--cv-bg);color:var(--cv-text)}
         .topbar{height:48px;background:rgba(15,19,28,0.92);border-bottom:1px solid var(--cv-border);display:flex;align-items:center;gap:0.85rem;padding:0 1.1rem;flex-shrink:0;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
         .theme-light .topbar{background:rgba(255,255,255,0.94);border-bottom:1px solid var(--cv-border)}
         .tb-logo{font-size:1rem;font-weight:800;color:var(--cv-primary);white-space:nowrap;letter-spacing:-0.02em}
@@ -3571,7 +3583,7 @@ export default function App() {
         .btn-mini.active{background:rgba(0,210,255,0.16);border-color:var(--cv-primary);color:var(--cv-primary);font-weight:700}
         .theme-light .btn-mini.active{background:rgba(2,132,199,0.12);border-color:var(--cv-primary);color:var(--cv-primary)}
 
-        .mobile-sidebar-close{display:none;align-items:center;justify-content:center;gap:.45rem;position:fixed;right:calc(1rem + env(safe-area-inset-right));bottom:calc(1rem + env(safe-area-inset-bottom));z-index:10001;min-height:48px;max-width:calc(100vw - 2rem);padding:0 1rem;border:1px solid rgba(248,113,113,.5);border-radius:8px;background:rgba(220,38,38,.94);color:#fff;font-size:.95rem;font-weight:800;font-family:inherit;cursor:pointer;box-shadow:0 14px 36px rgba(0,0,0,.48);backdrop-filter:blur(8px);transition:background .2s,transform .2s,box-shadow .2s}
+        .mobile-sidebar-close{display:none;align-items:center;justify-content:center;gap:.45rem;position:fixed;right:calc(1rem + env(safe-area-inset-right));bottom:calc(1rem + env(safe-area-inset-bottom));z-index:10001;min-height:48px;max-width:calc(100cqw - 2rem);padding:0 1rem;border:1px solid rgba(248,113,113,.5);border-radius:8px;background:rgba(220,38,38,.94);color:#fff;font-size:.95rem;font-weight:800;font-family:inherit;cursor:pointer;box-shadow:0 14px 36px rgba(0,0,0,.48);backdrop-filter:blur(8px);transition:background .2s,transform .2s,box-shadow .2s}
         .mobile-sidebar-close:hover{background:#dc2626;box-shadow:0 16px 42px rgba(0,0,0,.58)}
         .mobile-sidebar-close:active{transform:translateY(1px)}
         .mobile-sidebar-close-icon{width:20px;height:20px;flex-shrink:0}
@@ -3640,15 +3652,15 @@ export default function App() {
         .btn-demo:hover{background:rgba(99,179,237,.18);border-color:rgba(99,179,237,.5);transform:translateY(-1px)}
         .btn-demo:active,.btn-open:active{transform:scale(.96)}
 
-        @media (max-width: 900px) {
-          .app{align-items:stretch;justify-content:flex-start;height:100dvh}
-          .welcome { display:block; overflow-y:auto; overflow-x:hidden; height:100dvh; min-height:0; position:fixed; inset:0; -webkit-overflow-scrolling:touch; }
+        @container lv (max-width: 900px) {
+          .app{align-items:stretch;justify-content:flex-start;height:100cqh}
+          .welcome { display:block; overflow-y:auto; overflow-x:hidden; height:100cqh; min-height:0; position:fixed; inset:0; -webkit-overflow-scrolling:touch; }
           .welcome-main { padding:1.1rem 1rem 1.25rem; gap:1rem; flex:none; width:100%; justify-content:flex-start; overflow:visible; min-height:auto; }
           .welcome-main::before { display:none; }
           .welcome-main > div { max-width:100%; }
           .welcome-sidebar { width:100%; border-left:none; border-top:1px solid #1e293b; padding:1.1rem 1rem 1.4rem; flex:none; background:#020617; overflow:visible; gap:1rem; }
           .logo-icon{font-size:2.35rem;animation:none;margin-top:.1rem}
-          .logo-title{font-size:clamp(2rem,9vw,2.45rem);line-height:1;text-wrap:balance}
+          .logo-title{font-size:clamp(2rem,9cqw,2.45rem);line-height:1;text-wrap:balance}
           .logo-sub{font-size:.68rem;line-height:1.35;margin-top:.55rem!important;text-wrap:balance}
           .dropzone{padding:1rem .9rem;border-radius:14px;min-height:0!important}
           .dropzone:hover,.dropzone.over{transform:none}
@@ -3667,12 +3679,12 @@ export default function App() {
           .changelog-item{font-size:11px;line-height:1.5;margin-bottom:.55rem}
         }
 
-        @media (max-width: 360px) {
+        @container lv (max-width: 360px) {
           .demo-grid{grid-template-columns:minmax(0,1fr)}
           .logo-title{font-size:1.9rem}
         }
 
-        @media (max-width: 900px) and (orientation: landscape) and (max-height: 520px) {
+        @container lv (max-width: 900px) and (orientation: landscape) and (max-height: 520px) {
           .welcome{display:flex;flex-direction:row}
           .welcome-main{width:62%;padding:.85rem;gap:.65rem}
           .welcome-sidebar{width:38%;border-top:none;border-left:1px solid #1e293b;overflow-y:auto;padding:.85rem}
@@ -3773,9 +3785,9 @@ export default function App() {
         .share-close-btn:hover { background: #dc2626; }
         .share-open-link { display: block; font-size: 10px; color: #6366f1; text-align: center; margin-top: 0.75rem; text-decoration: none; }
         .share-open-link:hover { text-decoration: underline; }
-        .plan-map-dialog { position:relative; background:#0f172a; border:1px solid #1e293b; border-radius:12px; width:min(96vw, 980px); max-height:92vh; padding:1rem; box-shadow:0 24px 80px rgba(0,0,0,.7); display:flex; flex-direction:column; gap:.75rem; }
+        .plan-map-dialog { position:relative; background:#0f172a; border:1px solid #1e293b; border-radius:12px; width:min(96cqw, 980px); max-height:92cqh; padding:1rem; box-shadow:0 24px 80px rgba(0,0,0,.7); display:flex; flex-direction:column; gap:.75rem; }
         .plan-map-title { display:flex; align-items:center; justify-content:space-between; gap:.75rem; color:#f8fafc; font-size:1rem; font-weight:800; }
-        .plan-map-image-wrap { background:#f6f4ee; border:1px solid #334155; border-radius:8px; overflow:auto; display:flex; justify-content:center; align-items:flex-start; max-height:68vh; }
+        .plan-map-image-wrap { background:#f6f4ee; border:1px solid #334155; border-radius:8px; overflow:auto; display:flex; justify-content:center; align-items:flex-start; max-height:68cqh; }
         .plan-map-image { display:block; max-width:100%; height:auto; image-rendering:auto; }
         .plan-map-meta { display:flex; flex-wrap:wrap; gap:.5rem; color:#94a3b8; font-size:11px; }
         .plan-map-meta span { background:#020617; border:1px solid #1e293b; border-radius:6px; padding:.35rem .5rem; }
@@ -3806,10 +3818,10 @@ export default function App() {
         .embed-fullscreen-btn { background: rgba(99,179,237,0.12); border: 1px solid rgba(99,179,237,0.25); border-radius: 6px; color: #63b3ed; font-size: 14px; padding: 4px 8px; cursor: pointer; text-decoration: none; display: flex; align-items: center; justify-content: center; transition: background 0.2s; }
         .embed-fullscreen-btn:hover { background: rgba(99,179,237,0.25); }
 
-        @media (max-width: 768px) {
+        @container lv (max-width: 768px) {
           .sidebar-container { display: none; }
           .sidebar-container.open { 
-            display: flex; position: fixed; inset: 0; z-index: 9999; width: 100vw; height: 100vh;
+            display: flex; position: fixed; inset: 0; z-index: 9999; width: 100cqw; height: 100cqh;
             background: rgba(8,12,24,.96); backdrop-filter: blur(12px);
           }
           .sidebar { width: 100%; height: 100%; border-left: none; padding: 2rem 1.5rem 6rem; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
@@ -3835,7 +3847,7 @@ export default function App() {
 
       <canvas ref={canvasRef} className="bg-canvas" style={{ background: opts.colorBackground2 ? `linear-gradient(to bottom, ${opts.colorBackground}, ${opts.colorBackground2})` : opts.colorBackground }} />
 
-      <div className="app">
+      <div className="app" ref={appRef}>
 
         {/* ── WELCOME ── */}
         {(appState === 'welcome' || appState === 'error') && (
@@ -4028,7 +4040,7 @@ export default function App() {
               <div className="hide-mobile" style={{ width: '1px', height: '18px', background: 'var(--cv-border)', margin: '0 2px', flexShrink: 0 }} />
 
               {/* Status / Message Center */}
-              <div className="tb-space" style={{ position: 'absolute', top: 54, right: 12, maxWidth: 'min(500px, 80vw)', zIndex: 110 }}>
+              <div className="tb-space" style={{ position: 'absolute', top: 54, right: 12, maxWidth: 'min(500px, 80cqw)', zIndex: 110 }}>
                 {appStatus && (
                   <div className={`status-bar status-${appStatus.type} hide-mobile`}>
                     <div className="status-msg">

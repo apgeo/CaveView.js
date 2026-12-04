@@ -120,8 +120,8 @@ export const CalibrationModal: React.FC<Props> = ({ svgText, cave, onCalibrate, 
         </div>
       </div>
       <style>{`
-        .calibration-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.85); z-index: 10000; display: flex; align-items: center; justify-content: center; color: white; font-family: sans-serif; }
-        .calibration-content { background: #1a1a1a; width: 95vw; height: 95vh; border-radius: 12px; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,0.5); border: 1px solid #333; overflow: hidden; }
+        .calibration-overlay { position: fixed; top: 0; left: 0; width: 100cqw; height: 100cqh; background: rgba(0,0,0,0.85); z-index: 10000; display: flex; align-items: center; justify-content: center; color: white; font-family: sans-serif; }
+        .calibration-content { background: #1a1a1a; width: 95cqw; height: 95cqh; border-radius: 12px; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,0.5); border: 1px solid #333; overflow: hidden; }
         header { padding: 1rem 1.5rem; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; }
         .btn-close { background: none; border: none; color: #888; font-size: 2rem; cursor: pointer; }
         .calibration-body { flex: 1; display: flex; overflow: hidden; padding: 1rem; gap: 1rem; }

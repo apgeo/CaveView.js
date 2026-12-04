@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { getTranslation, type Language } from '@shared/i18n';
-import './NavigationSidebar.css'
 import { NAV_REVEAL_EVENT, type NavRevealDetail } from './reveal'
 
 const categories = [
@@ -77,6 +76,21 @@ export function NavigationSidebar({
   }, [revealTick])
 
   useEffect(() => {
+    // Mounted in a box of its own, the phone layout follows that box, not the browser window:
+    // the stylesheet switches on the same width through a container query.
+    const box = rootRef.current?.closest('.lv-root')
+    if (box) {
+      let last: boolean | null = null
+      const observer = new ResizeObserver(([entry]) => {
+        const narrow = entry.contentRect.width <= 768
+        if (narrow === last) return
+        last = narrow
+        setMobile(narrow)
+        setMobileOpen(false)
+      })
+      observer.observe(box)
+      return () => observer.disconnect()
+    }
     const media = window.matchMedia(mobileQuery)
     const update = () => {
       setMobile(media.matches)
@@ -113,10 +127,11 @@ export function NavigationSidebar({
           .filter(node => !node.closest('[hidden]') && node.getClientRects().length > 0)
         const first = controls[0]
         const last = controls[controls.length - 1]
-        if (event.shiftKey && (document.activeElement === first || !root.contains(document.activeElement))) {
+        const active = (root.getRootNode() as Document | ShadowRoot).activeElement
+        if (event.shiftKey && (active === first || !root.contains(active))) {
           event.preventDefault()
           last?.focus()
-        } else if (!event.shiftKey && (document.activeElement === last || !root.contains(document.activeElement))) {
+        } else if (!event.shiftKey && (active === last || !root.contains(active))) {
           event.preventDefault()
           first?.focus()
         }

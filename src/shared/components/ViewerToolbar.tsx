@@ -7,7 +7,6 @@ import type { LucideIcon } from 'lucide-react'
 import type { NavigationBindings } from './NavigationSidebar/types'
 import type { ViewPreset } from '@shared/types'
 import { revealInSidebar, type NavCategory } from './NavigationSidebar/reveal'
-import './ViewerToolbar.css'
 
 type Bindings = Pick<NavigationBindings,
   't' | 'cave' | 'opts' | 'setOpts' | 'toggleOpt' | 'setActiveViewPreset' |
@@ -116,7 +115,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
       <Tool icon={Mountain} label={t('toolbar.surface')} active={surfaceActive} disabled={!cave.hasSurface && opts.engine !== 'v2'}
         action={toggleSurface} reveal={['surface', 'surface']} />
       <Tool icon={ImagePlus} label={t('toolbar.image')} disabled={!cave.hasSurface}
-        action={() => surfaceMenu.current?.showModal()} reveal={['surface', 'surface']} />
+        action={() => surfaceMenu.current?.show()} reveal={['surface', 'surface']} />
     </div>
     <div className="viewer-tool-group">
       <Tool icon={Ruler} label={`${t('navigation.measurement')}: ${t(`navigation.${b.measurementMode === 'polygon' ? 'area' : b.measurementMode}`)}`}

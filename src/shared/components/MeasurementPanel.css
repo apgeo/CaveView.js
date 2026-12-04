@@ -4,4 +4,4 @@
 .measurement-panel button:focus-visible { outline:2px solid #38bdf8; outline-offset:2px; }
 .measurement-actions button:disabled { opacity:.35; cursor:not-allowed; }
 .measurement-hint { font-size:11px; line-height:1.5; color:#94a3b8; margin:0; }
-@media(max-width:768px) { .measurement-panel { top:auto!important; bottom:14px; right:12px!important; max-height:46dvh!important; } }
+@container lv (max-width:768px) { .measurement-panel { top:auto!important; bottom:14px; right:12px!important; max-height:46cqh!important; } }

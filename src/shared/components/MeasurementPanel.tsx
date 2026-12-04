@@ -3,7 +3,7 @@ import type { SelStation } from '../../App'
 import { calculateTectonics } from '@shared/utils/tectonics'
 import { measureDistance, measurePolygon } from '@shared/utils/stationInteraction'
 import { getTranslation } from '@shared/i18n'
-import './MeasurementPanel.css'
+import { eventOrigin } from '@shared/utils/instanceRoot'
 
 export interface MeasurementPanelProps {
   mode: 'distance' | 'polygon'
@@ -39,7 +39,7 @@ export const MeasurementPanel: React.FC<MeasurementPanelProps> = ({
   const t = (key: string) => getTranslation(lang, key)
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || document.querySelector('dialog[open]') || (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable="true"]'))) return
+      if (e.defaultPrevented || document.querySelector('dialog[open]') || eventOrigin(e)?.closest('input, textarea, select, [contenteditable="true"]')) return
       if (e.key === 'Escape') { e.preventDefault(); onClose() }
     }
     window.addEventListener('keydown', onKey)
@@ -147,8 +147,8 @@ export const MeasurementPanel: React.FC<MeasurementPanelProps> = ({
       top: 68 + posOffset.y,
       right: 20 - posOffset.x,
       zIndex: 250,
-      width: 'min(340px, calc(100vw - 24px))',
-      maxHeight: 'calc(100dvh - 96px)',
+      width: 'min(340px, calc(100cqw - 24px))',
+      maxHeight: 'calc(100cqh - 96px)',
       overflowY: 'auto',
       background: 'rgba(15, 23, 42, 0.95)',
       backdropFilter: 'blur(16px)',

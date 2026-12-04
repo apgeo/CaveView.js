@@ -32,8 +32,8 @@ export const HelpModal: React.FC<HelpModalProps> = ({
         className="plan-map-dialog"
         style={{ 
           maxWidth: '850px', 
-          width: '94vw', 
-          maxHeight: '90vh', 
+          width: '94cqw', 
+          maxHeight: '90cqh', 
           display: 'flex', 
           flexDirection: 'column',
           padding: '0',
