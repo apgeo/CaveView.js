@@ -302,12 +302,16 @@ await step('orbit-a', async () => {
   const t = await targets(A)
   const before = await state(A)
   const [x, y, w, h] = t.canvas
-  await page.mouse.move(x + w * 0.3, y + h * 0.25)
+  // right of the station card, which covers the canvas's left part
+  await page.mouse.move(x + w * 0.72, y + h * 0.3)
   await page.mouse.down()
-  await page.mouse.move(x + w * 0.3 + 90, y + h * 0.25 + 10, { steps: 6 })
+  await page.mouse.move(x + w * 0.72 + 90, y + h * 0.3 + 10, { steps: 6 })
   await page.mouse.up()
-  await sleep(800)
+  await sleep(1500)
   const after = await state(A)
+  // back to the default view, so the steps below start from a known camera
+  await press(tool(A, 'Fit view').first(), 'fit')
+  await sleep(3000)
   return { dirBefore: before.dir, dirAfter: after.dir, moved: JSON.stringify(before.dir) !== JSON.stringify(after.dir), bDir: (await state(B))?.dir ?? null }
 })
 
@@ -460,7 +464,11 @@ await step('keys-typing-in-host-input', async () => {
 await step('keys-typing-in-viewer-input', async () => {
   // the share dialog has text and number fields
   await page.evaluate(() => document.getElementById('viewer-a').scrollIntoView({ block: 'center' }))
-  const opened = await host(A).locator('button', { hasText: 'Share as iframe' }).first().evaluate(el => { el.click(); return true }, null, { timeout: 15000 }).catch(() => false)
+  const opened = await page.evaluate(() => {
+    const button = window.__h.all(0, 'button').find(b => /Share as iframe/i.test(b.title + b.textContent))
+    button?.click()
+    return !!button
+  })
   await sleep(1200)
   const out = { opened, overlay: await page.evaluate(() => window.__h.box(0, '.share-overlay')), dialog: await page.evaluate(() => window.__h.box(0, '.share-overlay > div')) }
   await picture('a-share-dialog')
