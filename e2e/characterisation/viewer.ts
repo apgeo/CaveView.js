@@ -27,6 +27,19 @@ export async function openModel(page: Page, query = `model=${SIMPLE_MODEL}`) {
 }
 
 /**
+ * Opens the simple model from the welcome screen, as a person using the standalone application
+ * does. A model named in the address makes the viewer a hosted one, which remembers nothing and
+ * leaves out every outside service.
+ */
+export async function openModelStandalone(page: Page) {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Simple/ }).click()
+  await expect(page.locator('#main-cave-canvas canvas, #nextgen-cave-canvas canvas').first()).toBeVisible({ timeout: 60_000 })
+  await expect.poll(() => cameraState(page), { timeout: 60_000 }).not.toBeNull()
+  await waitForCameraRest(page)
+}
+
+/**
  * Presses a key the way a user at the keyboard would. The shortcuts listen on the whole window
  * today; this is the one place to change if they come to need the viewer to hold focus first.
  */

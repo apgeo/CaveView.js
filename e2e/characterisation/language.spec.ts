@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
-import { openModel } from './viewer'
+import { openModel, openModelStandalone } from './viewer'
 
-// The language switch changes the visible strings, the document's language, and is remembered.
+// The language switch changes the visible strings, the document's language, and is remembered by
+// the standalone application (a hosted viewer remembers nothing; that is checked with its requests).
 
 test.use({ locale: 'en-US', timezoneId: 'UTC' })
 
@@ -26,7 +27,7 @@ async function expectLanguage(page: Page, lang: keyof typeof strings, isMobile: 
 }
 
 test('the toolbar switch changes the interface language and it is remembered', async ({ page, isMobile }) => {
-  await openModel(page)
+  await openModelStandalone(page)
   await expectLanguage(page, 'en', isMobile)
   await expect(page.getByRole('button', { name: 'EN', exact: true })).toHaveAttribute('aria-pressed', 'true')
 
@@ -35,8 +36,7 @@ test('the toolbar switch changes the interface language and it is remembered', a
   await expect(page.getByRole('button', { name: 'SK', exact: true })).toHaveAttribute('aria-pressed', 'true')
   expect(await page.evaluate(() => localStorage.getItem('cv-language'))).toBe('sk')
 
-  await page.reload()
-  await expect(page.locator('#main-cave-canvas canvas')).toBeVisible({ timeout: 60_000 })
+  await openModelStandalone(page)
   await expectLanguage(page, 'sk', isMobile)
 
   for (const lang of ['de', 'fr', 'en'] as const) {
