@@ -483,6 +483,9 @@ const CaveViewerNextGen = ({
     <Canvas
       id="nextgen-cave-canvas"
       style={{ isolation: 'isolate' }}
+      // Only the canvas's size matters to the scene. Its place in the page changes whenever the
+      // page around it scrolls, and following that re-runs everything that depends on the size.
+      resize={{ scroll: false }}
       frameloop={o.autoRotate || isMoving || !isFullyIdle ? 'always' : 'demand'}
       dpr={isLargeModel ? 1.0 : (typeof window !== 'undefined' && window.devicePixelRatio > 1.5 ? 1.5 : 1)}
       gl={{ 
