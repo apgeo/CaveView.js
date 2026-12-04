@@ -2,7 +2,7 @@ import React, { useMemo, useEffect, useState, useCallback, useRef } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls, GizmoHelper, GizmoViewport, TransformControls } from '@react-three/drei'
 import * as THREE from 'three'
-import gsap from 'gsap'
+import { easeInOutCubic, easeOutCubic, tweenTo } from '@shared/utils/tween'
 import { PointCloudDirect, PointCloudLOD } from './PointCloudLOD'
 import { EDLPass } from './EDLPass'
 const MapboxTerrain = React.lazy(() => import('./MapboxTerrain'))
@@ -193,12 +193,9 @@ const NavigationHandler = ({
       if (historyRef.current.length > 20) historyRef.current.shift();
     }
 
-    gsap.to(camera.position, {
-      x: endPos.x,
-      y: endPos.y,
-      z: endPos.z,
+    tweenTo(camera.position, { x: endPos.x, y: endPos.y, z: endPos.z }, {
       duration: 1.2,
-      ease: "power2.inOut",
+      ease: easeInOutCubic,
       onUpdate: () => {
         if (controlsRef.current) {
           controlsRef.current.target.lerp(targetPoint, 0.1);
@@ -235,19 +232,13 @@ const NavigationHandler = ({
   const handleUndo = useCallback(() => {
     const prevState = historyRef.current.pop();
     if (prevState && controlsRef.current) {
-      gsap.to(camera.position, {
-        x: prevState.pos.x,
-        y: prevState.pos.y,
-        z: prevState.pos.z,
+      tweenTo(camera.position, { x: prevState.pos.x, y: prevState.pos.y, z: prevState.pos.z }, {
         duration: 1.0,
-        ease: "power2.out"
+        ease: easeOutCubic
       });
-      gsap.to(controlsRef.current.target, {
-        x: prevState.target.x,
-        y: prevState.target.y,
-        z: prevState.target.z,
+      tweenTo(controlsRef.current.target, { x: prevState.target.x, y: prevState.target.y, z: prevState.target.z }, {
         duration: 1.0,
-        ease: "power2.out",
+        ease: easeOutCubic,
         onUpdate: () => controlsRef.current.update()
       });
     }

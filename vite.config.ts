@@ -57,9 +57,6 @@ export default defineConfig({
           if (normalized.includes('/node_modules/geotiff/') || normalized.includes('/node_modules/proj4/')) {
             return 'vendor-geo';
           }
-          if (normalized.includes('/node_modules/gsap/')) {
-            return 'vendor-utils';
-          }
         },
       },
     },
