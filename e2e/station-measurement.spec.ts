@@ -39,7 +39,10 @@ test('station inspection and station-to-splay measurement stay on the model', as
   test.skip(isMobile, 'Precise canvas picking is covered on desktop; mobile layout is checked separately.')
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto('/?model=test_model2.lox')
+  // Opened from the welcome screen: a model named in the address makes a hosted viewer, whose station
+  // card and labels leave out the latitude and longitude this test looks at.
+  await page.goto('/')
+  await page.getByRole('button', { name: /Scraps/ }).click()
   await expect(page.locator('#main-cave-canvas canvas')).toBeVisible()
   await expect.poll(async () => (await projectedTargets(page))?.name, { timeout: 15000 }).toBeTruthy()
   const target = (await projectedTargets(page))!

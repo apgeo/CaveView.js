@@ -62,7 +62,8 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
     }
   }
   const labelMode = opts.stationLabelMode ?? (opts.showStationNames ? 'full' : opts.showStationAlt ? 'altitude' : 'off')
-  const hasGps = cave.stationLabels.some(s => s.gps && Number.isFinite(s.gps.lat) && Number.isFinite(s.gps.lon))
+  // A hosted viewer shows no latitude or longitude, so it offers no labels of them either.
+  const hasGps = !isHosted() && cave.stationLabels.some(s => s.gps && Number.isFinite(s.gps.lat) && Number.isFinite(s.gps.lon))
   const modes: NonNullable<typeof opts.stationLabelMode>[] = hasGps
     ? ['off', 'short', 'full', 'altitude', 'gps'] : ['off', 'short', 'full', 'altitude']
   const cycleLabels = () => {

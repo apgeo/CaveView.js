@@ -294,6 +294,10 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
   const [posOffset, setPosOffset] = useState({ x: 0, y: 0 })
   const dragRef = useRef<{ startX: number; startY: number; isDragging: boolean }>({ startX: 0, startY: 0, isDragging: false })
   const [copied, setCopied] = useState(false)
+  // A hosted viewer's card says nothing that places the station on the earth: no latitude or
+  // longitude, worked out or guessed, no map links and no terrain download. The station's name, the
+  // file's own coordinates and the depths stay.
+  const hosted = isHosted()
   
   // State for manual GPS entry
   const [editGps, setEditGps] = useState(false)
@@ -544,7 +548,7 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
                       </span>
                     </div>
 
-                    {st.closestSurfGps && (
+                    {st.closestSurfGps && !hosted && (
                       <div style={{
                         marginTop: 4,
                         paddingTop: 4,
@@ -583,7 +587,7 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
                     <div style={{ fontSize: 10, color: '#64748b' }}>
                       {t('stations.noSurfaceDtm')}
                     </div>
-                    {st.gps && onDownloadDmr && (
+                    {st.gps && onDownloadDmr && !hosted && (
                       <button
                         type="button"
                         onClick={() => onDownloadDmr(st.gps!.lat, st.gps!.lon, 500)}
@@ -624,7 +628,7 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
             )}
 
             {/* GPS Section pre 1 bod */}
-            {stations.length === 1 && (
+            {stations.length === 1 && !hosted && (
               <>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '10px 0 2px' }}>
                   <div style={{ fontSize: 10, color: '#4fc3f7', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useThree, useFrame } from '@react-three/fiber';
 import { Html, Text, Line } from '@react-three/drei';
 import type { ParsedCave, ViewerOptions, StationLabel, Segment, Scrap } from '@shared/types';
+import { isHosted } from '@shared/utils/hosted';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const CYL_UP = new THREE.Vector3(0, 1, 0);
@@ -123,7 +124,7 @@ export const StationLabels = React.memo(({ cave, showNames, showAltitudes, optio
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', userSelect: 'none' }}>
               {showNames && sl.name !== '' && (
                 <span style={{ fontSize: '9px', fontFamily: 'Inter, monospace', color: o.colorStationNames, fontWeight: 600, textShadow: '0 0 3px #000,0 0 6px #000', lineHeight: 1.2 }}>
-                  {o.stationLabelMode === 'gps'
+                  {o.stationLabelMode === 'gps' && !isHosted()
                     ? sl.gps ? `${sl.gps.lat.toFixed(6)}, ${sl.gps.lon.toFixed(6)}` : '—'
                     : o.stationLabelMode === 'short' ? sl.name.split('@')[0].split('.').pop()
                       : o.stationLabelMode === 'full' ? sl.qualifiedName || sl.fullLabel || sl.name : sl.name}
