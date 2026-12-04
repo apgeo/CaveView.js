@@ -234,9 +234,9 @@ if (load === 'button') {
     await sleep(400)
     let closed = await page.evaluate(() => !window.__h.q(0, '.share-overlay'))
     if (!closed) {
-      await page.evaluate(() => { const o = window.__h.q(0, '.share-overlay'); (o.querySelector('button') || o).click() })
-      await sleep(300)
-      closed = await page.evaluate(() => !window.__h.q(0, '.share-overlay')) ? 'by its button, not by Escape' : false
+      await page.evaluate(() => window.__h.q(0, '.share-overlay').click())
+      await sleep(500)
+      closed = await page.evaluate(() => !window.__h.q(0, '.share-overlay')) ? 'by a press on its backdrop, not by Escape' : false
     }
     return { how, ...out, closed }
   })
@@ -456,33 +456,34 @@ await step('keys-typing-in-host-input', async () => {
   return { o: effect, one: effect1, value }
 })
 await step('keys-typing-in-viewer-input', async () => {
-  // any text or number field of A that is on screen
-  const look = () => page.evaluate(() => {
-    const el = window.__h.all(0, 'input').find(e => ['text', 'number', 'search', ''].includes(e.type) && e.getClientRects().length > 0)
+  // the share dialog has text and number fields
+  await page.evaluate(() => document.getElementById('viewer-a').scrollIntoView({ block: 'center' }))
+  const opened = await host(A).locator('button', { hasText: 'Share as iframe' }).first().evaluate(el => { el.click(); return true }, null, { timeout: 15000 }).catch(() => false)
+  await sleep(1200)
+  const out = { opened, overlay: await page.evaluate(() => window.__h.box(0, '.share-overlay')), dialog: await page.evaluate(() => window.__h.box(0, '.share-overlay > div')) }
+  await picture('a-share-dialog')
+  const found = await page.evaluate(() => {
+    const el = window.__h.all(0, '.share-overlay input').find(e => ['text', 'number'].includes(e.type) && !e.readOnly && e.getClientRects().length > 0)
     if (!el) return null
     el.setAttribute('data-spike-input', '1')
-    return { type: el.type, label: el.getAttribute('aria-label') || el.placeholder || '' }
+    return { type: el.type, value: el.value }
   })
-  let found = await look()
-  const cats = host(A).locator('.nav-category')
-  for (let c = 0; c < await cats.count() && !found; c++) {
-    await press(cats.nth(c), `category ${c}`)
-    await sleep(500)
-    found = await look()
+  out.found = found
+  if (found) {
+    const input = host(A).locator('[data-spike-input]')
+    await input.click()
+    out.activeElement = await page.evaluate(() => `${document.activeElement?.tagName}#${document.activeElement?.id}`)
+    out.shadowActive = await page.evaluate(() => window.__h.scope(0).activeElement?.tagName ?? null)
+    await page.keyboard.press('End')
+    out.o = await keyEffect('o')
+    out.one = await keyEffect('1')
+    out.h = await keyEffect('h')
+    out.valueAfter = await input.inputValue()
+    out.typed = out.valueAfter !== found.value
   }
-  if (!found) return { found: null }
-  const input = host(A).locator('[data-spike-input]')
-  const original = await input.inputValue()
-  await input.focus()
-  const out = { found, original }
-  out.activeElement = await page.evaluate(() => `${document.activeElement?.tagName}#${document.activeElement?.id}`)
-  out.shadowActive = await page.evaluate(() => window.__h.scope(0).activeElement?.tagName ?? null)
-  await page.keyboard.press('End')
-  out.o = await keyEffect('o')
-  out.one = await keyEffect('1')
-  out.valueAfter = await input.inputValue()
-  await input.fill(original).catch(() => {})
-  await page.keyboard.press('4')
+  await page.evaluate(() => window.__h.q(0, '.share-close-btn')?.click())
+  await sleep(500)
+  out.closed = await page.evaluate(() => !window.__h.q(0, '.share-overlay'))
   return out
 })
 
@@ -521,6 +522,26 @@ await step('overlay-surface-menu', async () => {
   return { how, ...out }
 })
 
+await step('overlay-surface-menu-as-modal', async () => {
+  // what the unchanged application does: showModal() puts the menu in the browser's top layer
+  await page.evaluate(() => window.__h.q(0, 'dialog.viewer-surface-menu').showModal())
+  await sleep(600)
+  const out = await page.evaluate(() => {
+    const h = window.__h, d = h.q(0, 'dialog.viewer-surface-menu')
+    const root = h.rootRect(0), r = d.getBoundingClientRect()
+    return {
+      modal: d.matches(':modal'), box: h.box(0, 'dialog.viewer-surface-menu'),
+      insideRoot: r.left >= root.left && r.right <= root.right && r.top >= root.top && r.bottom <= root.bottom,
+      distanceFromViewportRight: Math.round(window.innerWidth - r.right), distanceFromRootRight: Math.round(root.right - r.right),
+      top: Math.round(r.top), rootTop: Math.round(root.top),
+    }
+  })
+  await picture('a-surface-menu-as-modal')
+  try { await page.locator('#host-title').click({ timeout: 2500 }); out.hostTitleClick = 'reached' } catch (e) { out.hostTitleClick = `blocked: ${String(e.message).split('\n').find(l => /intercept|inert|subtree/.test(l))?.trim().slice(0, 140) || 'timeout'}` }
+  await page.evaluate(() => window.__h.q(0, 'dialog.viewer-surface-menu').close())
+  return out
+})
+
 await step('overlay-help-and-fixed-list', async () => {
   // the sidebar's last category holds the help control
   const cats = host(A).locator('.nav-category')
@@ -554,7 +575,8 @@ await step('two-view-button', async () => {
 })
 await step('two-theme-and-language', async () => {
   const before = await both()
-  const how = [await press(host(A).getByRole('button', { name: 'LIGHT', exact: true }), 'light theme in A')]
+  const themeButton = name => host(A).locator('button', { hasText: new RegExp(`^${name}$`) }).first()
+  const how = [`light theme in A: ${await themeButton('LIGHT').evaluate(el => { el.click(); return 'scripted click' }, null, { timeout: 15000 }).catch(e => 'missing ' + String(e.message).slice(0, 60))}`]
   await sleep(1200)
   const mid = await both()
   await picture('a-light-theme', { fullPage: true })
@@ -563,7 +585,7 @@ await step('two-theme-and-language', async () => {
   const after = await both()
   const lang = await page.evaluate(() => ({ html: document.documentElement.lang, stored: localStorage.getItem('cv-language') }))
   await press(host(A).locator('.viewer-lang-btn', { hasText: 'EN' }), 'English in A')
-  await press(host(A).getByRole('button', { name: 'CLASSIC', exact: true }), 'classic theme in A')
+  await themeButton('PRECISION').evaluate(el => el.click(), null, { timeout: 15000 }).catch(() => {})
   await sleep(600)
   return { how, theme: { a: [before.a.theme, mid.a.theme], b: [before.b.theme, mid.b.theme] }, language: { a: after.a.langPressed, b: after.b.langPressed, ...lang } }
 })
@@ -584,7 +606,13 @@ await step('misc-colour-picker', async () => {
     await press(cats.nth(c), `category ${c}`)
     await sleep(400)
     const candidate = host(A).locator('button[aria-expanded][title="Change color"]:visible').first()
-    if (await candidate.count()) trigger = candidate
+    if (await candidate.count()) { trigger = candidate; break }
+    const details = host(A).locator('button:visible', { hasText: /^Details/ })
+    for (let d = 0; d < Math.min(await details.count(), 5) && !trigger; d++) {
+      await details.nth(d).click({ timeout: 4000 }).catch(() => {})
+      await sleep(300)
+      if (await candidate.count()) trigger = candidate
+    }
   }
   if (!trigger) return { found: false }
   const colour = () => trigger.evaluate(el => getComputedStyle(el).backgroundColor)
