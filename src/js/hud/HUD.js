@@ -15,6 +15,7 @@ import { LinearScale } from './LinearScale';
 import { ProgressDial } from './ProgressDial';
 import { ScaleBar } from './ScaleBar';
 import { HudObject } from './HudObject';
+import { heightClearOf, layoutHudLabels } from './HudLabelLayout';
 
 function HUD ( viewer, renderer ) {
 
@@ -122,6 +123,42 @@ function HUD ( viewer, renderer ) {
 
 		compassControl.setScale( scale );
 		ahiControl.setScale( scale );
+
+		placeLabels( scale );
+
+	}
+
+	// the read-outs are drawn at the size of the page's text however small the dials are,
+	// so they are placed for the scale rather than scaled with it: inside the view, and the
+	// two of the bottom row clear of one another
+
+	function placeLabels ( scale ) {
+
+		const margin = hudObject.stdMargin;
+
+		const [ compassRight, ahiRight ] = layoutHudLabels( scale, margin, [
+			{ centre: compass.position.x, width: compass.label.getWidth() },
+			{ centre: ahi.position.x, width: ahi.label.getWidth() }
+		] );
+
+		compass.placeLabel( compassRight, scale );
+		ahi.placeLabel( ahiRight, scale );
+
+		// the colour key of inclination stands over the dials, and over their read-outs
+
+		const readoutTop = Math.max(
+			scale * ( compass.position.y + compass.label.position.y ) + compass.label.getHeight(),
+			scale * ( ahi.position.y + ahi.label.position.y ) + ahi.label.getHeight()
+		);
+
+		angleScale.position.setY( heightClearOf( scale, angleScale.baseY, angleScale.radius, readoutTop, margin ) );
+		angleScale.updateMatrix();
+
+		const [ captionRight ] = layoutHudLabels( scale, margin, [
+			{ centre: angleScale.position.x, width: angleScale.label.getWidth() }
+		] );
+
+		angleScale.placeLabel( captionRight, scale );
 
 	}
 
@@ -232,6 +269,7 @@ function HUD ( viewer, renderer ) {
 		hudObject = new HudObject( viewer.ctx );
 
 		newAttitudeGroup();
+		scaleDials();
 		caveChanged();
 	}
 

@@ -12,6 +12,7 @@ import {
 } from '../Three';
 
 import { MutableGlyphString } from '../core/GlyphString';
+import { labelPositionX } from './HudLabelLayout';
 
 const __direction = new Vector3();
 const __negativeZAxis = new Vector3( 0, 0, -1 );
@@ -70,6 +71,8 @@ class Compass extends Group {
 		this.addStatic( label );
 
 		this.label = label;
+		this.labelRight = null;
+		this.labelScale = 1;
 
 		return;
 
@@ -163,8 +166,32 @@ class Compass extends Group {
 		const res = degrees.toString().padStart( 3, '0' ) + '\u00B0'; // unicode degree symbol
 
 		this.label.replaceString( res );
+		this.alignLabel();
 		this.rotaryGroup.rotateOnAxis( __negativeZAxis, a - this.lastRotation );
 		this.lastRotation = a;
+
+	}
+
+	// draw the read-out with its right end at `right` pixels of the page from the right edge
+	// of the view, when the dials are drawn at `scale` - see HudLabelLayout
+
+	placeLabel ( right, scale ) {
+
+		this.labelRight = right;
+		this.labelScale = scale;
+
+		this.alignLabel();
+
+	}
+
+	alignLabel () {
+
+		if ( this.labelRight === null ) return;
+
+		const label = this.label;
+
+		label.position.setX( labelPositionX( this.labelRight, label.getWidth(), this.labelScale, this.position.x ) );
+		label.updateMatrix();
 
 	}
 

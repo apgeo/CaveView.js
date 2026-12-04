@@ -2,6 +2,7 @@ import { LineSegments2 } from '../core/LineSegments2';
 import { LineSegmentsGeometry } from '../core/LineSegmentsGeometry';
 import { Line2Material } from '../materials/Line2Material';
 import { MutableGlyphString } from '../core/GlyphString';
+import { labelPositionX } from './HudLabelLayout';
 
 import {
 	Float32BufferAttribute,
@@ -134,6 +135,8 @@ class AHI extends Group {
 		this.addStatic( label );
 
 		this.label = label;
+		this.labelRight = null;
+		this.labelScale = 1;
 
 		return this;
 
@@ -150,6 +153,30 @@ class AHI extends Group {
 		this.globe.rotateOnAxis( __xAxis, pitch - this.lastPitch );
 		this.lastPitch = pitch;
 		this.label.replaceString( String( Math.round( MathUtils.radToDeg( pitch ) ) + '\u00B0' ).padStart( 4, ' ' ) );
+		this.alignLabel();
+
+	}
+
+	// draw the read-out with its right end at `right` pixels of the page from the right edge
+	// of the view, when the dials are drawn at `scale` - see HudLabelLayout
+
+	placeLabel ( right, scale ) {
+
+		this.labelRight = right;
+		this.labelScale = scale;
+
+		this.alignLabel();
+
+	}
+
+	alignLabel () {
+
+		if ( this.labelRight === null ) return;
+
+		const label = this.label;
+
+		label.position.setX( labelPositionX( this.labelRight, label.getWidth(), this.labelScale, this.position.x ) );
+		label.updateMatrix();
 
 	}
 
