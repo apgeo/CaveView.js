@@ -30,12 +30,12 @@ page.on('download', d => downloads.push(d.suggestedFilename()))
 
 const picture = async (name, opts = {}) => {
   const file = `${outDir}/${String(++shot).padStart(2, '0')}-${name}.png`
-  try { await page.screenshot({ path: file, ...opts }) } catch (e) { results.console.push(`[screenshot ${name}] ${e.message.slice(0, 120)}`) }
+  try { await page.screenshot({ path: file, timeout: 40000, ...opts }) } catch (e) { results.console.push(`[screenshot ${name}] ${e.message.slice(0, 120)}`) }
   return file
 }
 const step = async (name, fn) => {
   const started = Date.now()
-  try { results.steps[name] = await fn() } catch (e) { results.steps[name] = { error: String(e.message || e).slice(0, 400) } }
+  try { results.steps[name] = await fn() } catch (e) { results.steps[name] = { error: String(e.message || e).slice(0, 1200) } }
   console.log(`${name}: ${Date.now() - started} ms${results.steps[name]?.error ? ' ERROR ' + results.steps[name].error.slice(0, 160) : ''}`)
   save()
 }
@@ -181,7 +181,7 @@ const tool = (i, name, exact = true) => host(i).getByRole('button', { name, exac
 // A real click when the control can be reached, a scripted one when it cannot; says which it was.
 const press = async (locator, label) => {
   try { await locator.click({ timeout: 6000 }); return `${label}: clicked` } catch (e) {
-    try { await locator.evaluate(el => el.click(), null, { timeout: 3000 }); return `${label}: NOT reachable by pointer (${String(e.message).split('\n')[0].slice(0, 80)}); scripted click` } catch (e2) {
+    try { await locator.evaluate(el => el.click(), null, { timeout: 15000 }); return `${label}: NOT reachable by pointer (${String(e.message).split('\n')[0].slice(0, 80)}); scripted click` } catch (e2) {
       return `${label}: missing (${String(e2.message).split('\n')[0].slice(0, 80)})`
     }
   }
@@ -273,9 +273,15 @@ await step('loaded', async () => {
   })
   fs.writeFileSync(`${outDir}/tree-viewer.json`, JSON.stringify(await page.evaluate(() => window.__h.tree(0))))
   await picture('a-loaded', { fullPage: true })
-  await host(A).screenshot({ path: `${outDir}/a-loaded-host.png` }).catch(() => {})
+  await host(A).screenshot({ path: `${outDir}/a-loaded-host.png`, timeout: 40000 }).catch(() => {})
   return out
 })
+if (flag('stop', '') === 'loaded') {
+  save()
+  await browser.close()
+  console.log('stopped after loading', outDir)
+  process.exit(0)
+}
 
 // ---- pointer picking, page not scrolled --------------------------------------------------------
 await step('pick-a', async () => {
@@ -294,9 +300,9 @@ await step('orbit-a', async () => {
   const t = await targets(A)
   const before = await state(A)
   const [x, y, w, h] = t.canvas
-  await page.mouse.move(x + w * 0.5, y + h * 0.8)
+  await page.mouse.move(x + w * 0.3, y + h * 0.25)
   await page.mouse.down()
-  await page.mouse.move(x + w * 0.5 + 90, y + h * 0.8 + 10, { steps: 6 })
+  await page.mouse.move(x + w * 0.3 + 90, y + h * 0.25 + 10, { steps: 6 })
   await page.mouse.up()
   await sleep(800)
   const after = await state(A)
@@ -407,7 +413,7 @@ const both = async () => ({ a: await state(A), b: await state(B) })
 const keyEffect = async key => {
   const before = await both()
   await page.keyboard.press(key)
-  await sleep(1500)
+  await sleep(2200)
   const after = await both()
   const changed = (x, y) => Object.keys(x).filter(k => JSON.stringify(x[k]) !== JSON.stringify(y[k]) && k !== 'pos')
   return { a: changed(before.a, after.a), b: changed(before.b, after.b) }
@@ -425,8 +431,24 @@ await step('keys-focus-inside-a', async () => {
   for (const key of ['o', 'o', '1', '4']) out[`${key}${out[key] ? '(again)' : ''}`] = await keyEffect(key)
   return out
 })
+await step('keys-after-canvas-click', async () => {
+  // a press on an empty corner of each canvas in turn, then a key
+  const out = {}
+  for (const [i, id] of [[A, 'viewer-a'], [B, 'viewer-b']]) {
+    await page.evaluate(id => document.getElementById(id).scrollIntoView({ block: 'center' }), id)
+    await sleep(500)
+    const t = await targets(i)
+    const [x, y, w, h] = t.canvas
+    await page.mouse.click(x + 14, y + h - 14)
+    await sleep(500)
+    out[`${id} focus`] = await page.evaluate(i => ({ document: `${document.activeElement?.tagName}#${document.activeElement?.id}`, inside: window.__h.scope(i).activeElement ? `${window.__h.scope(i).activeElement.tagName}.${window.__h.scope(i).activeElement.className}` : null }), i)
+    out[`${id} o`] = await keyEffect('o')
+    out[`${id} o(again)`] = await keyEffect('o')
+  }
+  return out
+})
 await step('keys-typing-in-host-input', async () => {
-  await page.locator('#host-input').click()
+  await page.locator('#host-input').focus()
   const effect = await keyEffect('o')
   const effect1 = await keyEffect('1')
   const value = await page.locator('#host-input').inputValue()
@@ -435,12 +457,19 @@ await step('keys-typing-in-host-input', async () => {
 })
 await step('keys-typing-in-viewer-input', async () => {
   // any text or number field of A that is on screen
-  const found = await page.evaluate(() => {
+  const look = () => page.evaluate(() => {
     const el = window.__h.all(0, 'input').find(e => ['text', 'number', 'search', ''].includes(e.type) && e.getClientRects().length > 0)
     if (!el) return null
     el.setAttribute('data-spike-input', '1')
     return { type: el.type, label: el.getAttribute('aria-label') || el.placeholder || '' }
   })
+  let found = await look()
+  const cats = host(A).locator('.nav-category')
+  for (let c = 0; c < await cats.count() && !found; c++) {
+    await press(cats.nth(c), `category ${c}`)
+    await sleep(500)
+    found = await look()
+  }
   if (!found) return { found: null }
   const input = host(A).locator('[data-spike-input]')
   const original = await input.inputValue()
@@ -461,7 +490,8 @@ await step('keys-typing-in-viewer-input', async () => {
 await step('overlay-surface-menu', async () => {
   await page.evaluate(() => document.getElementById('viewer-a').scrollIntoView({ block: 'center' }))
   await sleep(500)
-  const how = await press(tool(A, 'Add image to surface'), 'surface menu')
+  const disabled = await tool(A, 'Add image to surface').isDisabled().catch(() => null)
+  const how = `${await press(tool(A, 'Add image to surface'), 'surface menu')}${disabled ? ' (the control is disabled)' : ''}`
   await sleep(800)
   const out = await page.evaluate(() => {
     const h = window.__h, d = h.q(0, 'dialog.viewer-surface-menu')
@@ -545,8 +575,41 @@ await step('two-screenshot-export', async () => {
 })
 
 // ---- focus and other odds ----------------------------------------------------------------------
+await step('misc-colour-picker', async () => {
+  // a colour control of the sidebar: open it and choose the first swatch with a real pointer click
+  const cats = host(A).locator('.nav-category')
+  const count = await cats.count()
+  let trigger = null
+  for (let c = 0; c < count && !trigger; c++) {
+    await press(cats.nth(c), `category ${c}`)
+    await sleep(400)
+    const candidate = host(A).locator('button[aria-expanded][title="Change color"]:visible').first()
+    if (await candidate.count()) trigger = candidate
+  }
+  if (!trigger) return { found: false }
+  const colour = () => trigger.evaluate(el => getComputedStyle(el).backgroundColor)
+  const before = await colour()
+  await trigger.click()
+  await sleep(400)
+  const swatch = host(A).locator('button[aria-label="#ef4444"]:visible').first()
+  const opened = await swatch.count() > 0
+  let clicked = 'not tried'
+  if (opened) {
+    const box = await swatch.boundingBox()
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await sleep(250)
+    const stillOpenAfterMouseDown = await swatch.count() > 0
+    await page.mouse.up()
+    await sleep(500)
+    clicked = { stillOpenAfterMouseDown }
+  }
+  const after = await colour()
+  await picture('a-colour-picker')
+  return { found: true, opened, clicked, before, after, changed: before !== after }
+})
 await step('misc-fullscreen', async () => {
-  const how = await press(tool(A, 'Fullscreen'), 'fullscreen')
+  const how = await press(tool(A, 'Fullscreen').first(), 'fullscreen')
   await sleep(1200)
   const out = await page.evaluate(() => ({ element: document.fullscreenElement ? `${document.fullscreenElement.tagName}#${document.fullscreenElement.id}` : null, shadowFullscreen: window.__h.scope(0).fullscreenElement?.tagName ?? null }))
   if (out.element) { await picture('fullscreen'); await page.evaluate(() => document.exitFullscreen().catch(() => {})); await sleep(800) }
@@ -556,7 +619,7 @@ await step('misc-fullscreen', async () => {
 await step('final-host-diff', async () => {
   await page.evaluate(() => { window.scrollTo(0, 0) })
   await sleep(800)
-  const out = await page.evaluate(() => ({ hostDiff: window.__h.hostDiff(window.__before, window.__spike.snapshot()), hostTextScroll: document.getElementById('host-text').scrollTop, a: window.__h.state(0), b: window.__h.state(1) }))
+  const out = await page.evaluate(() => ({ hostDiff: window.__h.hostDiff(window.__before, window.__spike.snapshot()), hostTextScroll: document.getElementById('host-text').scrollTop, a: window.__h.state(0), b: window.__h.state(1), rootScrolled: window.__spike.instances.map(i => [i.root.scrollLeft, i.root.scrollTop]) }))
   await picture('final', { fullPage: true })
   return out
 })

@@ -40,16 +40,19 @@ for (let i = 1; i <= 40; i++) {
 // The element the application renders into. `all: initial` cuts what the host page's text
 // styles would otherwise hand down through the host element; `contain: layout` makes it the
 // containing block of the application's fixed overlays; `container-type: size` lets the
-// application size itself against this box instead of the browser window.
+// application size itself against this box instead of the browser window. `overflow: clip`
+// rather than `hidden`: a hidden box can still be scrolled by a focus or a scroll-into-view,
+// and the fixed overlays would move with it.
 const rootCss = `
   :host { display: block; }
   .lv-root {
     all: initial;
     display: block; position: relative; width: 100%; height: 100%;
-    contain: layout; container-type: size; container-name: lv; overflow: hidden;
+    contain: layout; container-type: size; container-name: lv; overflow: clip;
     font-family: var(--cv-font-sans, system-ui, sans-serif);
     background: var(--cv-bg, #0b0f17); color: var(--cv-text, #dfe2ee);
   }
+  .lv-root:focus { outline: none; }
 `
 
 const ids = ['host-header', 'host-title', 'host-status', 'host-text', 'host-para-a', 'viewer-a', 'host-para-b',
@@ -102,6 +105,18 @@ function mount(host: HTMLElement): Instance {
     shadow.adoptedStyleSheets = [sheet]
     root = document.createElement('div')
     root.className = 'lv-root'
+    // Keyboard shortcuts belong to the instance that has the focus. The root takes the focus
+    // itself when a press lands on something that cannot (the 3D canvas, a panel's background),
+    // so a click anywhere in the viewer is enough to make its keys work.
+    root.tabIndex = -1
+    const scope = shadow
+    const keepFocusInside = () => { if (!scope.activeElement) root.focus({ preventScroll: true }) }
+    root.addEventListener('pointerdown', event => {
+      const origin = event.composedPath()[0]
+      const control = origin instanceof Element && origin.closest('input, textarea, select, button, a[href], [contenteditable="true"]')
+      if (!control) root.focus({ preventScroll: true })
+    }, true)
+    root.addEventListener('pointerup', keepFocusInside, true)
     shadow.appendChild(root)
   }
   createRoot(root).render(<StrictMode><App /></StrictMode>)
