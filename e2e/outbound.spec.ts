@@ -133,6 +133,10 @@ async function pressRounds(page: Page, pressed: Set<string>, missed: Map<string,
 async function pressEverything(page: Page) {
   const pressed = new Set<string>()
   const missed = new Map<string, string>()
+  // At phone width the controls sit in a drawer behind the menu button, which an embedded viewer's
+  // slim bar lies over, so it is opened from the keyboard.
+  const menu = page.getByRole('button', { name: 'Open menu' })
+  if (await menu.isVisible()) await menu.press('Enter')
   await pressRounds(page, pressed, missed)
   const categories = page.getByRole('navigation', { name: 'Control categories' }).getByRole('button')
   const count = await categories.count()
