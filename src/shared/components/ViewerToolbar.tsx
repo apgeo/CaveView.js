@@ -8,6 +8,7 @@ import type { NavigationBindings } from './NavigationSidebar/types'
 import type { ViewPreset } from '@shared/types'
 import { revealInSidebar, type NavCategory } from './NavigationSidebar/reveal'
 import './ViewerToolbar.css'
+import { isHosted } from '@shared/utils/hosted'
 
 type Bindings = Pick<NavigationBindings,
   't' | 'cave' | 'opts' | 'setOpts' | 'toggleOpt' | 'setActiveViewPreset' |
@@ -61,7 +62,8 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
     }
   }
   const labelMode = opts.stationLabelMode ?? (opts.showStationNames ? 'full' : opts.showStationAlt ? 'altitude' : 'off')
-  const hasGps = cave.stationLabels.some(s => s.gps && Number.isFinite(s.gps.lat) && Number.isFinite(s.gps.lon))
+  // A hosted viewer shows no latitude or longitude, so it offers no labels of them either.
+  const hasGps = !isHosted() && cave.stationLabels.some(s => s.gps && Number.isFinite(s.gps.lat) && Number.isFinite(s.gps.lon))
   const modes: NonNullable<typeof opts.stationLabelMode>[] = hasGps
     ? ['off', 'short', 'full', 'altitude', 'gps'] : ['off', 'short', 'full', 'altitude']
   const cycleLabels = () => {
@@ -132,7 +134,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
           type="button"
           onClick={() => {
             b.setLang(l);
-            try { localStorage.setItem('cv-language', l); } catch {}
+            if (!isHosted()) try { localStorage.setItem('cv-language', l); } catch {}
           }}
           className={`viewer-lang-btn ${b.lang === l ? 'active' : ''}`}
           style={{

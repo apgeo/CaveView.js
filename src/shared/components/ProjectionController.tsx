@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react'
 import { useThree, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import gsap from 'gsap'
+import { easeOutCubic, killTweensOf, tweenTo, type Tween } from '@shared/utils/tween'
 import type { ParsedCave, ViewPreset } from '@shared/types'
 
 export interface ProjectionControllerProps {
@@ -55,7 +55,7 @@ export function calculateFitParams(
  */
 export function ProjectionController({ projection, cave, controlsRef }: ProjectionControllerProps) {
   const { camera, set, get, size, controls: contextControls, invalidate } = useThree() as any
-  const viewTween = useRef<gsap.core.Tween | null>(null)
+  const viewTween = useRef<Tween | null>(null)
 
   useEffect(() => () => { viewTween.current?.kill() }, [])
 
@@ -193,7 +193,7 @@ export function ProjectionController({ projection, cave, controlsRef }: Projecti
         camera.updateProjectionMatrix()
       }
 
-      gsap.killTweensOf(camera.position)
+      killTweensOf(camera.position)
       viewTween.current?.kill()
       const position = camera.position.clone()
       // A projection switch can replace the camera while this preset is animating.
@@ -207,12 +207,9 @@ export function ProjectionController({ projection, cave, controlsRef }: Projecti
         activeControls?.update()
         invalidate()
       }
-      viewTween.current = gsap.to(position, {
-        x: endPos.x,
-        y: endPos.y,
-        z: endPos.z,
+      viewTween.current = tweenTo(position, { x: endPos.x, y: endPos.y, z: endPos.z }, {
         duration: 0.65,
-        ease: 'power2.out',
+        ease: easeOutCubic,
         onUpdate: applyPosition,
         onComplete: applyPosition
       })

@@ -20,6 +20,7 @@ import { tryUtmToWgs84, tryJtskToWgs84, worldToWgs84, getZbgisPointUrl } from "@
 import type { ParsedCave, ViewerOptions, CaveSurface, StationLabel, Vec3, ViewerCameraSnapshot, ViewPreset } from '@shared/types';
 import type { TextureDownloadInspector } from '@shared/utils/XyzTileDownloader';
 import { clearBrowserTileCache } from '@shared/utils/tileCache';
+import { isHosted } from '@shared/utils/hosted';
 import { calculateVolumeAndProfile } from '@shared/utils/speleoAnalysis';
 import { calculateTectonics } from '@shared/utils/tectonics';
 import { getSjtskBoundsFromDtm } from '@shared/utils/surfaceBounds';
@@ -294,6 +295,10 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
   const [posOffset, setPosOffset] = useState({ x: 0, y: 0 })
   const dragRef = useRef<{ startX: number; startY: number; isDragging: boolean }>({ startX: 0, startY: 0, isDragging: false })
   const [copied, setCopied] = useState(false)
+  // A hosted viewer's card says nothing that places the station on the earth: no latitude or
+  // longitude, worked out or guessed, no map links and no terrain download. The station's name, the
+  // file's own coordinates and the depths stay.
+  const hosted = isHosted()
   
   // State for manual GPS entry
   const [editGps, setEditGps] = useState(false)
@@ -544,7 +549,7 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
                       </span>
                     </div>
 
-                    {st.closestSurfGps && (
+                    {st.closestSurfGps && !hosted && (
                       <div style={{
                         marginTop: 4,
                         paddingTop: 4,
@@ -583,7 +588,7 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
                     <div style={{ fontSize: 10, color: '#64748b' }}>
                       {t('stations.noSurfaceDtm')}
                     </div>
-                    {st.gps && onDownloadDmr && (
+                    {st.gps && onDownloadDmr && !hosted && (
                       <button
                         type="button"
                         onClick={() => onDownloadDmr(st.gps!.lat, st.gps!.lon, 500)}
@@ -624,7 +629,7 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
             )}
 
             {/* GPS Section pre 1 bod */}
-            {stations.length === 1 && (
+            {stations.length === 1 && !hosted && (
               <>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '10px 0 2px' }}>
                   <div style={{ fontSize: 10, color: '#4fc3f7', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
@@ -3394,8 +3399,22 @@ export default function App() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
-        @import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200');
+        .material-symbols-outlined {
+          font-family: 'Material Symbols Outlined';
+          font-weight: normal;
+          font-style: normal;
+          font-size: 24px;
+          line-height: 1;
+          letter-spacing: normal;
+          text-transform: none;
+          display: inline-block;
+          white-space: nowrap;
+          word-wrap: normal;
+          direction: ltr;
+          font-feature-settings: 'liga';
+          -webkit-font-feature-settings: 'liga';
+          -webkit-font-smoothing: antialiased;
+        }
         :root {
           --cv-bg: #0b0f17;
           --cv-surface: #0f131c;
@@ -4333,7 +4352,7 @@ export default function App() {
             {urlValidationStatus === 'invalid' && <div className="validation-msg invalid">❌ {urlValidationError}</div>}
 
             {/* ── GDrive Upload ── */}
-            {!isEmbedMode && lastLoadedBuffer && (
+            {!isHosted() && lastLoadedBuffer && (
               <div style={{ marginBottom: '1.2rem', padding: '1rem', background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.2)', borderRadius: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
                   <div style={{ fontSize: '11px', fontWeight: 600, color: '#60a5fa', display: 'flex', alignItems: 'center', gap: '6px' }}>

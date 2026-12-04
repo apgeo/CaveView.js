@@ -7,11 +7,15 @@
  * because a click that first waits for a script loses its user gesture, and the sign-in popup it
  * then opens is blocked.
  */
+import { isHosted } from './hosted'
+
 const SRC = 'https://accounts.google.com/gsi/client'
 
 let loading: Promise<void> | null = null
 
 export function loadGoogleIdentity(): Promise<void> {
+  // A hosted viewer offers no Drive upload, and asks Google for nothing.
+  if (isHosted()) return Promise.reject(new Error('Google sign-in is not offered in a hosted viewer'))
   if (loading) return loading
   loading = new Promise<void>((resolve, reject) => {
     const script = document.createElement('script')

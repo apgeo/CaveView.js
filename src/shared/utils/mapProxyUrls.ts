@@ -1,3 +1,5 @@
+import { isHosted } from './hosted';
+
 export type MapProxySource =
   | 'zbgis'
   | 'freemap-orto'
@@ -102,6 +104,9 @@ export function buildMapProxyUrlCandidates(
   directUrlPattern: string,
   options?: BuildUrlOptions
 ): string[] {
+  // Every request for map tiles, terrain or terrain heights takes its addresses from here, and a
+  // hosted viewer sends none of them: the request would tell the map service where the cave is.
+  if (isHosted()) return [];
   const includePublicCorsProxies = options?.includePublicCorsProxies !== false;
   const sameOriginProxyUrl = buildMapProxyUrl(source, upstreamPath, params, viteProxyPath, options);
   const candidates = [

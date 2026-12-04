@@ -5,8 +5,11 @@ import type { ViewerOptions } from '@shared/types';
 import { SidebarAccordion } from './SidebarAccordion';
 import { ColorPicker, isRemoteTextureSource, TextureDownloadInspectorPanel } from './controls';
 import { Dmr5DownloadPanel } from './Dmr5DownloadPanel';
+import { isHosted } from '@shared/utils/hosted';
 
 export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings, 't' | 'cave' | 'lang' | 'opts' | 'setOpts' | 'toggleOpt' | 'contourLevels' | 'trackObjectUrl' | 'clearSurfaceTextureUrl' | 'textureDownloadInfo' | 'handleClearTileCache' | 'textureFileInputRef' | 'shiftTexture' | 'calibFileInputRef' | 'handleCalibFile' | 'handleTextureFile' | 'shiftCave' | 'tiffFileInputRef' | 'handleTiffFile' | 'tfwFileInputRef' | 'handleDownloadDmr5' | 'isDmrDownloading' | 'lastDownloadedDmr' | 'handleSaveDmrFiles'> }) {
+  // A hosted viewer requests nothing from map services: no downloaded textures, terrain or Mapbox.
+  const hosted = isHosted()
   const { t, cave, lang, opts, setOpts, toggleOpt, contourLevels, trackObjectUrl, clearSurfaceTextureUrl, textureDownloadInfo, handleClearTileCache, textureFileInputRef, shiftTexture, calibFileInputRef, handleCalibFile, handleTextureFile, shiftCave, tiffFileInputRef, handleTiffFile, tfwFileInputRef, handleDownloadDmr5, isDmrDownloading, lastDownloadedDmr, handleSaveDmrFiles } = bindings
   return <>
       <SidebarAccordion navTarget="surface" infoTopic="surface" lang={lang} heading={<div className="cad-card-header">
@@ -197,10 +200,12 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                                     style={{ maxWidth: '175px' }}
                                   >
                                     <option value="custom">{lang === 'sk' ? 'Súbor (JPG/PNG/Lox)' : 'Custom File (JPG/PNG/Lox)'}</option>
+                                    {!hosted && <>
                                     <option value="wms-orto">WMS: Ortofotomapa (ZBGIS GKÚ)</option>
                                     <option value="wms-orto-freemap">XYZ: Ortofotomapa (Freemap)</option>
                                     <option value="wms-shadow">WMS: DMR5 Tieňovaný reliéf (ZBGIS GKÚ)</option>
                                     <option value="wms-geology">WMS: Geologická mapa (ŠGÚDŠ)</option>
+                                    </>}
                                     <option value="none">{lang === 'sk' ? 'Vypnutá' : 'None'}</option>
                                   </select>
                                 </div>
@@ -306,7 +311,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                             </div>
                           )}
                         </>
-                      ) : (
+                      ) : !hosted && (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                           <Dmr5DownloadPanel
                             cave={cave}
@@ -476,7 +481,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                         />
                       </div>
 
-</SidebarAccordion><SidebarAccordion navTarget="dmr5" infoTopic="dmr5" lang={lang} heading={<div className="cad-card-header">
+</SidebarAccordion>{!hosted && <SidebarAccordion navTarget="dmr5" infoTopic="dmr5" lang={lang} heading={<div className="cad-card-header">
                         <div className="cad-card-title">
                           <span className="material-symbols-outlined" style={{ color: '#f59e0b' }} aria-hidden="true">cloud_download</span>
                           <span>{lang === 'sk' ? 'Stiahnuť DMR 5.0 (GKÚ LiDAR SR)' : 'Download DMR 5.0 (GKÚ LiDAR)'}</span>
@@ -490,8 +495,8 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                           lastDownloadedDmr={lastDownloadedDmr}
                           onSaveFiles={handleSaveDmrFiles}
                         />
-</SidebarAccordion>
-      {opts.engine === 'v2' && (
+</SidebarAccordion>}
+      {opts.engine === 'v2' && !hosted && (
         <SidebarAccordion infoTopic="mapbox" lang={lang} heading={<div className="cad-card-header">
           <div className="cad-card-title">
             <span className="material-symbols-outlined" aria-hidden="true">public</span>
