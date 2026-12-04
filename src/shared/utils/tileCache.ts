@@ -1,3 +1,5 @@
+import { isHosted } from './hosted';
+
 export interface TileCacheBackend {
   isAvailable(): boolean;
   get(key: string): Promise<Blob | null>;
@@ -49,7 +51,8 @@ export class IndexedDbTileCache implements TileCacheBackend {
   ) {}
 
   isAvailable(): boolean {
-    return !this.disabled && typeof indexedDB !== 'undefined' && typeof Blob !== 'undefined';
+    // A hosted viewer shares its origin's storage with the page around it, so it keeps none.
+    return !this.disabled && !isHosted() && typeof indexedDB !== 'undefined' && typeof Blob !== 'undefined';
   }
 
   private async openDb(): Promise<IDBDatabase | null> {

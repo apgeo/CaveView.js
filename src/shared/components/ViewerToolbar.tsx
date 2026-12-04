@@ -8,6 +8,7 @@ import type { NavigationBindings } from './NavigationSidebar/types'
 import type { ViewPreset } from '@shared/types'
 import { revealInSidebar, type NavCategory } from './NavigationSidebar/reveal'
 import './ViewerToolbar.css'
+import { isHosted } from '@shared/utils/hosted'
 
 type Bindings = Pick<NavigationBindings,
   't' | 'cave' | 'opts' | 'setOpts' | 'toggleOpt' | 'setActiveViewPreset' |
@@ -132,7 +133,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
           type="button"
           onClick={() => {
             b.setLang(l);
-            try { localStorage.setItem('cv-language', l); } catch {}
+            if (!isHosted()) try { localStorage.setItem('cv-language', l); } catch {}
           }}
           className={`viewer-lang-btn ${b.lang === l ? 'active' : ''}`}
           style={{

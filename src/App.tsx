@@ -19,6 +19,7 @@ import { tryUtmToWgs84, tryJtskToWgs84, worldToWgs84, getZbgisPointUrl } from "@
 import type { ParsedCave, ViewerOptions, CaveSurface, StationLabel, Vec3, ViewerCameraSnapshot, ViewPreset } from '@shared/types';
 import type { TextureDownloadInspector } from '@shared/utils/XyzTileDownloader';
 import { clearBrowserTileCache } from '@shared/utils/tileCache';
+import { isHosted } from '@shared/utils/hosted';
 import { calculateVolumeAndProfile } from '@shared/utils/speleoAnalysis';
 import { calculateTectonics } from '@shared/utils/tectonics';
 import { getSjtskBoundsFromDtm } from '@shared/utils/surfaceBounds';
@@ -4333,7 +4334,7 @@ export default function App() {
             {urlValidationStatus === 'invalid' && <div className="validation-msg invalid">❌ {urlValidationError}</div>}
 
             {/* ── GDrive Upload ── */}
-            {!isEmbedMode && lastLoadedBuffer && (
+            {!isHosted() && lastLoadedBuffer && (
               <div style={{ marginBottom: '1.2rem', padding: '1rem', background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.2)', borderRadius: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
                   <div style={{ fontSize: '11px', fontWeight: 600, color: '#60a5fa', display: 'flex', alignItems: 'center', gap: '6px' }}>

@@ -3,6 +3,7 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls, GizmoHelper, GizmoViewport, TransformControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { easeInOutCubic, easeOutCubic, tweenTo } from '@shared/utils/tween'
+import { isHosted } from '@shared/utils/hosted'
 import { PointCloudDirect, PointCloudLOD } from './PointCloudLOD'
 import { EDLPass } from './EDLPass'
 const MapboxTerrain = React.lazy(() => import('./MapboxTerrain'))
@@ -701,7 +702,7 @@ const CaveViewerNextGen = ({
           return null;
         })}
 
-        {gpsCenter && o.showMapboxTerrain && o.mapboxToken && (
+        {gpsCenter && o.showMapboxTerrain && o.mapboxToken && !isHosted() && (
           <group 
             ref={terrainRef} 
             position={[
