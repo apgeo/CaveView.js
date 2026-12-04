@@ -1,5 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// The dev server's port comes from the environment, so a run can stay off a port that another
+// application's dev server already holds. An already-running server is reused only when that is asked
+// for explicitly: a reused server passes the readiness check whatever application it serves.
+const port = Number(process.env.LOCHVIEWER_E2E_PORT || 5173);
+const baseURL = `http://localhost:${port}`;
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -9,7 +15,7 @@ export default defineConfig({
   reporter: 'html',
   timeout: 300000,
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL,
     trace: 'on-first-retry',
   },
   projects: [
@@ -21,10 +27,14 @@ export default defineConfig({
       name: 'Mobile Chrome',
       use: { ...devices['Pixel 5'] },
     },
+    {
+      name: 'WebKit',
+      use: { ...devices['Desktop Safari'] },
+    },
   ],
   webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:5173',
-    reuseExistingServer: !process.env.CI,
+    command: `npm run dev -- --port ${port} --strictPort`,
+    url: baseURL,
+    reuseExistingServer: process.env.LOCHVIEWER_E2E_REUSE_SERVER === '1',
   },
 });
