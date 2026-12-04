@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
-import { openModel, pressViewerKey, SIMPLE_MODEL, twoClearStations, waitForCameraRest } from './characterisation/viewer'
+import { openModel, openModelFromHost, pressViewerKey, SIMPLE_MODEL, twoClearStations, waitForCameraRest } from './characterisation/viewer'
 
 // A viewer hosted by another page — opened with `?embed=true`, or handed its model with `?model=` —
 // sends nothing to any server but the one it was served from, whatever is pressed in it. A map tile,
@@ -169,6 +169,44 @@ async function tileCacheOpened(page: Page) {
   }, TILE_CACHE_DB)
 }
 
+/** Presses everything a hosted viewer offers, then checks what it sent and kept. */
+async function pressAllAndCheck(page: Page, watch: ReturnType<typeof watchOutbound>, isMobile: boolean) {
+  if (!isMobile) {
+    // A measurement between two stations, then the card of a single one.
+    await pressViewerKey(page, '1')
+    await waitForCameraRest(page)
+    const tools = page.getByRole('group', { name: 'Quick tools' })
+    if (await tools.count()) {
+      await tools.getByRole('button', { name: 'Measurement: Off', exact: true }).click()
+      const pair = await twoClearStations(page)
+      if (pair) {
+        await page.mouse.click(pair.a.x, pair.a.y)
+        await page.mouse.click(pair.b.x, pair.b.y)
+      }
+      await page.keyboard.press('Escape')
+    }
+    await openStationCard(page)
+  }
+
+  // Every view preset and shortcut the keyboard offers, each toggle pressed twice.
+  for (const key of ['1', '2', '3', '4', 'o', 'o', 'c', 'c', 'h', 'h']) await pressViewerKey(page, key)
+
+  const { pressed, missed } = await pressEverything(page)
+  fs.writeFileSync(test.info().outputPath('controls-pressed.txt'), [...pressed, '', 'not pressed:', ...missed].join('\n') + '\n')
+  expect(pressed.length, 'controls pressed').toBeGreaterThan(isMobile ? 10 : 40)
+
+  // The language, by every switch that offers it. It is not remembered for the next visit.
+  for (const lang of ['SK', 'DE', 'FR', 'EN']) {
+    const buttons = page.getByRole('button', { name: lang, exact: true })
+    for (let i = 0; i < await buttons.count(); i++) await buttons.nth(i).click({ timeout: 1500 }).catch(() => {})
+  }
+  expect.soft(await page.evaluate(() => localStorage.getItem('cv-language')), 'the language remembered').toBeNull()
+
+  await page.waitForTimeout(3000)
+  expect.soft(await watch.sweep(page), 'requests that left the origin').toEqual([])
+  expect.soft(await tileCacheOpened(page), 'the map-tile cache was opened').toBe(false)
+}
+
 for (const [label, query] of [
   ['embedded, sidebar allowed', `model=${SIMPLE_MODEL}&embed=true&sidebar=1`],
   ['handed a model by address', `model=${SIMPLE_MODEL}`],
@@ -177,43 +215,19 @@ for (const [label, query] of [
     test.setTimeout(30 * 60_000)
     const watch = watchOutbound(context, baseURL!)
     await openModel(page, query)
-
-    if (!isMobile) {
-      // A measurement between two stations, then the card of a single one.
-      await pressViewerKey(page, '1')
-      await waitForCameraRest(page)
-      const tools = page.getByRole('group', { name: 'Quick tools' })
-      if (await tools.count()) {
-        await tools.getByRole('button', { name: 'Measurement: Off', exact: true }).click()
-        const pair = await twoClearStations(page)
-        if (pair) {
-          await page.mouse.click(pair.a.x, pair.a.y)
-          await page.mouse.click(pair.b.x, pair.b.y)
-        }
-        await page.keyboard.press('Escape')
-      }
-      await openStationCard(page)
-    }
-
-    // Every view preset and shortcut the keyboard offers, each toggle pressed twice.
-    for (const key of ['1', '2', '3', '4', 'o', 'o', 'c', 'c', 'h', 'h']) await pressViewerKey(page, key)
-
-    const { pressed, missed } = await pressEverything(page)
-    fs.writeFileSync(test.info().outputPath('controls-pressed.txt'), [...pressed, '', 'not pressed:', ...missed].join('\n') + '\n')
-    expect(pressed.length, 'controls pressed').toBeGreaterThan(isMobile ? 10 : 40)
-
-    // The language, by every switch that offers it. It is not remembered for the next visit.
-    for (const lang of ['SK', 'DE', 'FR', 'EN']) {
-      const buttons = page.getByRole('button', { name: lang, exact: true })
-      for (let i = 0; i < await buttons.count(); i++) await buttons.nth(i).click({ timeout: 1500 }).catch(() => {})
-    }
-    expect.soft(await page.evaluate(() => localStorage.getItem('cv-language')), 'the language remembered').toBeNull()
-
-    await page.waitForTimeout(3000)
-    expect.soft(await watch.sweep(page), 'requests that left the origin').toEqual([])
-    expect.soft(await tileCacheOpened(page), 'the map-tile cache was opened').toBe(false)
+    await pressAllAndCheck(page, watch, isMobile)
   })
 }
+
+test('hosted (handed a model by message): no request leaves the origin, whatever is pressed', async ({ page, context, baseURL, isMobile }) => {
+  test.setTimeout(30 * 60_000)
+  const watch = watchOutbound(context, baseURL!)
+  // The viewer, opened in a window with nothing in its address, is sent the model's bytes by the
+  // page that opened it, as a host page does.
+  const viewer = await openModelFromHost(page, context)
+  await pressAllAndCheck(viewer, watch, isMobile)
+  expect.soft(await watch.sweep(page), 'requests of the opening page that left the origin').toEqual([])
+})
 
 test('standalone: the fonts come from the application, not from another site', async ({ page, context, baseURL }) => {
   const watch = watchOutbound(context, baseURL!)

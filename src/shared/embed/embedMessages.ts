@@ -75,5 +75,10 @@ export function useEmbedHost(open: (file: File) => void) {
   }, [])
 }
 
+/** Whether a host page has handed this viewer a model; from then on the viewer is hosted. */
+export function modelFromHost(): boolean {
+  return host !== null
+}
+
 /** For tests: forget the remembered host. */
 export function resetEmbedHost() { host = null }

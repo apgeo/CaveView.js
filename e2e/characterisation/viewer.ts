@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type BrowserContext, type Page } from '@playwright/test'
 
 // Helpers shared by the characterisation specs. They observe the application from outside: the
 // camera is read from react-three-fiber's own store (its `_roots` registry, reached through the
@@ -37,6 +37,30 @@ export async function openModelStandalone(page: Page) {
   await expect(page.locator('#main-cave-canvas canvas, #nextgen-cave-canvas canvas').first()).toBeVisible({ timeout: 60_000 })
   await expect.poll(() => cameraState(page), { timeout: 60_000 }).not.toBeNull()
   await waitForCameraRest(page)
+}
+
+/**
+ * Opens the viewer in a window with nothing in its address and has the page that opened it send
+ * the simple model's bytes once the viewer says it is ready, as a host page does. Returns the
+ * viewer's page, with the model drawn and the camera at rest.
+ */
+export async function openModelFromHost(opener: Page, context: BrowserContext): Promise<Page> {
+  await opener.goto('/')
+  await opener.evaluate((model) => {
+    window.addEventListener('message', async event => {
+      if (event.data?.type !== 'lochviewer:ready' || !event.source) return
+      const data = await (await fetch(model)).arrayBuffer()
+      ;(event.source as Window).postMessage({ type: 'lochviewer:open', name: 'test_simple.lox', data }, '*', [data])
+    })
+  }, SIMPLE_MODEL)
+  const [viewer] = await Promise.all([
+    context.waitForEvent('page'),
+    opener.evaluate(() => { window.open('/', '_blank') }),
+  ])
+  await expect(viewer.locator('#main-cave-canvas canvas, #nextgen-cave-canvas canvas').first()).toBeVisible({ timeout: 60_000 })
+  await expect.poll(() => cameraState(viewer), { timeout: 60_000 }).not.toBeNull()
+  await waitForCameraRest(viewer)
+  return viewer
 }
 
 /**

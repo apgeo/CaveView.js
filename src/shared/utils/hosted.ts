@@ -1,6 +1,8 @@
+import { modelFromHost } from '@shared/embed/embedMessages'
+
 /**
- * Whether the viewer is hosted: shown inside another page, or handed its model by one, rather than
- * opened by a person as the standalone application.
+ * Whether the viewer is hosted: shown inside another page, or handed its model by one (by address,
+ * or as bytes in a message), rather than opened by a person as the standalone application.
  *
  * A hosted viewer keeps to the server it was served from. A map tile, a terrain download or a
  * request through a public proxy would tell another site where the cave is, and the page around it
@@ -17,5 +19,5 @@
 export function isHosted(): boolean {
   if (typeof window === 'undefined') return false
   const params = new URLSearchParams(window.location.search)
-  return params.get('embed') === 'true' || params.has('model')
+  return params.get('embed') === 'true' || params.has('model') || modelFromHost()
 }

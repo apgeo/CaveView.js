@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readOpenMessage, resetEmbedHost } from '@shared/embed/embedMessages'
 import { isHosted } from '../hosted'
 import { buildMapProxyUrlCandidates } from '../mapProxyUrls'
 import { IndexedDbTileCache } from '../tileCache'
@@ -8,7 +9,11 @@ function at(search: string) {
   window.history.replaceState(null, '', `/${search}`)
 }
 
-afterEach(() => at(''))
+afterEach(() => {
+  at('')
+  vi.restoreAllMocks()
+  resetEmbedHost()
+})
 
 describe('isHosted', () => {
   it('is false for the standalone application', () => {
@@ -26,6 +31,20 @@ describe('isHosted', () => {
     at('?model=/test_simple.lox')
     expect(isHosted()).toBe(true)
     at('?model=https%3A%2F%2Fexample.org%2Fcave.lox&embed=true&sidebar=1')
+    expect(isHosted()).toBe(true)
+  })
+
+  it('becomes true once the page that framed the viewer hands it a model', () => {
+    const parent = { postMessage: vi.fn() }
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(parent as unknown as Window)
+    at('')
+    expect(isHosted()).toBe(false)
+    const open = new MessageEvent('message', {
+      data: { type: 'lochviewer:open', name: 'cave.3d', data: new ArrayBuffer(4) },
+      origin: 'https://host.example',
+      source: parent as unknown as MessageEventSource,
+    })
+    expect(readOpenMessage(open)).not.toBeNull()
     expect(isHosted()).toBe(true)
   })
 })

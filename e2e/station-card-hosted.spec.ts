@@ -1,5 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
-import { cameraState, openModel, pressViewerKey, SIMPLE_MODEL, twoClearStations, waitForCameraRest } from './characterisation/viewer'
+import { test, expect, type Locator, type Page } from '@playwright/test'
+import { cameraState, openModel, openModelFromHost, pressViewerKey, SIMPLE_MODEL, twoClearStations, waitForCameraRest } from './characterisation/viewer'
 
 // A station's card in a viewer hosted by another page shows the station's name, the file's own
 // coordinates and the depth, and nothing that places it on the earth: no latitude or longitude, no
@@ -9,11 +9,18 @@ import { cameraState, openModel, pressViewerKey, SIMPLE_MODEL, twoClearStations,
 test.use({ locale: 'en-US', timezoneId: 'UTC' })
 test.skip(({ isMobile }) => isMobile, 'Precise picking on the model is a desktop check.')
 
-/** Opens the model by its address (`query`), or, with none, from the welcome screen's demo button. */
-async function openCard(page: Page, query?: string) {
-  if (query) {
+/**
+ * Opens the model by its address (`query`), by a message from the page that opened the viewer
+ * (`'message'`), or, with neither, from the welcome screen's demo button (`'opened'`: it is already
+ * open in `page`); then a station's card.
+ */
+async function openCard(page: Page, query?: string): Promise<Locator> {
+  if (query === 'message') {
+    return openCard(await openModelFromHost(page, page.context()), 'opened')
+  }
+  if (query && query !== 'opened') {
     await openModel(page, query)
-  } else {
+  } else if (!query) {
     await page.goto('/')
     await page.getByRole('button', { name: /Simple/ }).click()
     await expect(page.locator('#main-cave-canvas canvas').first()).toBeVisible({ timeout: 60_000 })
@@ -34,6 +41,7 @@ async function openCard(page: Page, query?: string) {
 for (const [label, query] of [
   ['embedded', `model=${SIMPLE_MODEL}&embed=true`],
   ['handed a model by address', `model=${SIMPLE_MODEL}`],
+  ['handed a model by message', 'message'],
 ] as const) {
   test(`hosted (${label}): the station card has no latitude, longitude, map links or terrain download`, async ({ page }) => {
     const card = await openCard(page, query)
