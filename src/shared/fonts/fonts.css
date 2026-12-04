@@ -1,0 +1,34 @@
+/*
+ * The application's fonts, bundled with it so that opening a model asks no other site for anything.
+ * Only the faces are declared here; the rule that draws icons with the icon font
+ * (`.material-symbols-outlined`) lives in the application's own style sheet. A page that mounts the
+ * viewer inside a shadow root needs the faces declared in its document and the rule inside the
+ * shadow root, so the two are kept apart.
+ *
+ * Sources, versions and licences: README.md in this directory.
+ */
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./InterVariable.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('./JetBrainsMono.woff2') format('woff2');
+}
+
+/* An icon drawn before its font arrives would show its name as a word, so the text waits for it. */
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: block;
+  src: url('./MaterialSymbolsOutlined-subset.woff2') format('woff2');
+}
