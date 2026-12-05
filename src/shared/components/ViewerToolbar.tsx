@@ -8,6 +8,7 @@ import type { NavigationBindings } from './NavigationSidebar/types'
 import type { ViewPreset } from '@shared/types'
 import { revealInSidebar, type NavCategory } from './NavigationSidebar/reveal'
 import { isHosted } from '@shared/utils/hosted'
+import { requestView } from '@shared/utils/instanceRoot'
 
 type Bindings = Pick<NavigationBindings,
   't' | 'cave' | 'opts' | 'setOpts' | 'toggleOpt' | 'setActiveViewPreset' |
@@ -31,6 +32,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
 }) {
   const { t, opts, cave, setOpts, toggleOpt } = b
   const surfaceMenu = useRef<HTMLDialogElement>(null)
+  const tools = useRef<HTMLDivElement>(null)
   const surfaceModes = {
     showSurfaceMesh: opts.showSurfaceMesh, showSurfaceNetwork: opts.showSurfaceNetwork,
     showSurfaceTexture: opts.showSurfaceTexture, showMapboxTerrain: opts.showMapboxTerrain,
@@ -82,10 +84,10 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
   const preset = (view: ViewPreset | 'fit') => {
     if (view !== 'fit') setOpts(p => ({ ...p, cameraProjection: 'orthographic' }))
     b.setActiveViewPreset(view === 'fit' ? null : view)
-    window.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view } }))
+    requestView(tools.current, view)
   }
   const chooseImage = (action: () => void) => { surfaceMenu.current?.close(); action() }
-  return <div className="viewer-quick-tools" role="group" aria-label={t('toolbar.title')}>
+  return <div ref={tools} className="viewer-quick-tools" role="group" aria-label={t('toolbar.title')}>
     <div className="viewer-tool-group">
       <Tool icon={FolderOpen} label={t('navigation.openFile')} action={onOpen} />
       <Tool icon={RotateCw} label={t('toolbar.reload')} action={onReload} disabled={!canReload} />

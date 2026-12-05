@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
+import { keyboardEvents } from '@shared/utils/instanceRoot';
 import type { SectionDoc } from './sectionDocRegistry';
 import type { Language } from '@shared/i18n';
 
@@ -12,19 +13,23 @@ interface SectionInfoModalProps {
 export function SectionInfoModal({ doc, lang, onClose, onOpenHelp }: SectionInfoModalProps) {
   const isSk = lang === 'sk';
 
+  const overlayRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
+    const onKey = (event: Event) => {
+      if ((event as KeyboardEvent).key === 'Escape') {
+        event.preventDefault();
         onClose();
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const keys = keyboardEvents(overlayRef.current);
+    keys.addEventListener('keydown', onKey);
+    return () => keys.removeEventListener('keydown', onKey);
   }, [onClose]);
 
   return (
     <div
+      ref={overlayRef}
       className="share-overlay"
       style={{
         zIndex: 9999,

@@ -1,4 +1,5 @@
 import { NavigationSidebar } from '@shared/components/NavigationSidebar/NavigationSidebar';
+import { eventOrigin, instanceEvents, instanceRoot, keyboardEvents, requestView, SET_VIEW_EVENT, type SetViewDetail } from '@shared/utils/instanceRoot'
 import { ViewerToolbar } from '@shared/components/ViewerToolbar'
 import { ProjectSection } from '@shared/components/NavigationSidebar/ProjectSection';
 import { ViewSection } from '@shared/components/NavigationSidebar/ViewSection';
@@ -968,6 +969,9 @@ const ProcessingOverlay = ({ info, lang }: { info: string | null, lang: string }
 }
 
 export default function App() {
+  // The application's first element, always rendered: from it the application finds the instance
+  // it belongs to (the page itself, or a shadow root on a host page) and keeps to it.
+  const anchorRef = useRef<HTMLStyleElement>(null)
   const [appState, setAppState] = useState<AppState>('welcome')
   const [loadedFile, setLoadedFile] = useState<LoadedFile | null>(null)
   const [showStationCard, setShowStationCard] = useState(false)
@@ -1521,8 +1525,10 @@ export default function App() {
   }, [cave, lang]);
 
   useEffect(() => {
-    const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName)) return
+    const anchor = anchorRef.current
+    const handleGlobalKeyDown = (event: Event) => {
+      const e = event as KeyboardEvent
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(eventOrigin(e)?.tagName ?? '')) return
       if (e.ctrlKey || e.altKey || e.metaKey) return
 
       if (e.key === 'o' || e.key === 'O') {
@@ -1550,33 +1556,35 @@ export default function App() {
       } else if (e.key === '1') {
         setOpts(p => ({ ...p, cameraProjection: 'orthographic' }))
         setActiveViewPreset('top')
-        window.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'top' } }))
+        requestView(anchor, 'top')
       } else if (e.key === '2') {
         setOpts(p => ({ ...p, cameraProjection: 'orthographic' }))
         setActiveViewPreset('front')
-        window.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'front' } }))
+        requestView(anchor, 'front')
       } else if (e.key === '3') {
         setOpts(p => ({ ...p, cameraProjection: 'orthographic' }))
         setActiveViewPreset('side')
-        window.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'side' } }))
+        requestView(anchor, 'side')
       } else if (e.key === '4') {
         setActiveViewPreset('iso')
-        window.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'iso' } }))
+        requestView(anchor, 'iso')
       }
     }
 
     const handleSetViewEvent = (e: Event) => {
-      const customEvent = e as CustomEvent<{ view: ViewPreset | 'fit' }>
+      const customEvent = e as CustomEvent<SetViewDetail>
       if (customEvent.detail?.view && customEvent.detail.view !== 'fit') {
         setActiveViewPreset(customEvent.detail.view)
       }
     }
 
-    window.addEventListener('keydown', handleGlobalKeyDown)
-    window.addEventListener('cave-set-view', handleSetViewEvent)
+    const keys = keyboardEvents(anchor)
+    const events = instanceEvents(anchor)
+    keys.addEventListener('keydown', handleGlobalKeyDown)
+    events.addEventListener(SET_VIEW_EVENT, handleSetViewEvent)
     return () => {
-      window.removeEventListener('keydown', handleGlobalKeyDown)
-      window.removeEventListener('cave-set-view', handleSetViewEvent)
+      keys.removeEventListener('keydown', handleGlobalKeyDown)
+      events.removeEventListener(SET_VIEW_EVENT, handleSetViewEvent)
     }
   }, [])
 
@@ -1588,9 +1596,10 @@ export default function App() {
   const getActiveViewerCanvas = useCallback((): HTMLCanvasElement | null => {
     const id = opts.engine === 'v2' ? 'nextgen-cave-canvas' : 'main-cave-canvas';
     // R3F puts the id on its wrapper div, not on the <canvas> itself.
-    const canvasById = document.querySelector<HTMLCanvasElement>(`#${id} canvas`);
+    const root = instanceRoot(anchorRef.current);
+    const canvasById = root.querySelector<HTMLCanvasElement>(`#${id} canvas`);
     if (canvasById) return canvasById;
-    const canvases = Array.from(document.querySelectorAll('canvas')) as HTMLCanvasElement[];
+    const canvases = Array.from(root.querySelectorAll('canvas')) as HTMLCanvasElement[];
     return canvases.find(canvas => {
       const rect = canvas.getBoundingClientRect();
       return rect.width > 0 && rect.height > 0 && !String(canvas.className || '').includes('bg-canvas');
@@ -3428,7 +3437,7 @@ export default function App() {
 
   return (
     <>
-      <style>{`
+      <style ref={anchorRef}>{`
         .material-symbols-outlined {
           font-family: 'Material Symbols Outlined';
           font-weight: normal;
@@ -4259,7 +4268,7 @@ export default function App() {
                     cameraData={cameraData}
                     lang={lang}
                     size={54}
-                    onResetNorth={() => window.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'top' } }))}
+                    onResetNorth={() => requestView(anchorRef.current, 'top')}
                   />
                 </div>
 

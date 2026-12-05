@@ -25,6 +25,7 @@ import { SplayCaveWalls } from '../../v1/components/SplayCaveWalls'
 import { ProjectionController, calculateFitParams } from '@shared/components/ProjectionController'
 import type { ParsedCave, ViewerOptions, StationLabel, CaveViewerNextGenProps, Vec3, ViewerCameraSnapshot } from '@shared/types'
 import type { LiDARAnomaly } from '@shared/utils/speleoAnalysis'
+import { instanceEvents, keyboardEvents } from '@shared/utils/instanceRoot'
 
 const SceneBackground = ({ texture, color }: { texture: THREE.Texture | null, color: string }) => {
   const { scene } = useThree()
@@ -315,21 +316,25 @@ const NavigationHandler = ({
     gl.domElement.addEventListener('pointermove', onPointerMove)
     gl.domElement.addEventListener('dblclick', handleDoubleClick);
     gl.domElement.addEventListener('click', handleClick);
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'z') handleUndo();
+    const handleKeyDown = (e: Event) => {
+      const key = e as KeyboardEvent
+      if ((key.metaKey || key.ctrlKey) && key.key === 'z') handleUndo();
     };
-    window.addEventListener('keydown', handleKeyDown);
+    // The keys and the undo request of the instance the canvas belongs to, not of the whole page.
+    const keys = keyboardEvents(gl.domElement)
+    const events = instanceEvents(gl.domElement)
+    keys.addEventListener('keydown', handleKeyDown);
     
     const onUndoEvent = () => handleUndo();
-    window.addEventListener('cave-navigation-undo', onUndoEvent);
+    events.addEventListener('cave-navigation-undo', onUndoEvent);
 
     return () => {
       gl.domElement.removeEventListener('pointerdown', onPointerDown)
       gl.domElement.removeEventListener('pointermove', onPointerMove)
       gl.domElement.removeEventListener('dblclick', handleDoubleClick);
       gl.domElement.removeEventListener('click', handleClick);
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('cave-navigation-undo', onUndoEvent);
+      keys.removeEventListener('keydown', handleKeyDown);
+      events.removeEventListener('cave-navigation-undo', onUndoEvent);
     };
   }, [handleDoubleClick, handleClick, handleUndo, gl]);
 

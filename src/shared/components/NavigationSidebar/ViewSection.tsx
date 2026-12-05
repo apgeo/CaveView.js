@@ -2,6 +2,7 @@
 
 import type { NavigationBindings } from './types';
 import { SidebarAccordion } from './SidebarAccordion';
+import { requestView } from '@shared/utils/instanceRoot';
 
 export function ViewSection({ bindings }: { bindings: Pick<NavigationBindings, 't' | 'setOpts' | 'opts' | 'setActiveViewPreset' | 'activeViewPreset' | 'setFitTrigger' | 'lang' | 'toggleOpt'> }) {
   const { t, setOpts, opts, setActiveViewPreset, activeViewPreset, setFitTrigger, lang, toggleOpt } = bindings
@@ -34,10 +35,10 @@ export function ViewSection({ bindings }: { bindings: Pick<NavigationBindings, '
 
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
                         <button
-                          onClick={() => {
+                          onClick={event => {
                             setOpts(p => ({ ...p, cameraProjection: 'orthographic' }))
                             setActiveViewPreset('top')
-                            window.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'top' } }))
+                            requestView(event.currentTarget, 'top')
                           }}
                           className={`cad-tool-btn ${opts.cameraProjection === 'orthographic' && activeViewPreset === 'top' ? 'active' : ''}`}
                         >
@@ -45,10 +46,10 @@ export function ViewSection({ bindings }: { bindings: Pick<NavigationBindings, '
                         </button>
 
                         <button
-                          onClick={() => {
+                          onClick={event => {
                             setOpts(p => ({ ...p, cameraProjection: 'orthographic' }))
                             setActiveViewPreset('front')
-                            window.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'front' } }))
+                            requestView(event.currentTarget, 'front')
                           }}
                           className={`cad-tool-btn ${opts.cameraProjection === 'orthographic' && activeViewPreset === 'front' ? 'active' : ''}`}
                         >
@@ -56,10 +57,10 @@ export function ViewSection({ bindings }: { bindings: Pick<NavigationBindings, '
                         </button>
 
                         <button
-                          onClick={() => {
+                          onClick={event => {
                             setOpts(p => ({ ...p, cameraProjection: 'orthographic' }))
                             setActiveViewPreset('side')
-                            window.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'side' } }))
+                            requestView(event.currentTarget, 'side')
                           }}
                           className={`cad-tool-btn ${opts.cameraProjection === 'orthographic' && activeViewPreset === 'side' ? 'active' : ''}`}
                         >
@@ -67,9 +68,9 @@ export function ViewSection({ bindings }: { bindings: Pick<NavigationBindings, '
                         </button>
 
                         <button
-                          onClick={() => {
+                          onClick={event => {
                             setActiveViewPreset('iso')
-                            window.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'iso' } }))
+                            requestView(event.currentTarget, 'iso')
                           }}
                           className={`cad-tool-btn ${activeViewPreset === 'iso' ? 'active' : ''}`}
                         >
@@ -78,7 +79,7 @@ export function ViewSection({ bindings }: { bindings: Pick<NavigationBindings, '
                       </div>
 
       </SidebarAccordion>
-      <button type="button" className="btn-back" onClick={() => { setFitTrigger(p => p + 1); window.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'fit' } })) }}>{t('navigation.fit')}</button>
+      <button type="button" className="btn-back" onClick={event => { setFitTrigger(p => p + 1); requestView(event.currentTarget, 'fit') }}>{t('navigation.fit')}</button>
       <button type="button" className="btn-back" onClick={() => setOpts(p => ({ ...p, altitudeMode: p.altitudeMode === 'relative' ? 'absolute' : 'relative' }))}>{t('navigation.altitude')}: {opts.altitudeMode === 'relative' ? 'REL' : 'ASL'}</button>
       <SidebarAccordion navTarget="rotation" heading={<h3>{t('navigation.rotation')}</h3>} detailsLabel={t('navigation.details')}>
         <div className="toggle-row">

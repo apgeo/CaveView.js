@@ -149,7 +149,9 @@ export const ColorPicker = ({ value, onChange, label, t, style }: { value: strin
   useEffect(() => {
     if (!isOpen) return
     const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setIsOpen(false)
+      // The press's own path: seen from the document, a press inside a shadow root has the shadow
+      // root's host as its target, which the picker does not contain.
+      if (containerRef.current && !e.composedPath().includes(containerRef.current)) setIsOpen(false)
     }
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)

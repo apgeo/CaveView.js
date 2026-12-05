@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react'
 import type { ViewerCameraSnapshot } from '@shared/types'
+import { requestView } from '@shared/utils/instanceRoot'
 
 export interface CompassRoseProps {
   cameraData: ViewerCameraSnapshot | null
@@ -49,11 +50,11 @@ export const CompassRose: React.FC<CompassRoseProps> = ({
     return cardinals[index]
   }, [headingDeg, lang])
 
-  const handleClick = () => {
+  const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
     if (onResetNorth) {
       onResetNorth()
     } else {
-      window.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'top' } }))
+      requestView(event.currentTarget, 'top')
     }
   }
 

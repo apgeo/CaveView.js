@@ -3,6 +3,7 @@ import type { SelStation } from '../../App'
 import { calculateTectonics } from '@shared/utils/tectonics'
 import { measureDistance, measurePolygon } from '@shared/utils/stationInteraction'
 import { getTranslation } from '@shared/i18n'
+import { eventOrigin, instanceRoot, keyboardEvents } from '@shared/utils/instanceRoot'
 
 export interface MeasurementPanelProps {
   mode: 'distance' | 'polygon'
@@ -36,13 +37,17 @@ export const MeasurementPanel: React.FC<MeasurementPanelProps> = ({
   const [copied, setCopied] = useState(false)
   const [copyError, setCopyError] = useState<string | null>(null)
   const t = (key: string) => getTranslation(lang, key)
+  const panelRef = useRef<HTMLDivElement>(null)
   React.useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || document.querySelector('dialog[open]') || (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable="true"]'))) return
+    const panel = panelRef.current
+    const onKey = (event: Event) => {
+      const e = event as KeyboardEvent
+      if (e.defaultPrevented || instanceRoot(panel).querySelector('dialog[open]') || eventOrigin(e)?.closest('input, textarea, select, [contenteditable="true"]')) return
       if (e.key === 'Escape') { e.preventDefault(); onClose() }
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    const keys = keyboardEvents(panel)
+    keys.addEventListener('keydown', onKey)
+    return () => keys.removeEventListener('keydown', onKey)
   }, [onClose])
 
   const isRel = altitudeMode === 'relative'
@@ -141,7 +146,7 @@ export const MeasurementPanel: React.FC<MeasurementPanelProps> = ({
   const isDistance = mode === 'distance'
 
   return (
-    <div className="measurement-panel" role="region" aria-label={t('navigation.measurement')} style={{
+    <div ref={panelRef} className="measurement-panel" role="region" aria-label={t('navigation.measurement')} style={{
       position: 'fixed',
       top: 68 + posOffset.y,
       right: 20 - posOffset.x,

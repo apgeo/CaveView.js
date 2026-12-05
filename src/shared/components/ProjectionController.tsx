@@ -3,6 +3,7 @@ import { useThree, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { easeOutCubic, killTweensOf, tweenTo, type Tween } from '@shared/utils/tween'
 import type { ParsedCave, ViewPreset } from '@shared/types'
+import { instanceEvents, SET_VIEW_EVENT } from '@shared/utils/instanceRoot'
 
 export interface ProjectionControllerProps {
   projection: 'perspective' | 'orthographic'
@@ -215,8 +216,11 @@ export function ProjectionController({ projection, cave, controlsRef }: Projecti
       })
     }
 
-    window.addEventListener('cave-set-view', handleSetView)
-    return () => window.removeEventListener('cave-set-view', handleSetView)
+    // The canvas knows which instance it belongs to: its root node is that instance's shadow root,
+    // or the document when the application is the page.
+    const events = instanceEvents(get().gl.domElement)
+    events.addEventListener(SET_VIEW_EVENT, handleSetView)
+    return () => events.removeEventListener(SET_VIEW_EVENT, handleSetView)
   }, [cave, camera, get, contextControls, controlsRef, size, invalidate])
 
   return null
