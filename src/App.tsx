@@ -428,7 +428,7 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
   return (
     <div className="station-detail-card" role="region" aria-label={headerTitle} style={{
       position: 'fixed', left: defaultLeft + posOffset.x, top: defaultTop + posOffset.y, zIndex: 200, minWidth: 300, maxWidth: 360,
-      maxHeight: 'calc(100dvh - 112px)', overflowY: 'auto',
+      maxHeight: 'calc(100cqh - 112px)', overflowY: 'auto',
       background: 'linear-gradient(135deg,rgba(8,15,35,.97),rgba(15,25,50,.97))',
       border: stations.length === 3 ? '1px solid rgba(192,132,252,.5)' : '1px solid rgba(79,195,247,.35)',
       borderRadius: 14, padding: '16px 18px',
@@ -3491,8 +3491,8 @@ export default function App() {
         .cad-metric-val{font-size:12px;font-weight:700;font-family:var(--cv-font-mono);font-variant-numeric:tabular-nums;color:var(--cv-primary)}
 
         /* WELCOME */
-        .app{position:relative;z-index:1;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center}
-        .welcome{display:flex;flex-direction:row;align-items:stretch;width:100vw;height:100vh;background:#020617;overflow:hidden;position:fixed;top:0;left:0;z-index:1000}
+        .app{position:relative;z-index:1;width:100cqw;height:100cqh;display:flex;align-items:center;justify-content:center}
+        .welcome{display:flex;flex-direction:row;align-items:stretch;width:100cqw;height:100cqh;background:#020617;overflow:hidden;position:fixed;top:0;left:0;z-index:1000}
         .welcome-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 48px; padding: 64px; overflow-y: auto; background: radial-gradient(circle at center, #111827 0%, #020617 100%); position: relative; min-width: 0; }
         .welcome-main::before { content: ""; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 800px; height: 800px; background: radial-gradient(circle at center, rgba(59, 130, 246, 0.03) 0%, transparent 70%); pointer-events: none; }
         .welcome-sidebar { width: 350px; background: rgba(15,23,42,0.5); border-left: 1px solid #1e293b; padding: 40px; overflow-y: auto; display: flex; flex-direction: column; gap: 24px; text-align: left; backdrop-filter: blur(10px); }
@@ -3543,7 +3543,7 @@ export default function App() {
         .prog-pct{font-size:13.12px;color:#718096}
 
         /* VIEWER */
-        .viewer-shell{width:100vw;height:100vh;display:flex;flex-direction:column;overflow:hidden;background:var(--cv-bg);color:var(--cv-text)}
+        .viewer-shell{width:100cqw;height:100cqh;display:flex;flex-direction:column;overflow:hidden;background:var(--cv-bg);color:var(--cv-text)}
         .topbar{height:48px;background:rgba(15,19,28,0.92);border-bottom:1px solid var(--cv-border);display:flex;align-items:center;gap:13.6px;padding:0 17.6px;flex-shrink:0;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
         .theme-light .topbar{background:rgba(255,255,255,0.94);border-bottom:1px solid var(--cv-border)}
         .tb-logo{font-size:16px;font-weight:800;color:var(--cv-primary);white-space:nowrap;letter-spacing:-0.02em}
@@ -3620,7 +3620,7 @@ export default function App() {
         .btn-mini.active{background:rgba(0,210,255,0.16);border-color:var(--cv-primary);color:var(--cv-primary);font-weight:700}
         .theme-light .btn-mini.active{background:rgba(2,132,199,0.12);border-color:var(--cv-primary);color:var(--cv-primary)}
 
-        .mobile-sidebar-close{display:none;align-items:center;justify-content:center;gap:7.2px;position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:10001;min-height:48px;max-width:calc(100vw - 32px);padding:0 16px;border:1px solid rgba(248,113,113,.5);border-radius:8px;background:rgba(220,38,38,.94);color:#fff;font-size:15.2px;font-weight:800;font-family:inherit;cursor:pointer;box-shadow:0 14px 36px rgba(0,0,0,.48);backdrop-filter:blur(8px);transition:background .2s,transform .2s,box-shadow .2s}
+        .mobile-sidebar-close{display:none;align-items:center;justify-content:center;gap:7.2px;position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:10001;min-height:48px;max-width:calc(100cqw - 32px);padding:0 16px;border:1px solid rgba(248,113,113,.5);border-radius:8px;background:rgba(220,38,38,.94);color:#fff;font-size:15.2px;font-weight:800;font-family:inherit;cursor:pointer;box-shadow:0 14px 36px rgba(0,0,0,.48);backdrop-filter:blur(8px);transition:background .2s,transform .2s,box-shadow .2s}
         .mobile-sidebar-close:hover{background:#dc2626;box-shadow:0 16px 42px rgba(0,0,0,.58)}
         .mobile-sidebar-close:active{transform:translateY(1px)}
         .mobile-sidebar-close-icon{width:20px;height:20px;flex-shrink:0}
@@ -3690,14 +3690,14 @@ export default function App() {
         .btn-demo:active,.btn-open:active{transform:scale(.96)}
 
         @media (max-width: 900px) {
-          .app{align-items:stretch;justify-content:flex-start;height:100dvh}
-          .welcome { display:block; overflow-y:auto; overflow-x:hidden; height:100dvh; min-height:0; position:fixed; inset:0; -webkit-overflow-scrolling:touch; }
+          .app{align-items:stretch;justify-content:flex-start;height:100cqh}
+          .welcome { display:block; overflow-y:auto; overflow-x:hidden; height:100cqh; min-height:0; position:fixed; inset:0; -webkit-overflow-scrolling:touch; }
           .welcome-main { padding:17.6px 16px 20px; gap:16px; flex:none; width:100%; justify-content:flex-start; overflow:visible; min-height:auto; }
           .welcome-main::before { display:none; }
           .welcome-main > div { max-width:100%; }
           .welcome-sidebar { width:100%; border-left:none; border-top:1px solid #1e293b; padding:17.6px 16px 22.4px; flex:none; background:#020617; overflow:visible; gap:16px; }
           .logo-icon{font-size:37.6px;animation:none;margin-top:1.6px}
-          .logo-title{font-size:clamp(32px,9vw,39.2px);line-height:1;text-wrap:balance}
+          .logo-title{font-size:clamp(32px,9cqw,39.2px);line-height:1;text-wrap:balance}
           .logo-sub{font-size:10.88px;line-height:1.35;margin-top:8.8px!important;text-wrap:balance}
           .dropzone{padding:16px 14.4px;border-radius:14px;min-height:0!important}
           .dropzone:hover,.dropzone.over{transform:none}
@@ -3822,9 +3822,9 @@ export default function App() {
         .share-close-btn:hover { background: #dc2626; }
         .share-open-link { display: block; font-size: 10px; color: #6366f1; text-align: center; margin-top: 12px; text-decoration: none; }
         .share-open-link:hover { text-decoration: underline; }
-        .plan-map-dialog { position:relative; background:#0f172a; border:1px solid #1e293b; border-radius:12px; width:min(96vw, 980px); max-height:92vh; padding:16px; box-shadow:0 24px 80px rgba(0,0,0,.7); display:flex; flex-direction:column; gap:12px; }
+        .plan-map-dialog { position:relative; background:#0f172a; border:1px solid #1e293b; border-radius:12px; width:min(96cqw, 980px); max-height:92cqh; padding:16px; box-shadow:0 24px 80px rgba(0,0,0,.7); display:flex; flex-direction:column; gap:12px; }
         .plan-map-title { display:flex; align-items:center; justify-content:space-between; gap:12px; color:#f8fafc; font-size:16px; font-weight:800; }
-        .plan-map-image-wrap { background:#f6f4ee; border:1px solid #334155; border-radius:8px; overflow:auto; display:flex; justify-content:center; align-items:flex-start; max-height:68vh; }
+        .plan-map-image-wrap { background:#f6f4ee; border:1px solid #334155; border-radius:8px; overflow:auto; display:flex; justify-content:center; align-items:flex-start; max-height:68cqh; }
         .plan-map-image { display:block; max-width:100%; height:auto; image-rendering:auto; }
         .plan-map-meta { display:flex; flex-wrap:wrap; gap:8px; color:#94a3b8; font-size:11px; }
         .plan-map-meta span { background:#020617; border:1px solid #1e293b; border-radius:6px; padding:5.6px 8px; }
@@ -3858,7 +3858,7 @@ export default function App() {
         @media (max-width: 768px) {
           .sidebar-container { display: none; }
           .sidebar-container.open { 
-            display: flex; position: fixed; inset: 0; z-index: 9999; width: 100vw; height: 100vh;
+            display: flex; position: fixed; inset: 0; z-index: 9999; width: 100cqw; height: 100cqh;
             background: rgba(8,12,24,.96); backdrop-filter: blur(12px);
           }
           .sidebar { width: 100%; height: 100%; border-left: none; padding: 32px 24px 96px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
@@ -4077,7 +4077,7 @@ export default function App() {
               <div className="hide-mobile" style={{ width: '1px', height: '18px', background: 'var(--cv-border)', margin: '0 2px', flexShrink: 0 }} />
 
               {/* Status / Message Center */}
-              <div className="tb-space" style={{ position: 'absolute', top: 54, right: 12, maxWidth: 'min(500px, 80vw)', zIndex: 110 }}>
+              <div className="tb-space" style={{ position: 'absolute', top: 54, right: 12, maxWidth: 'min(500px, 80cqw)', zIndex: 110 }}>
                 {appStatus && (
                   <div className={`status-bar status-${appStatus.type} hide-mobile`}>
                     <div className="status-msg">
