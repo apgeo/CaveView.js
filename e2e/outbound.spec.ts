@@ -114,6 +114,11 @@ const WINDOWS = '[role="dialog"], [aria-modal="true"], .share-overlay'
 const LANGUAGE_GROUPS = '[aria-label="Language"], [aria-label="Jazyk"], [aria-label="Langue"], [aria-label="Sprache"], .viewer-language-bar'
 
 
+// How long a press may wait for its control. A model with walls and a terrain surface, drawn in
+// software, keeps WebKit busy for seconds at a time, and a shorter wait gives up on controls that
+// are there and enabled.
+const PRESS_TIMEOUT_MS = 5000
+
 // Pressed last in each round, so that a window's own controls are pressed before it is closed.
 const CLOSERS = /close|✕|×|cancel|exit|remove/i
 
@@ -170,9 +175,9 @@ async function pressRounds(page: Page, pressed: Set<string>, missed: Map<string,
       const element = page.locator(`[data-outbound-probe="${control.id}"]`)
       try {
         if (control.tag === 'select') {
-          for (const value of control.options) await element.selectOption(value, { timeout: 1500 })
+          for (const value of control.options) await element.selectOption(value, { timeout: PRESS_TIMEOUT_MS })
         } else {
-          await element.click({ timeout: 1500 })
+          await element.click({ timeout: PRESS_TIMEOUT_MS })
         }
         pressed.add(control.label)
         missed.delete(control.label)
