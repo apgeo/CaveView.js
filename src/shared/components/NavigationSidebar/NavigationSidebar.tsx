@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { getTranslation, type Language } from '@shared/i18n';
-import './NavigationSidebar.css'
 import { NAV_REVEAL_EVENT, type NavRevealDetail } from './reveal'
 
 const categories = [

@@ -3,7 +3,6 @@ import type { SelStation } from '../../App'
 import { calculateTectonics } from '@shared/utils/tectonics'
 import { measureDistance, measurePolygon } from '@shared/utils/stationInteraction'
 import { getTranslation } from '@shared/i18n'
-import './MeasurementPanel.css'
 
 export interface MeasurementPanelProps {
   mode: 'distance' | 'polygon'

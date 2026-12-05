@@ -3445,7 +3445,7 @@ export default function App() {
           -webkit-font-feature-settings: 'liga';
           -webkit-font-smoothing: antialiased;
         }
-        :root {
+        :root, .lv-root {
           --cv-bg: #0b0f17;
           --cv-surface: #0f131c;
           --cv-surface-low: #181c24;

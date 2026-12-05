@@ -7,7 +7,6 @@ import type { LucideIcon } from 'lucide-react'
 import type { NavigationBindings } from './NavigationSidebar/types'
 import type { ViewPreset } from '@shared/types'
 import { revealInSidebar, type NavCategory } from './NavigationSidebar/reveal'
-import './ViewerToolbar.css'
 import { isHosted } from '@shared/utils/hosted'
 
 type Bindings = Pick<NavigationBindings,
