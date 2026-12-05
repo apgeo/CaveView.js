@@ -2576,8 +2576,14 @@ export default function App() {
   }, [])
 
   // A page embedding the viewer may hand it a file's bytes rather than an address
-  // (see shared/embed/embedMessages.ts), and is told how the model it sent fared.
-  useEmbedHost(handleFile)
+  // (see shared/embed/embedMessages.ts), and is told how the model it sent fared. From the host's
+  // first model on the viewer is hosted: whatever map source or terrain download was started
+  // before is dropped at once, not only when the model has been read.
+  const openFromHost = useCallback((file: File) => {
+    leaveMapServices()
+    return handleFile(file)
+  }, [leaveMapServices, handleFile])
+  useEmbedHost(openFromHost)
   useEffect(() => {
     if (appState === 'viewer' && cave && loadedFile) {
       postToHost({ type: 'lochviewer:loaded', name: loadedFile.name, stations: cave.stationCount, segments: cave.segmentCount })
