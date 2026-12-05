@@ -20,21 +20,22 @@ test('two viewers on one page: keys, camera, a view preset and a window in one l
   // A key pressed while the first viewer has the focus moves the first viewer only.
   await focusViewer(page, 'viewer-a')
   await page.keyboard.press('1')
+  // Under software rendering the movement can start a while after the key (WebKit: seconds).
+  await expect.poll(async () => near((await camera(page, 'viewer-a'))!.position, a0.position), { message: 'the first viewer moves to the plan view', timeout: 60_000 }).toBe(false)
   await waitForRest(page, 'viewer-a')
   await waitForRest(page, 'viewer-b')
   const a1 = (await camera(page, 'viewer-a'))!
   expect(a1.type).toBe('OrthographicCamera')
-  expect(near(a1.position, a0.position), 'the first viewer moved to the plan view').toBe(false)
   expect(await camera(page, 'viewer-b')).toEqual(b0)
 
   // And the second viewer, once it has the focus, answers its own keys.
   await focusViewer(page, 'viewer-b')
   await page.keyboard.press('2')
+  await expect.poll(async () => near((await camera(page, 'viewer-b'))!.position, b0.position), { message: 'the second viewer moves to the profile view', timeout: 60_000 }).toBe(false)
   await waitForRest(page, 'viewer-b')
   await waitForRest(page, 'viewer-a')
   const b1 = (await camera(page, 'viewer-b'))!
   expect(b1.type).toBe('OrthographicCamera')
-  expect(near(b1.position, b0.position), 'the second viewer moved to the profile view').toBe(false)
   expect(await camera(page, 'viewer-a')).toEqual(a1)
 
   // A key typed into the host page's own field reaches neither viewer.
@@ -49,10 +50,9 @@ test('two viewers on one page: keys, camera, a view preset and a window in one l
   await categories(page, 'viewer-a').getByRole('button', { name: 'View & camera' }).click()
   await viewer(page, 'viewer-a').getByRole('button', { name: 'Projection & Views Details' }).click()
   await viewer(page, 'viewer-a').getByRole('button', { name: /^↕️ Section \(Side\)/ }).click()
+  await expect.poll(async () => near((await camera(page, 'viewer-a'))!.position, a1.position), { message: 'the first viewer moves to the section view', timeout: 60_000 }).toBe(false)
   await waitForRest(page, 'viewer-a')
   await waitForRest(page, 'viewer-b')
-  const a2 = (await camera(page, 'viewer-a'))!
-  expect(near(a2.position, a1.position), 'the first viewer moved to the section view').toBe(false)
   expect(await camera(page, 'viewer-b')).toEqual(b1)
 
   // The help window opens in the viewer it was asked from, and leaves the other one usable.
@@ -194,7 +194,8 @@ async function recordViewer(page: Page, id: ViewerId) {
         const cs = getComputedStyle(el)
         const r = el.getBoundingClientRect()
         return {
-          el: `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}.${String((el as HTMLElement).className?.toString() ?? '').split(' ').slice(0, 2).join('.')}`,
+          // React's generated ids (":r1b:") count every component of the page, both viewers'.
+          el: `${el.tagName.toLowerCase()}${el.id ? '#' + el.id.replace(/:r[0-9a-z]+:/g, ':r:') : ''}.${String((el as HTMLElement).className?.toString() ?? '').split(' ').slice(0, 2).join('.')}`,
           box: [r.left - origin.left, r.top - origin.top, r.width, r.height].map(v => Math.round(v)),
           style: Object.fromEntries(props.map(p => [p, cs.getPropertyValue(p)])),
         }
@@ -236,9 +237,9 @@ test('a page-wide keyboard is available to a host that asks for it', async ({ pa
   const a0 = (await camera(page, 'viewer-a'))!
   await page.locator('#host-title').click()
   await page.keyboard.press('1')
+  await expect.poll(async () => near((await camera(page, 'viewer-a'))!.position, a0.position), { timeout: 60_000 }).toBe(false)
   await waitForRest(page, 'viewer-a')
   expect((await camera(page, 'viewer-a'))!.type).toBe('OrthographicCamera')
-  expect(near((await camera(page, 'viewer-a'))!.position, a0.position)).toBe(false)
   // Typing into the host page's own field still is not a shortcut.
   const a1 = await camera(page, 'viewer-a')
   await page.locator('#host-input').click()
