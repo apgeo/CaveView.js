@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { downloadTiledXyz, downloadWmsImage, getPreferredTextureFormat, selectBestXyzZoom, type Progress, type TextureDownloadInspector } from '../XyzTileDownloader';
 import type { TileCacheBackend } from '../tileCache';
+import { HostedRequestRefused } from '../hosted';
 
 describe('XyzTileDownloader', () => {
   const originalCreateElement = document.createElement.bind(document);
@@ -295,5 +296,45 @@ describe('XyzTileDownloader', () => {
     expect(result.successfulTiles).toBe(result.totalTiles);
     expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith('/legacy/'))).toBe(true);
     expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith('/valid/'))).toBe(true);
+  });
+
+  describe('a download under way when the viewer becomes hosted', () => {
+    afterEach(() => window.history.replaceState(null, '', '/'));
+
+    it('sends no further tile request and fails with the refusal', async () => {
+      // The first request is answered, and by then a host page has taken the viewer over.
+      fetchMock.mockImplementation(async () => {
+        window.history.replaceState(null, '', '/?embed=true');
+        return imageResponse();
+      });
+      await expect(
+        downloadTiledXyz(['/a/{z}/{x}/{y}.jpg', '/b/{z}/{x}/{y}.jpg'], '-500100,-1200100,-500000,-1200000', 'image/jpeg', undefined, 15, { cache: null })
+      ).rejects.toThrow(HostedRequestRefused);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops when its signal fires: no request after it, and the one in flight is cancelled', async () => {
+      const stop = new AbortController();
+      const signals: AbortSignal[] = [];
+      fetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+        signals.push(init!.signal!);
+        stop.abort();
+        return new Promise(() => {});
+      });
+      await expect(
+        downloadTiledXyz('/a/{z}/{x}/{y}.jpg', '-500100,-1200100,-500000,-1200000', 'image/jpeg', undefined, 15, { cache: null, signal: stop.signal })
+      ).rejects.toThrow();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(signals[0].aborted).toBe(true);
+    });
+
+    it('sends no WMS request once stopped, and tries no other candidate', async () => {
+      const stop = new AbortController();
+      stop.abort();
+      await expect(
+        downloadWmsImage(['/a?bbox={bbox}', '/b?bbox={bbox}'], '-500100,-1200100,-500000,-1200000', 100, 100, 'image/jpeg', undefined, 'EPSG:5514', stop.signal)
+      ).rejects.toThrow();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
   });
 });

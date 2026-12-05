@@ -1,5 +1,6 @@
 import proj4 from 'proj4';
 import { buildMapProxyUrlCandidates } from './mapProxyUrls';
+import { refuseWhenHosted } from './hosted';
 
 // S-JTSK Coordinate System Definition
 export const SJTSK_DEF = "+proj=krovak +lat_0=49.5 +lon_0=24.83333333333333 +alpha=30.28813972222222 +k=0.9999 +x_0=0 +y_0=0 +ellps=bessel +towgs84=570.8,85.7,462.8,4.998,1.587,5.261,3.56 +units=m +no_defs";
@@ -35,6 +36,7 @@ export function jtskToWgs84(x: number, y: number): { lat: number; lon: number } 
  * Uses the ArcGIS Identify service.
  */
 export async function fetchAltitudeFromZbgis(lat: number, lon: number): Promise<number | null> {
+    refuseWhenHosted('a terrain height');
     const jtsk = wgs84ToJtsk(lat, lon);
     if (!jtsk) return null;
     const [x, y] = jtsk;
@@ -68,6 +70,8 @@ export async function fetchAltitudeFromZbgis(lat: number, lon: number): Promise<
     );
 
     for (const url of urls) {
+        // Asked again before each address: the viewer may have become hosted since the lookup began.
+        refuseWhenHosted('a terrain height');
         try {
             const resp = await fetch(url);
             if (!resp.ok) continue;

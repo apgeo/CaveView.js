@@ -1,6 +1,7 @@
 import proj4 from 'proj4';
 import { SJTSK_DEF } from './geoUtils';
 import { browserTileCache, createXyzTileCacheKey, type TileCacheBackend } from './tileCache';
+import { HostedRequestRefused, refuseWhenHosted } from './hosted';
 
 proj4.defs('EPSG:5514', SJTSK_DEF);
 proj4.defs('EPSG:4326', '+proj=longlat +datum=WGS84 +no_defs');
@@ -64,6 +65,8 @@ export interface XyzDownloadOptions {
     provider?: string;
     onInspectorUpdate?: (info: TextureDownloadInspector) => void;
     requestTimeoutMs?: number;
+    /** Stops the download: no request is started after it fires, and those in flight are cancelled. */
+    signal?: AbortSignal;
 }
 
 export interface XyzTilePlan {
@@ -116,6 +119,19 @@ function mapProxyFailureHint(url: string): string {
         return ' (public CORS proxy fallback failed)';
     }
     return '';
+}
+
+/**
+ * Asked before every request: a hosted viewer sends none, even one queued before the viewer became
+ * hosted, and a stopped download starts none.
+ */
+function mayRequest(what: string, signal?: AbortSignal) {
+    signal?.throwIfAborted();
+    refuseWhenHosted(what);
+}
+
+function isRefusal(e: unknown): boolean {
+    return e instanceof HostedRequestRefused;
 }
 
 function toUrlPatterns(urlPattern: UrlPatternCandidates): string[] {
@@ -253,8 +269,10 @@ export async function downloadWmsImage(
     height: number,
     format: string = 'image/jpeg',
     onProgress?: (p: Progress) => void,
-    crs: WmsCrs = 'EPSG:3857'
+    crs: WmsCrs = 'EPSG:3857',
+    signal?: AbortSignal
 ): Promise<DownloadResult> {
+    mayRequest('a map image', signal);
     const parts = parseSjtskBbox(sjtskBbox);
     // Expand by 150 meters to ensure the texture is always larger than the 3D model
     const margin = 150;
@@ -300,8 +318,9 @@ export async function downloadWmsImage(
     try {
         for (const [index, url] of urls.entries()) {
             try {
+                mayRequest('a map image', signal);
                 candidateRequests++;
-                const resp = await fetch(url);
+                const resp = await fetch(url, { signal });
                 if (!resp.ok) throw new Error(`WMS fetch failed: ${resp.status} ${resp.statusText}${mapProxyFailureHint(url)}`);
                 const blob = await resp.blob();
                 const img = await createImageBitmap(blob);
@@ -339,6 +358,8 @@ export async function downloadWmsImage(
                     },
                 };
             } catch (e) {
+                // Stopped or hosted: no other candidate is tried.
+                if (signal?.aborted || isRefusal(e)) throw e;
                 const error = e instanceof Error ? e.message : String(e);
                 candidateFailures.push({ url, error });
                 console.warn(`Failed to fetch WMS candidate`, { url, error });
@@ -347,6 +368,7 @@ export async function downloadWmsImage(
 
         throw new Error(summarizeCandidateFailures(candidateFailures));
     } catch (e) {
+        if (signal?.aborted || isRefusal(e)) throw e;
         const message = e instanceof Error ? e.message : String(e);
         throw new Error(`Failed to fetch WMS image: ${message}`);
     } finally {
@@ -362,6 +384,8 @@ export async function downloadTiledXyz(
     forceZoom?: number,
     options: XyzDownloadOptions = {}
 ): Promise<DownloadResult> {
+    const signal = options.signal;
+    mayRequest('map tiles', signal);
     const urlPatterns = toUrlPatterns(urlPattern);
     const requestTimeoutMs = options.requestTimeoutMs ?? TILE_REQUEST_TIMEOUT_MS;
     if (!Number.isFinite(requestTimeoutMs) || requestTimeoutMs <= 0) {
@@ -524,8 +548,11 @@ export async function downloadTiledXyz(
         }
 
         for (const [index, url] of urls.entries()) {
+            mayRequest('map tiles', signal);
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), requestTimeoutMs);
+            const stop = () => controller.abort();
+            signal?.addEventListener('abort', stop);
             try {
                 inspector.candidateRequests++;
                 if (index > 0) inspector.fallbackRequests++;
@@ -546,16 +573,20 @@ export async function downloadTiledXyz(
                 if (index > 0) inspector.fallbackTiles++;
                 successfulTiles++;
                 inspector.successfulTiles = successfulTiles;
-                if (useCache && cache) {
+                // Asked again: a viewer that became hosted meanwhile keeps nothing.
+                if (useCache && cache && cache.isAvailable()) {
                     void cache.put(cacheKey, blob);
                 }
                 return;
             } catch (e) {
+                // Stopped or hosted: no other candidate is tried.
+                if (signal?.aborted || isRefusal(e)) throw e;
                 const error = e instanceof Error ? e.message : String(e);
                 candidateFailures.push({ url, error });
                 console.warn(`Failed to fetch tile candidate ${zoom}/${tx}/${ty}`, { url, error });
             } finally {
                 clearTimeout(timeoutId);
+                signal?.removeEventListener('abort', stop);
             }
         }
 
@@ -581,6 +612,7 @@ export async function downloadTiledXyz(
 
     const concurrency = 6;
     for (let i = 0; i < queue.length; i += concurrency) {
+        mayRequest('map tiles', signal);
         const batch = queue.slice(i, i + concurrency);
         await Promise.all(batch.map(async ([tx, ty]) => {
             try {
