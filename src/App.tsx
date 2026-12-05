@@ -1062,7 +1062,11 @@ export default function App({ mounted }: AppProps = {}) {
     const root = instanceRoot(anchorRef.current)
     if (root instanceof ShadowRoot) {
       // Mounted in a host page, the element the host gave the viewer fills the screen, not the page.
-      if (document.fullscreenElement === root.host) document.exitFullscreen().catch(() => {})
+      // It is asked of the tree that element sits in: the document names only the outermost
+      // element of its own tree, which is another shadow root's host when the host page put the
+      // viewer's element inside one.
+      const scope = root.host.getRootNode() as Document | ShadowRoot
+      if ((scope.fullscreenElement ?? document.fullscreenElement) === root.host) document.exitFullscreen().catch(() => {})
       else root.host.requestFullscreen().catch(() => {})
       return
     }

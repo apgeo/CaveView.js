@@ -23,8 +23,10 @@ import { registerInstance, unregisterInstance, type HandedModel, type KeyboardSc
 //   the fixed overlays against a clip in the wrong place when the box sits far down a long page
 //   (seen with a viewer about a window's height down), and a window's buttons stop answering.
 // It stands in for the document's body, whose rules match nothing inside a shadow root.
+// The host element is a block unless the host page hides it: a rule here would otherwise outrank
+// the browser's own rule for `hidden`.
 const rootStyles = `
-  :host { display: block; }
+  :host(:not([hidden])) { display: block; }
   .lv-root {
     all: initial;
     display: block; position: relative; width: 100%; height: 100%;
@@ -64,7 +66,9 @@ export function renderInShadowRoot(host: HTMLElement, options: ShadowInstanceOpt
   const keyboard = options.keyboard ?? 'focused'
   markMountedByHost()
   const shadow = host.shadowRoot ?? host.attachShadow({ mode: 'open' })
-  shadow.adoptedStyleSheets = [styleSheet()]
+  // Added to what the shadow root already has, and only ours taken away again.
+  const ours = styleSheet()
+  shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets.filter(other => other !== ours), ours]
   registerInstance(shadow, { keyboard })
 
   const root = document.createElement('div')
@@ -84,6 +88,41 @@ export function renderInShadowRoot(host: HTMLElement, options: ShadowInstanceOpt
     }
     root.addEventListener('pointerdown', focusRoot, true)
     cleanups.push(() => root.removeEventListener('pointerdown', focusRoot, true))
+
+    // A control that removes itself when pressed (a window's close button) takes the focus with
+    // it, out to the page's body, and the shortcuts would stop until the next press in the viewer.
+    // When the element that held the focus has left the instance and the focus is nowhere, it
+    // goes back to the instance's root. A focus moved to the host page, or to nothing by a press
+    // outside the viewer, leaves its element in place and is left alone.
+    let lastFocused: Element | null = null
+    const rememberFocus = (event: FocusEvent) => {
+      const origin = event.composedPath()[0]
+      lastFocused = origin instanceof Element ? origin : null
+    }
+    const restoreFocus = () => {
+      if (!lastFocused || lastFocused.isConnected) return
+      lastFocused = null
+      if (shadow.activeElement === null && (document.activeElement === null || document.activeElement === document.body)) {
+        root.focus({ preventScroll: true })
+      }
+    }
+    const onFocusOut = (event: FocusEvent) => {
+      const next = event.relatedTarget
+      if (next instanceof Node && root.contains(next)) return
+      if (next !== null) { lastFocused = null; return }
+      // To nothing: a press outside the viewer if the element is still there, else its removal.
+      queueMicrotask(() => { if (lastFocused?.isConnected) lastFocused = null; else restoreFocus() })
+    }
+    // Not every browser reports the focus leaving an element that is taken out of the page.
+    const removals = new MutationObserver(restoreFocus)
+    removals.observe(root, { childList: true, subtree: true })
+    root.addEventListener('focusin', rememberFocus)
+    root.addEventListener('focusout', onFocusOut)
+    cleanups.push(() => {
+      removals.disconnect()
+      root.removeEventListener('focusin', rememberFocus)
+      root.removeEventListener('focusout', onFocusOut)
+    })
   }
 
   const reactRoot = createRoot(root)
@@ -96,7 +135,7 @@ export function renderInShadowRoot(host: HTMLElement, options: ShadowInstanceOpt
       reactRoot.unmount()
       for (const cleanup of cleanups) cleanup()
       root.remove()
-      shadow.adoptedStyleSheets = []
+      shadow.adoptedStyleSheets = shadow.adoptedStyleSheets.filter(other => other !== ours)
       unregisterInstance(shadow)
     },
   }
