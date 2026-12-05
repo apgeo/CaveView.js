@@ -21,7 +21,8 @@ import { modelFromHost } from '@shared/embed/embedMessages'
  * - the address asks for it with `embed`, whatever its value except `0` or `false`, a bare
  *   `?embed` included: a misspelt value keeps the viewer hosted rather than opening it up;
  * - the address names a model (`model`);
- * - a host page has handed it a model by a message.
+ * - a host page has handed it a model by a message;
+ * - a host page has mounted it into an element of its own (a shadow root on the host's page).
  *
  * The standalone application, opened by a person with no model, keeps all of these. Anything else
  * that must differ between the two asks this function, at the moment it acts, rather than reading
@@ -29,13 +30,23 @@ import { modelFromHost } from '@shared/embed/embedMessages'
  */
 export function isHosted(): boolean {
   if (typeof window === 'undefined') return false
-  if (isFramedOrOpened()) return true
+  if (mountedByHost || isFramedOrOpened()) return true
   const params = new URLSearchParams(window.location.search)
   if (params.has('embed')) {
     const value = (params.get('embed') ?? '').trim().toLowerCase()
     if (value !== '0' && value !== 'false') return true
   }
   return params.has('model') || modelFromHost()
+}
+
+let mountedByHost = false
+
+/**
+ * Called by the code that mounts the viewer into a host page's element. The page that does so is
+ * the host of every viewer on it, so this holds for the rest of the page's life.
+ */
+export function markMountedByHost() {
+  mountedByHost = true
 }
 
 function isFramedOrOpened(): boolean {

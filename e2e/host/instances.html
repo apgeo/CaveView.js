@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ro">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Host page with two viewers</title>
+    <script>
+      // Records every listener added to the window and the document, so a check can tell what the
+      // viewers left behind after they were unmounted. Runs before any module.
+      ;(() => {
+        const live = new Map()
+        const key = (target, type, listener, options) => {
+          const capture = typeof options === 'boolean' ? options : Boolean(options && options.capture)
+          return { target, type, listener, capture }
+        }
+        for (const [name, target] of [['window', window], ['document', document]]) {
+          const add = target.addEventListener.bind(target)
+          const remove = target.removeEventListener.bind(target)
+          target.addEventListener = (type, listener, options) => {
+            const k = key(name, type, listener, options)
+            const id = `${k.target}|${k.type}|${k.capture}`
+            if (!live.has(id)) live.set(id, new Set())
+            live.get(id).add(listener)
+            return add(type, listener, options)
+          }
+          target.removeEventListener = (type, listener, options) => {
+            const k = key(name, type, listener, options)
+            live.get(`${k.target}|${k.type}|${k.capture}`)?.delete(listener)
+            return remove(type, listener, options)
+          }
+        }
+        window.__listeners = () => Array.from(live.entries()).flatMap(([id, set]) => Array.from(set).map(() => id))
+      })()
+    </script>
+    <!-- A host page written to break an embedded viewer: a reset like a component library's, rules
+         aimed at the viewer's own class names and tags, a large root font size, and a font face that
+         takes the name of a font the viewer uses. -->
+    <style id="hostile-sheet" media="all">
+      @font-face { font-family: 'Inter'; src: local('DejaVu Serif'), local('Times New Roman'), local('Noto Serif'); }
+      @font-face { font-family: 'Material Symbols Outlined'; src: local('DejaVu Serif'), local('Times New Roman'), local('Noto Serif'); }
+      html { font-size: 22px; }
+      *, *::before, *::after { box-sizing: content-box; font: 20px serif; line-height: 2; --cv-bg: red; --cv-text: lime; --cv-primary: magenta; --cv-font-sans: serif; }
+      html, body { margin: 0; padding: 0; }
+      div { position: relative; z-index: 1; }
+      canvas { width: 10px !important; height: 10px !important; }
+      button { all: unset; }
+      input, select, textarea, label { all: unset; outline: 5px solid magenta; }
+      span, p, li { letter-spacing: 6px; text-transform: uppercase; }
+      svg { display: none !important; }
+      [class*="btn"], [class*="tool"], [class*="nav"] { background: magenta !important; color: yellow !important; }
+      .viewer-shell, .topbar, .welcome-main, .loading-screen, .viewer-body, .lv-root { display: none !important; }
+      dialog { display: none !important; }
+      h1, h2, h3, ul, li { margin: 2em; }
+      a { color: red; }
+      img { max-width: 5px; }
+      .material-symbols-outlined { font-family: serif !important; }
+    </style>
+    <style id="host-layout">
+      /* The host's own layout, written with ids so that the rules above do not undo it. */
+      #host-header { height: 110px; background: #dbeafe; padding: 10px 20px; }
+      #host-row { display: flex; gap: 20px; padding: 20px; align-items: flex-start; }
+      #host-text { width: 260px; height: 420px; overflow: auto; background: #fef9c3; padding: 10px; flex: none; }
+      #host-viewers { flex: none; text-align: right; line-height: 3; color: purple; word-spacing: 12px; text-indent: 40px; }
+      .viewer-host { width: 1000px; height: 600px; border: 3px solid #16a34a; }
+      body.narrow .viewer-host { width: 420px; }
+      #host-footer { padding: 20px; background: #dcfce7; }
+    </style>
+  </head>
+  <body>
+    <div id="host-header">
+      <h1 id="host-title">Host page</h1>
+      <span id="host-status">not mounted</span>
+      <input id="host-input" type="text" value="" aria-label="Host field" />
+    </div>
+    <div id="host-row">
+      <div id="host-text"></div>
+      <div id="host-viewers">
+        <p id="host-para-a">Paragraph above the first viewer</p>
+        <div id="viewer-a" class="viewer-host"></div>
+        <p id="host-para-b">Paragraph between the viewers</p>
+        <div id="viewer-b" class="viewer-host"></div>
+      </div>
+    </div>
+    <div id="host-footer">
+      <!-- Elements that carry the viewer's own class names and tags: its rules must not reach them. -->
+      <div id="probe-app" class="app">app</div>
+      <div id="probe-welcome" class="welcome logo-title cad-card btn-demo">names</div>
+      <div id="probe-sidebar" class="sidebar-scrollable-body nav-item station-detail-card viewer-quick-tools">sidebar</div>
+      <input id="host-file" type="file" />
+      <input id="host-range" type="range" />
+      <button id="host-button" class="btn-open">Host button</button>
+      <span id="host-icon" class="material-symbols-outlined">settings</span>
+      <p id="host-para-c">Footer paragraph</p>
+    </div>
+    <script type="module" src="./instances.tsx"></script>
+  </body>
+</html>
