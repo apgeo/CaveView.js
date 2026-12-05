@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  eventOrigin, instanceElement, instanceEvents, instanceRoot, isInShadowRoot, keyboardEvents,
+  instanceElement, instanceEvents, instanceRoot, isInShadowRoot, isTyping, keyboardEvents,
   registerInstance, requestView, SET_VIEW_EVENT, unregisterInstance,
 } from '../instanceRoot'
 import { isHosted, markMountedByHost } from '../hosted'
@@ -78,14 +78,32 @@ describe('a view request', () => {
   })
 })
 
-it('tells where an event started inside a shadow root, which the window sees as the host', () => {
-  const { host, field } = mounted('page')
-  let seen: { target: EventTarget | null; origin: Element | null } | null = null
-  const listener = (event: Event) => { seen = { target: event.target, origin: eventOrigin(event) } }
+it('tells typing into a field inside a shadow root, which the window sees as its host, from a key pressed elsewhere', () => {
+  const { host, root, field } = mounted('page')
+  let seen: { target: EventTarget | null; typing: boolean }[] = []
+  const listener = (event: Event) => { seen.push({ target: event.target, typing: isTyping(event) }) }
   window.addEventListener('keydown', listener)
   field.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true, composed: true }))
+  root.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true, composed: true }))
   window.removeEventListener('keydown', listener)
-  expect(seen).toEqual({ target: host, origin: field })
+  expect(seen).toEqual([{ target: host, typing: true }, { target: host, typing: false }])
+  seen = []
+})
+
+it('counts a key pressed inside an edited element of the page, a child of it included, as typing', () => {
+  const editor = document.createElement('div')
+  editor.contentEditable = 'true'
+  const line = document.createElement('p')
+  editor.appendChild(line)
+  document.body.appendChild(editor)
+  // jsdom does not work out `isContentEditable`; a browser does, from the attribute and its ancestors.
+  for (const node of [editor, line]) Object.defineProperty(node, 'isContentEditable', { value: true })
+  let typing: boolean | null = null
+  const listener = (event: Event) => { typing = isTyping(event) }
+  window.addEventListener('keydown', listener)
+  line.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true, composed: true }))
+  window.removeEventListener('keydown', listener)
+  expect(typing).toBe(true)
 })
 
 it('counts a page that mounts the viewer as its host from then on', () => {

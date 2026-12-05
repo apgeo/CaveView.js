@@ -57,14 +57,14 @@ export function keyboardEvents(node: Node | null | undefined): EventTarget {
 }
 
 /**
- * The element an event really started on. A listener outside a shadow root sees `event.target`
- * as the shadow root's host, so a key typed into the viewer's own text field would otherwise look
- * like a key pressed anywhere.
+ * Whether a key press is typing: it started in a text field, a list box or an element a person
+ * edits (`contenteditable`), the application's own or, with page-wide keys, the host page's. The
+ * whole composed path is read, so a field inside a shadow root counts as one, and so does a
+ * child of an edited element.
  */
-export function eventOrigin(event: Event): Element | null {
-  const first = event.composedPath()[0]
-  if (first instanceof Element) return first
-  return event.target instanceof Element ? event.target : null
+export function isTyping(event: Event): boolean {
+  return event.composedPath().some(node => node instanceof HTMLElement
+    && (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA' || node.tagName === 'SELECT' || node.isContentEditable))
 }
 
 /**
@@ -96,6 +96,13 @@ export function instanceSize(node: Node | null | undefined): { width: number; he
   const box = instanceElement(node)
   return { width: box.clientWidth, height: box.clientHeight }
 }
+
+/**
+ * A model a host page hands to an instance it mounts: an address to fetch it from (resolved
+ * against the host page, `name` picking the reader by its extension when the address does not
+ * end in one), or the file itself.
+ */
+export type HandedModel = { url: string; name?: string } | File
 
 /** The event that moves the camera to a view preset, or fits the model when the view is 'fit'. */
 export const SET_VIEW_EVENT = 'cave-set-view'

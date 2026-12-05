@@ -3,7 +3,7 @@ import type { SelStation } from '../../App'
 import { calculateTectonics } from '@shared/utils/tectonics'
 import { measureDistance, measurePolygon } from '@shared/utils/stationInteraction'
 import { getTranslation } from '@shared/i18n'
-import { eventOrigin, instanceRoot, keyboardEvents } from '@shared/utils/instanceRoot'
+import { instanceRoot, isTyping, keyboardEvents } from '@shared/utils/instanceRoot'
 
 export interface MeasurementPanelProps {
   mode: 'distance' | 'polygon'
@@ -42,7 +42,7 @@ export const MeasurementPanel: React.FC<MeasurementPanelProps> = ({
     const panel = panelRef.current
     const onKey = (event: Event) => {
       const e = event as KeyboardEvent
-      if (e.defaultPrevented || instanceRoot(panel).querySelector('dialog[open]') || eventOrigin(e)?.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (e.defaultPrevented || instanceRoot(panel).querySelector('dialog[open]') || isTyping(e)) return
       if (e.key === 'Escape') { e.preventDefault(); onClose() }
     }
     const keys = keyboardEvents(panel)

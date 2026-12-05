@@ -1,5 +1,5 @@
 import { NavigationSidebar } from '@shared/components/NavigationSidebar/NavigationSidebar';
-import { activeRecorders, eventOrigin, instanceElement, instanceEvents, instanceRoot, instanceSize, isInShadowRoot, keyboardEvents, requestView, SET_VIEW_EVENT, type SetViewDetail } from '@shared/utils/instanceRoot'
+import { activeRecorders, instanceElement, type HandedModel, instanceEvents, instanceRoot, instanceSize, isInShadowRoot, isTyping, keyboardEvents, requestView, SET_VIEW_EVENT, type SetViewDetail } from '@shared/utils/instanceRoot'
 import { ViewerToolbar } from '@shared/components/ViewerToolbar'
 import { ProjectSection } from '@shared/components/NavigationSidebar/ProjectSection';
 import { ViewSection } from '@shared/components/NavigationSidebar/ViewSection';
@@ -1519,7 +1519,7 @@ export default function App() {
     const anchor = anchorRef.current
     const handleGlobalKeyDown = (event: Event) => {
       const e = event as KeyboardEvent
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(eventOrigin(e)?.tagName ?? '')) return
+      if (isTyping(e)) return
       if (e.ctrlKey || e.altKey || e.metaKey) return
 
       if (e.key === 'o' || e.key === 'O') {
