@@ -3,6 +3,7 @@
 import type { NavigationBindings } from './types';
 import { SidebarAccordion } from './SidebarAccordion';
 import { isHosted } from '@shared/utils/hosted';
+import { activeRecorders, instanceRoot } from '@shared/utils/instanceRoot';
 
 export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings, 't' | 'lang' | 'isPlyLidar' | 'loadedFile' | 'cave' | 'handleExportScreenshot' | 'isEmbedMode' | 'openShareDialog' | 'opts' | 'toggleOpt' | 'setOpts' | 'isRecording' | 'setIsRecording' | 'handleFile' | 'loadFromUrl' | 'handleReset' | 'downloadableTexture' | 'downloadGeneratedTexture' | 'lastDownloadedDmr' | 'handleSaveDmrFiles'> }) {
   const { t, lang, isPlyLidar, loadedFile, cave, handleExportScreenshot, isEmbedMode, openShareDialog, opts, toggleOpt, setOpts, isRecording, setIsRecording, handleFile, loadFromUrl, handleReset, downloadableTexture, downloadGeneratedTexture, lastDownloadedDmr, handleSaveDmrFiles } = bindings
@@ -149,8 +150,9 @@ export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings
                         className={`btn-record ${isRecording ? 'recording' : ''}`}
                         disabled={isRecording}
                         style={{ marginTop: '8px', width: '100%' }}
-                        onClick={() => {
-                          const container = document.getElementById(opts.engine === 'v2' ? 'nextgen-cave-canvas' : 'main-cave-canvas')
+                        onClick={event => {
+                          const root = instanceRoot(event.currentTarget)
+                          const container = root.getElementById(opts.engine === 'v2' ? 'nextgen-cave-canvas' : 'main-cave-canvas')
                           const canvas = container?.querySelector('canvas')
                           if (!canvas) {
                             alert('Canvas not found!')
@@ -177,10 +179,10 @@ export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings
                               a.click()
                               setTimeout(() => URL.revokeObjectURL(url), 0)
                               setIsRecording(false)
-                              delete (window as Window & { _activeRecorder?: MediaRecorder })._activeRecorder
+                              activeRecorders.delete(root)
                             }
 
-                            (window as Window & { _activeRecorder?: MediaRecorder })._activeRecorder = recorder
+                            activeRecorders.set(root, recorder)
                             setIsRecording(true)
                             recorder.start()
 
@@ -201,7 +203,7 @@ export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings
                           ? (lang === 'sk' ? 'Nahráva sa...' : 'Recording...')
                           : (lang === 'sk' ? 'Nahrať prezentáciu' : 'Record Presentation')}
                       </button>
-                      {isRecording && <button type="button" className="btn-back" onClick={() => (window as Window & { _activeRecorder?: MediaRecorder })._activeRecorder?.stop()}>STOP</button>}
+                      {isRecording && <button type="button" className="btn-back" onClick={event => activeRecorders.get(instanceRoot(event.currentTarget))?.stop()}>STOP</button>}
 
 </SidebarAccordion>
       </SidebarAccordion>

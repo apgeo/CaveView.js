@@ -1,5 +1,5 @@
 import { NavigationSidebar } from '@shared/components/NavigationSidebar/NavigationSidebar';
-import { eventOrigin, instanceEvents, instanceRoot, keyboardEvents, requestView, SET_VIEW_EVENT, type SetViewDetail } from '@shared/utils/instanceRoot'
+import { activeRecorders, eventOrigin, instanceElement, instanceEvents, instanceRoot, instanceSize, isInShadowRoot, keyboardEvents, requestView, SET_VIEW_EVENT, type SetViewDetail } from '@shared/utils/instanceRoot'
 import { ViewerToolbar } from '@shared/components/ViewerToolbar'
 import { ProjectSection } from '@shared/components/NavigationSidebar/ProjectSection';
 import { ViewSection } from '@shared/components/NavigationSidebar/ViewSection';
@@ -173,7 +173,8 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
         <div style={{ padding: '32px', background: '#0f172a', color: '#f8fafc', borderRadius: '12px', border: '1px solid #334155', margin: '32px', textAlign: 'center' }}>
           <h2 style={{ color: '#f56565' }}>Ups! Niečo sa pokazilo pri vykresľovaní.</h2>
           <p style={{ opacity: 0.8 }}>{this.state.error?.message}</p>
-          <button onClick={() => window.location.reload()} style={{ padding: '8px 16px', background: '#3b82f6', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', marginTop: '16px' }}>
+          {/* Mounted in a host page, a reload would reload the host's page: the content is drawn again instead. */}
+          <button onClick={event => { if (isInShadowRoot(event.currentTarget)) this.setState({ hasError: false, error: null }); else window.location.reload() }} style={{ padding: '8px 16px', background: '#3b82f6', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', marginTop: '16px' }}>
             Obnoviť aplikáciu
           </button>
         </div>
@@ -1039,7 +1040,10 @@ export default function App() {
   const [manualMatches, setManualMatches] = useState<{ src: { x: number; y: number }; dst: { x: number; y: number } }[] | null>(null)
 
   useEffect(() => {
-    document.documentElement.lang = lang
+    // Mounted in a host page, the page's language is the host's: the instance marks its own root.
+    const anchor = anchorRef.current
+    if (isInShadowRoot(anchor)) instanceElement(anchor).lang = lang
+    else document.documentElement.lang = lang
   }, [lang])
 
   // GDrive states
@@ -1064,6 +1068,13 @@ export default function App() {
   const [isModelMoving, setIsModelMoving] = useState(false)
 
   const toggleFullscreen = useCallback(() => {
+    const root = instanceRoot(anchorRef.current)
+    if (root instanceof ShadowRoot) {
+      // Mounted in a host page, the element the host gave the viewer fills the screen, not the page.
+      if (document.fullscreenElement === root.host) document.exitFullscreen().catch(() => {})
+      else root.host.requestFullscreen().catch(() => {})
+      return
+    }
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen().catch(() => {})
     } else {
@@ -2392,7 +2403,7 @@ export default function App() {
     if (!canvas) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
-    const resize = () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight }
+    const resize = () => { const box = instanceSize(canvas); canvas.width = box.width; canvas.height = box.height }
     resize()
     window.addEventListener('resize', resize)
 
@@ -4117,7 +4128,7 @@ export default function App() {
                     {lang === 'sk' ? 'NAHRÁVA SA...' : 'RECORDING...'}
                   </span>
                   <button 
-                    onClick={() => (window as any)._activeRecorder?.stop()}
+                    onClick={event => activeRecorders.get(instanceRoot(event.currentTarget))?.stop()}
                     style={{ 
                       background: '#ef4444', color: '#fff', border: 'none', borderRadius: '4px', 
                       padding: '2px 8px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' 

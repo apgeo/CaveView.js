@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import type { ParsedCave, StationLabel } from '@shared/types';
+import { instanceOffset } from '@shared/utils/instanceRoot';
 
 interface CalibrationPoint {
   svg: { x: number; y: number };
@@ -16,7 +17,9 @@ interface Props {
 export const CalibrationModal: React.FC<Props> = ({ svgText, cave, onCalibrate, onClose }) => {
   const [points, setPoints] = useState<CalibrationPoint[]>([]);
   const [selectedStation, setSelectedStation] = useState<string>('');
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  // Where the pointer is in the viewport, and where the viewer's own box starts in it: the loupe
+  // is placed against the viewer's box, which is the viewport only when the viewer is the page.
+  const [mousePos, setMousePos] = useState({ x: 0, y: 0, boxLeft: 0, boxTop: 0 });
   const [showLoupe, setShowLoupe] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
   const loupeCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -94,12 +97,12 @@ export const CalibrationModal: React.FC<Props> = ({ svgText, cave, onCalibrate, 
           <button className="btn-close" onClick={onClose}>×</button>
         </header>
         <div className="calibration-body">
-          <div className="svg-container" onMouseMove={(e) => { setMousePos({ x: e.clientX, y: e.clientY }); setShowLoupe(true); }} onMouseLeave={() => setShowLoupe(false)}>
+          <div className="svg-container" onMouseMove={(e) => { const box = instanceOffset(e.currentTarget); setMousePos({ x: e.clientX, y: e.clientY, boxLeft: box.left, boxTop: box.top }); setShowLoupe(true); }} onMouseLeave={() => setShowLoupe(false)}>
             <p className="instruction">1. Vyberte stanicu. 2. Kliknite na mapu. Lupa (10x) pomáha zacieliť.</p>
             <div style={{ position: 'relative', flex: 1, overflow: 'auto' }}>
               <img ref={imgRef} src={svgUrl} alt="Map" onClick={handleImageClick} style={{ cursor: 'crosshair', border: '1px solid #444', display: 'block' }} />
               {showLoupe && (
-                <canvas ref={loupeCanvasRef} style={{ position: 'fixed', left: mousePos.x+20, top: mousePos.y-160, border: '3px solid #2196f3', borderRadius: '50%', pointerEvents: 'none', zIndex: 10001, background: 'white', boxShadow: '0 0 20px rgba(0,0,0,0.5)' }} />
+                <canvas ref={loupeCanvasRef} style={{ position: 'fixed', left: mousePos.x - mousePos.boxLeft + 20, top: mousePos.y - mousePos.boxTop - 160, border: '3px solid #2196f3', borderRadius: '50%', pointerEvents: 'none', zIndex: 10001, background: 'white', boxShadow: '0 0 20px rgba(0,0,0,0.5)' }} />
               )}
             </div>
           </div>

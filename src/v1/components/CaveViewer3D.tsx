@@ -1714,7 +1714,7 @@ function CameraMonitor({ onUpdate }: { onUpdate: (data: any) => void }) {
       if (!posChanged && !quatChanged) return
 
       // @ts-ignore
-      const ctrl = camera.controls || (window as any)._orbitControls || (camera as any).controls
+      const ctrl = camera.controls || (camera as any).controls
       const target = ctrl?.target || new THREE.Vector3(0, 0, 0)
       const dist = camera.position.distanceTo(target)
 
