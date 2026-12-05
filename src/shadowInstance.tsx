@@ -17,15 +17,18 @@ import { registerInstance, unregisterInstance, type KeyboardScope } from '@share
 //   would otherwise cover the whole browser window;
 // - `container: lv / size` lets the application size itself, and switch to its phone layout,
 //   against this box instead of the browser window;
-// - `overflow: clip` rather than `hidden`: a hidden box can still be scrolled by a focus or a
-//   scroll into view, and the fixed overlays would move with it.
+// - `clip-path: inset(0)` keeps everything, the fixed overlays included, inside the box. It is not
+//   `overflow: hidden`, which leaves a box that a focus or a scroll into view can still scroll (the
+//   overlays would move with it), nor `overflow: clip`: under either, WebKit tests presses inside
+//   the fixed overlays against a clip in the wrong place when the box sits far down a long page
+//   (seen with a viewer about a window's height down), and a window's buttons stop answering.
 // It stands in for the document's body, whose rules match nothing inside a shadow root.
 const rootStyles = `
   :host { display: block; }
   .lv-root {
     all: initial;
     display: block; position: relative; width: 100%; height: 100%;
-    contain: layout; container: lv / size; overflow: clip;
+    contain: layout; container: lv / size; clip-path: inset(0);
     font-family: var(--cv-font-sans); background: var(--cv-bg); color: var(--cv-text);
   }
   .lv-root:focus { outline: none; }
