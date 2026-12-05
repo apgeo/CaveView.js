@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { cameraState, openModel, pressViewerKey, SIMPLE_MODEL, twoClearStations, waitForCameraRest } from './characterisation/viewer'
+import { cameraState, openModel, pressViewerKey, SIMPLE_MODEL, SURFACE_MODEL, twoClearStations, waitForCameraRest } from './characterisation/viewer'
 
 // A station's card in a viewer hosted by another page shows the station's name, the file's own
 // coordinates and the depth, and nothing that places it on the earth: no latitude or longitude, no
@@ -31,21 +31,23 @@ async function openCard(page: Page, query?: string) {
   return card
 }
 
-for (const [label, query] of [
-  ['embedded', `model=${SIMPLE_MODEL}&embed=true`],
-  ['handed a model by address', `model=${SIMPLE_MODEL}`],
-] as const) {
-  test(`hosted (${label}): the station card has no latitude, longitude, map links or terrain download`, async ({ page }) => {
-    const card = await openCard(page, query)
-    await expect(card).toContainText(/X -?\d+\.\d\d · Y -?\d+\.\d\d/)
-    await expect(card).toContainText('Altitude')
-    await expect(card).toContainText('Vertical depth')
-    for (const text of ['GPS WGS84', 'Latitude', 'Longitude', 'UTM']) await expect(card).not.toContainText(text)
-    await expect(card.locator('a')).toHaveCount(0)
-    await expect(card.getByRole('button', { name: /^(Add|Edit)$/ })).toHaveCount(0)
-    await expect(card.getByRole('button', { name: /DMR/ })).toHaveCount(0)
-    await expect(card).not.toContainText(/\d+\.\d{6}°/)
-  })
+for (const model of [SIMPLE_MODEL, SURFACE_MODEL]) {
+  for (const [label, query] of [
+    ['embedded', `model=${model}&embed=true`],
+    ['handed a model by address', `model=${model}`],
+  ] as const) {
+    test(`hosted (${label}, ${model}): the station card has no latitude, longitude, map links or terrain download`, async ({ page }) => {
+      const card = await openCard(page, query)
+      await expect(card).toContainText(/X -?\d+\.\d\d · Y -?\d+\.\d\d/)
+      await expect(card).toContainText('Altitude')
+      await expect(card).toContainText('Vertical depth')
+      for (const text of ['GPS WGS84', 'Latitude', 'Longitude', 'UTM']) await expect(card).not.toContainText(text)
+      await expect(card.locator('a')).toHaveCount(0)
+      await expect(card.getByRole('button', { name: /^(Add|Edit)$/ })).toHaveCount(0)
+      await expect(card.getByRole('button', { name: /DMR/ })).toHaveCount(0)
+      await expect(card).not.toContainText(/\d+\.\d{6}°/)
+    })
+  }
 }
 
 test('standalone: the station card shows where the station is on the earth, with its map links', async ({ page }) => {

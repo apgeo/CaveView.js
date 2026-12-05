@@ -8,6 +8,11 @@ import { expect, type Page } from '@playwright/test'
 // when the application is mounted inside one.
 
 export const SIMPLE_MODEL = '/test_simple.lox'
+/**
+ * A demo model with a terrain surface calibrated to S-JTSK, so a map source applies to it: with this
+ * one a viewer that should not ask a map service for tiles would really have something to ask for.
+ */
+export const SURFACE_MODEL = '/test_model2.lox'
 
 export type Vec3 = [number, number, number]
 export interface CameraState {
