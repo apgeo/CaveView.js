@@ -949,7 +949,18 @@ const ProcessingOverlay = ({ info, lang }: { info: string | null, lang: string }
   )
 }
 
-export default function App() {
+export interface AppProps {
+  /**
+   * Given when a host page mounts the application into an element of its own. Such an instance
+   * takes nothing from the page's address — no model, no layout, no view settings: the address
+   * belongs to the host page, and a link to it would otherwise choose what every viewer on it
+   * opens. The host hands the model over here instead. Nor does it listen for a model sent by
+   * the window that framed or opened the host page.
+   */
+  mounted?: { model?: HandedModel }
+}
+
+export default function App({ mounted }: AppProps = {}) {
   // The application's first element, always rendered: from it the application finds the instance
   // it belongs to (the page itself, or a shadow root on a host page) and keeps to it.
   const anchorRef = useRef<HTMLStyleElement>(null)
@@ -1000,8 +1011,8 @@ export default function App() {
     setSelectedStations([])
   }
   // Embed / Share
-  const [isEmbedMode] = useState(() => new URLSearchParams(window.location.search).get('embed') === 'true')
-  const [embedAllowSidebar] = useState(() => new URLSearchParams(window.location.search).get('sidebar') === '1')
+  const [isEmbedMode] = useState(() => !mounted && new URLSearchParams(window.location.search).get('embed') === 'true')
+  const [embedAllowSidebar] = useState(() => !mounted && new URLSearchParams(window.location.search).get('sidebar') === '1')
   // const [shareDialogOpen, setShareDialogOpen] = useState(false) // moved up
   const [shareCopied, setShareCopied] = useState(false)
   const [customShareUrl, setCustomShareUrl] = useState('')
@@ -2583,7 +2594,7 @@ export default function App() {
     leaveMapServices()
     return handleFile(file)
   }, [leaveMapServices, handleFile])
-  useEmbedHost(openFromHost)
+  useEmbedHost(openFromHost, !mounted)
   useEffect(() => {
     if (appState === 'viewer' && cave && loadedFile) {
       postToHost({ type: 'lochviewer:loaded', name: loadedFile.name, stations: cave.stationCount, segments: cave.segmentCount })
@@ -2602,7 +2613,7 @@ export default function App() {
     // Extrakcia prípony (.lox, .3d, .plt)
     let extString = url
     try {
-      const u = new URL(url, window.location.href)
+      const u = new URL(url, mounted ? document.baseURI : window.location.href)
       if (u.searchParams.has('name')) extString = u.searchParams.get('name')!
       else extString = u.pathname
     } catch(e) {}
@@ -2954,6 +2965,12 @@ export default function App() {
 
   // ── Auto-load model from URL params (embed & share links) ──────────────────────
   useEffect(() => {
+    if (mounted) {
+      const model = mounted.model
+      if (model instanceof File) handleFile(model)
+      else if (model) loadFromUrl(model.url, model.name ?? (model.url.split(/[?#]/)[0].split('/').pop() || model.url))
+      return
+    }
     const params = new URLSearchParams(window.location.search)
     const modelUrl = params.get('model')
     if (modelUrl) {
@@ -2968,7 +2985,7 @@ export default function App() {
 
   // ── Apply URL state after model loads ────────────────────────────────────────
   useEffect(() => {
-    if (appState !== 'viewer') return
+    if (appState !== 'viewer' || mounted) return
     const p = new URLSearchParams(window.location.search)
     if (!p.has('terrain') && !p.has('theme') && !p.has('sdf') && !p.has('scraps')) return // no state encoded, skip
 
@@ -3169,7 +3186,7 @@ export default function App() {
 
   const getShareUrl = (withEmbed = true) => {
     const base = window.location.origin + window.location.pathname
-    const params = new URLSearchParams(window.location.search)
+    const params = new URLSearchParams(mounted ? '' : window.location.search)
     
     // Použijeme buď custom zadanú URL, alebo pôvodnú z parametrov/názvu
     const modelParam = customShareUrl || params.get('model') || `/${loadedFile?.name ?? ''}`
@@ -3277,7 +3294,7 @@ export default function App() {
   const openShareDialog = () => {
     // Started here, not on the upload click: see loadGoogleIdentity.
     if (GOOGLE_CLIENT_ID) loadGoogleIdentity().catch(() => { /* reported when the upload is tried */ })
-    const params = new URLSearchParams(window.location.search)
+    const params = new URLSearchParams(mounted ? '' : window.location.search)
     const currentModel = params.get('model') || `/${loadedFile?.name ?? ''}`
     setCustomShareUrl(currentModel)
     setUrlValidationStatus('idle')
@@ -4515,7 +4532,8 @@ export default function App() {
           </div>
         )
       })()}
-      {!isEmbedMode && (
+      {/* A mounted viewer has no privacy page of its own to link to: the host page has its own. */}
+      {!isEmbedMode && !mounted && (
         <div style={{ position: 'fixed', bottom: '10px', right: '12px', fontSize: '10px', opacity: 0.75, zIndex: 1000, pointerEvents: 'auto' }}>
           <a href={`${import.meta.env.BASE_URL}privacy.html${window.location.search}`} style={{ color: '#e2e8f0', textDecoration: 'none' }}>Privacy Policy</a>
         </div>

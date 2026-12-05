@@ -1,20 +1,26 @@
 // Host test page: the application mounted in shadow roots on a page written to break it, beside
 // host content whose layout, styles, language, focus and scroll must not change.
 //
-// Address parameters:
+// Settings, read by this page (never by the viewers, which read nothing from the page's address),
+// from its address or, for a check that needs the address bare, from `window.__hostOptions` set
+// before the page loads:
 //   instances=1|2 (2)     how many viewers
 //   keyboard=focused|page where the viewers hear their keys (focused)
 //   hostile=0             switches the hostile stylesheet off
 //   defer=1               mounts nothing until `__host.mountAll()` is called
-//   model=…               read by the viewers themselves, as by the standalone page
+//   size=narrow           viewers 420 pixels wide
+//   load=…                the address of the model this page hands to every viewer
 import { _roots } from '@react-three/fiber'
 import { renderInShadowRoot, type ShadowInstance } from '../../src/shadowInstance'
 
 const params = new URLSearchParams(window.location.search)
-const count = Number(params.get('instances') ?? 2)
-const keyboard = params.get('keyboard') === 'page' ? 'page' : 'focused'
-if (params.get('hostile') === '0') (document.getElementById('hostile-sheet') as HTMLStyleElement).media = 'not all'
-if (params.get('size') === 'narrow') document.body.classList.add('narrow')
+const preset = (window as unknown as { __hostOptions?: Record<string, string> }).__hostOptions
+const setting = (name: string) => preset?.[name] ?? params.get(name)
+const count = Number(setting('instances') ?? 2)
+const keyboard = setting('keyboard') === 'page' ? 'page' : 'focused'
+const load = setting('load')
+if (setting('hostile') === '0') (document.getElementById('hostile-sheet') as HTMLStyleElement).media = 'not all'
+if (setting('size') === 'narrow') document.body.classList.add('narrow')
 
 const text = document.getElementById('host-text')!
 for (let i = 1; i <= 40; i++) {
@@ -23,11 +29,12 @@ for (let i = 1; i <= 40; i++) {
   text.appendChild(p)
 }
 
-const hostIds = ['viewer-a', 'viewer-b'].slice(0, count)
+// Found once, so that a check may move them (into another element's shadow root) before mounting.
+const hostElements = ['viewer-a', 'viewer-b'].slice(0, count).map(id => document.getElementById(id)!)
 const instances: ShadowInstance[] = []
 
 function mountAll() {
-  for (const id of hostIds) instances.push(renderInShadowRoot(document.getElementById(id)!, { keyboard }))
+  for (const element of hostElements) instances.push(renderInShadowRoot(element, { keyboard, model: load ? { url: load } : undefined }))
   // Told without changing the host's text, whose size the host-page check compares.
   document.body.dataset.viewers = 'mounted'
 }
@@ -54,4 +61,4 @@ function camera(index: number) {
 const host = { mountAll, unmountAll, instances, camera, mounted: () => instances.length }
 ;(window as unknown as { __host: typeof host }).__host = host
 
-if (params.get('defer') !== '1') mountAll()
+if (setting('defer') !== '1') mountAll()

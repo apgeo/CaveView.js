@@ -5,7 +5,7 @@ import App from './App'
 import './shared/fonts/fonts.css'
 import { applicationStyles } from './applicationStyles'
 import { markMountedByHost } from '@shared/utils/hosted'
-import { registerInstance, unregisterInstance, type KeyboardScope } from '@shared/utils/instanceRoot'
+import { registerInstance, unregisterInstance, type HandedModel, type KeyboardScope } from '@shared/utils/instanceRoot'
 
 // Renders the whole application into a shadow root on an element of a host page. The shadow root
 // keeps the application's rules (its global ones included) off the host page and the host page's
@@ -46,6 +46,11 @@ function styleSheet() {
 export interface ShadowInstanceOptions {
   /** Where keyboard shortcuts are heard; by default only while the focus is in this instance. */
   keyboard?: KeyboardScope
+  /**
+   * The model the instance opens. A mounted instance reads nothing from the page's address, which
+   * is the host page's: without this it opens on its welcome screen.
+   */
+  model?: HandedModel
 }
 
 export interface ShadowInstance {
@@ -82,7 +87,7 @@ export function renderInShadowRoot(host: HTMLElement, options: ShadowInstanceOpt
   }
 
   const reactRoot = createRoot(root)
-  reactRoot.render(<StrictMode><App /></StrictMode>)
+  reactRoot.render(<StrictMode><App mounted={{ model: options.model }} /></StrictMode>)
 
   return {
     shadow,

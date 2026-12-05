@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { postToHost, readOpenMessage, resetEmbedHost } from '../embedMessages'
+import { act, renderHook } from '@testing-library/react'
+import { modelFromHost, postToHost, readOpenMessage, resetEmbedHost, useEmbedHost } from '../embedMessages'
 
 /** Makes this jsdom window look framed by `parent`. */
 function framedBy(parent: Pick<Window, 'postMessage'>) {
@@ -48,6 +49,26 @@ describe('embed messages', () => {
       { type: 'lochviewer:station', name: 'a.1', x: 1, y: 2, z: 3 },
       'https://host.example',
     )
+  })
+
+  it('announces itself to the framing window and opens what it sends, unless the instance was mounted by a page', () => {
+    const parent = { postMessage: vi.fn() }
+    framedBy(parent)
+    const open = vi.fn()
+    const send = () => act(() => { window.dispatchEvent(openMessage(parent, 'https://host.example')) })
+
+    const mounted = renderHook(() => useEmbedHost(open, false))
+    send()
+    expect(parent.postMessage).not.toHaveBeenCalled()
+    expect(open).not.toHaveBeenCalled()
+    expect(modelFromHost()).toBe(false)
+    mounted.unmount()
+
+    const framed = renderHook(() => useEmbedHost(open))
+    expect(parent.postMessage).toHaveBeenCalledWith({ type: 'lochviewer:ready', protocol: 1 }, '*')
+    send()
+    expect(open).toHaveBeenCalledTimes(1)
+    framed.unmount()
   })
 
   it('ignores everything when nothing embeds the viewer', () => {

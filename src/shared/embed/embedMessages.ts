@@ -55,13 +55,18 @@ export function postToHost(event: ViewerEvent) {
   host.window.postMessage(event, host.origin === 'null' ? '*' : host.origin)
 }
 
-/** Opens each file a host sends, and tells the host when it may start sending. */
-export function useEmbedHost(open: (file: File) => void) {
+/**
+ * Opens each file a host sends, and tells the host when it may start sending. An instance that a
+ * page mounted into an element of its own (`enabled` false) neither announces itself nor listens:
+ * the window that framed or opened that page did not choose to show this viewer, and the page that
+ * did hands it its model directly.
+ */
+export function useEmbedHost(open: (file: File) => void, enabled = true) {
   const openRef = useRef(open)
   openRef.current = open
 
   useEffect(() => {
-    const embedder = embeddingWindow()
+    const embedder = enabled ? embeddingWindow() : null
     if (embedder === null) return
     const onMessage = (event: MessageEvent) => {
       const m = readOpenMessage(event)
@@ -72,7 +77,7 @@ export function useEmbedHost(open: (file: File) => void) {
     const ready: ViewerEvent = { type: 'lochviewer:ready', protocol: EMBED_PROTOCOL }
     embedder.postMessage(ready, '*')
     return () => window.removeEventListener('message', onMessage)
-  }, [])
+  }, [enabled])
 }
 
 /** Whether a host page has handed this viewer a model; from then on the viewer is hosted. */

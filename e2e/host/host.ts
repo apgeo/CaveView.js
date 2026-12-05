@@ -36,9 +36,9 @@ export async function waitForViewers(page: Page, viewers: readonly ViewerId[] = 
   for (const viewer of viewers) await waitForRest(page, viewer)
 }
 
-/** Opens the host page with the simple demo model in every viewer. */
+/** Opens the host page, which hands the simple demo model to every viewer. */
 export async function openHostPage(page: Page, query = '', viewers: readonly ViewerId[] = VIEWERS) {
-  await page.goto(`${HOST_PAGE}?model=/test_simple.lox${query ? `&${query}` : ''}`)
+  await page.goto(`${HOST_PAGE}?load=/test_simple.lox${query ? `&${query}` : ''}`)
   await waitForViewers(page, viewers)
 }
 
