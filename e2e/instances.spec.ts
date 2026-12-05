@@ -247,3 +247,11 @@ test('a page-wide keyboard is available to a host that asks for it', async ({ pa
   expect(await camera(page, 'viewer-a')).toEqual(a1)
 })
 
+
+test('full screen shows the viewer\'s own element, not the host page', async ({ page }) => {
+  await openHostPage(page, 'instances=1', ['viewer-a'])
+  await viewer(page, 'viewer-a').getByRole('button', { name: 'Fullscreen', exact: true }).click()
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id ?? null)).toBe('viewer-a')
+  await viewer(page, 'viewer-a').getByRole('button', { name: 'Fullscreen', exact: true }).click()
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id ?? null)).toBeNull()
+})
