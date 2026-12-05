@@ -8,7 +8,7 @@ import type { NavigationBindings } from './NavigationSidebar/types'
 import type { ViewPreset } from '@shared/types'
 import { revealInSidebar, type NavCategory } from './NavigationSidebar/reveal'
 import { isHosted } from '@shared/utils/hosted'
-import { requestView } from '@shared/utils/instanceRoot'
+import { isInShadowRoot, requestView } from '@shared/utils/instanceRoot'
 
 type Bindings = Pick<NavigationBindings,
   't' | 'cave' | 'opts' | 'setOpts' | 'toggleOpt' | 'setActiveViewPreset' |
@@ -87,6 +87,14 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
     requestView(tools.current, view)
   }
   const chooseImage = (action: () => void) => { surfaceMenu.current?.close(); action() }
+  // A modal window makes everything outside it inert, which mounted in a host page would be the
+  // whole page around the viewer: there the menu opens as an ordinary window.
+  const openSurfaceMenu = () => {
+    const menu = surfaceMenu.current
+    if (!menu) return
+    if (isInShadowRoot(menu)) menu.show()
+    else menu.showModal()
+  }
   return <div ref={tools} className="viewer-quick-tools" role="group" aria-label={t('toolbar.title')}>
     <div className="viewer-tool-group">
       <Tool icon={FolderOpen} label={t('navigation.openFile')} action={onOpen} />
@@ -119,7 +127,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
       <Tool icon={Mountain} label={t('toolbar.surface')} active={surfaceActive} disabled={!cave.hasSurface && opts.engine !== 'v2'}
         action={toggleSurface} reveal={['surface', 'surface']} />
       <Tool icon={ImagePlus} label={t('toolbar.image')} disabled={!cave.hasSurface}
-        action={() => surfaceMenu.current?.showModal()} reveal={['surface', 'surface']} />
+        action={() => openSurfaceMenu()} reveal={['surface', 'surface']} />
     </div>
     <div className="viewer-tool-group">
       <Tool icon={Ruler} label={`${t('navigation.measurement')}: ${t(`navigation.${b.measurementMode === 'polygon' ? 'area' : b.measurementMode}`)}`}
@@ -159,6 +167,9 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
     </div>
     <dialog ref={surfaceMenu} className="viewer-surface-menu" aria-label={t('toolbar.image')} onClick={e => {
       if (e.target === e.currentTarget) surfaceMenu.current?.close()
+    }} onKeyDown={e => {
+      // A modal window closes on Escape by itself; one opened as an ordinary window does not.
+      if (e.key === 'Escape' && !e.currentTarget.matches(':modal')) e.currentTarget.close()
     }}>
       <h3>{t('toolbar.image')}</h3>
       <button type="button" onClick={() => chooseImage(() => b.textureFileInputRef.current?.click())}>{t('toolbar.localImage')}</button>
