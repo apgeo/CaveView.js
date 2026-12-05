@@ -35,6 +35,10 @@
 
     <hr>
     <p><small>Posledná aktualizácia / Last updated: 1. Mája 2026</small></p>
-    <p><a href="/">Späť na LochViewer / Back to LochViewer</a></p>
+    <p><a id="back" href="./">Späť na LochViewer / Back to LochViewer</a></p>
+    <script>
+        // Back to the viewer under the same path, with the address it came from (its model, its view).
+        document.getElementById('back').search = location.search;
+    </script>
 </body>
 </html>

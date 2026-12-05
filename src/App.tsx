@@ -4497,7 +4497,7 @@ export default function App() {
       })()}
       {!isEmbedMode && (
         <div style={{ position: 'fixed', bottom: '10px', right: '12px', fontSize: '10px', opacity: 0.75, zIndex: 1000, pointerEvents: 'auto' }}>
-          <a href="/privacy.html" style={{ color: '#e2e8f0', textDecoration: 'none' }}>Privacy Policy</a>
+          <a href={`privacy.html${window.location.search}`} style={{ color: '#e2e8f0', textDecoration: 'none' }}>Privacy Policy</a>
         </div>
       )}
     </>
