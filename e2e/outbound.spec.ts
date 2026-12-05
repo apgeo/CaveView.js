@@ -276,13 +276,21 @@ async function pressAllAndCheck(page: Page, watch: Awaited<ReturnType<typeof wat
   expect.soft(linksNotAllowed(links), 'links to another site').toEqual([])
 }
 
+/**
+ * How long a walk may take. The model with walls and a terrain surface, drawn in software, takes
+ * WebKit up to half an hour to walk.
+ */
+function walkTimeout(model: string) {
+  return (model === SURFACE_MODEL ? 60 : 30) * 60_000
+}
+
 for (const model of [SIMPLE_MODEL, SURFACE_MODEL]) {
   for (const [label, query] of [
     ['embedded, sidebar allowed', `model=${model}&embed=true&sidebar=1`],
     ['handed a model by address', `model=${model}`],
   ] as const) {
     test(`hosted (${label}, ${model}): no request leaves the origin, whatever is pressed`, async ({ page, context, baseURL, isMobile }) => {
-      test.setTimeout(30 * 60_000)
+      test.setTimeout(walkTimeout(model))
       const watch = await watchOutbound(context, baseURL!)
       await openModel(page, query)
       await pressAllAndCheck(page, watch, isMobile)
