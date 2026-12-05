@@ -64,13 +64,21 @@ function frame() {
     for (const key of Object.keys(tween.to)) {
       tween.target[key] = tween.from[key] + (tween.to[key] - tween.from[key]) * eased
     }
-    tween.options.onUpdate?.()
-    if (progress === 1 && tween.alive) {
+    // A callback that throws stops its own tween only: the others keep moving, and the error is
+    // reported rather than lost.
+    try {
+      tween.options.onUpdate?.()
+      if (progress === 1 && tween.alive) {
+        remove(tween)
+        tween.options.onComplete?.()
+      }
+    } catch (error) {
       remove(tween)
-      tween.options.onComplete?.()
+      console.error('A camera animation callback failed', error)
     }
   }
-  if (running.length > 0) frameRequest = requestAnimationFrame(frame)
+  // A tween made inside a callback has already asked for the next frame.
+  if (running.length > 0 && frameRequest === null) frameRequest = requestAnimationFrame(frame)
 }
 
 function remove(tween: Running) {

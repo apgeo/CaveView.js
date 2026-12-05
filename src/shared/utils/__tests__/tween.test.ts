@@ -127,6 +127,38 @@ describe('tweenTo', () => {
     expect(point.x - before).toBeCloseTo(0.433, 6)
   })
 
+  it('a callback that throws stops its own tween only, and the error is reported', () => {
+    const failed = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const broken = { x: 0 }
+    const other = { x: 0 }
+    tweenTo(broken, { x: 10 }, { duration: 1, ease: p => p, onUpdate: () => { if (broken.x > 2) throw new Error('boom') } })
+    tweenTo(other, { x: 10 }, { duration: 1, ease: p => p })
+    frames(20)
+    expect(failed).toHaveBeenCalledTimes(1)
+    const stoppedAt = broken.x
+    expect(stoppedAt).toBeGreaterThan(2)
+    expect(stoppedAt).toBeLessThan(10)
+    frames(60)
+    expect(broken.x).toBe(stoppedAt)
+    expect(other.x).toBe(10)
+    // A tween made after the failure runs too.
+    const later = { x: 0 }
+    tweenTo(later, { x: 1 }, { duration: 0.5, ease: p => p })
+    frames(40)
+    expect(later.x).toBe(1)
+  })
+
+  it('a tween made inside a callback does not start a second frame loop', () => {
+    const point = { x: 0 }
+    const next = { x: 0 }
+    tweenTo(point, { x: 1 }, { duration: 0.1, ease: p => p, onComplete: () => { tweenTo(next, { x: 1 }, { duration: 0.5, ease: p => p }) } })
+    for (let i = 0; i < 40; i++) {
+      frames(1)
+      expect(pending.length).toBeLessThanOrEqual(1)
+    }
+    expect(next.x).toBe(1)
+  })
+
   it('a tween of zero length lands on the first frame', () => {
     const point = { x: 3 }
     const onComplete = vi.fn()

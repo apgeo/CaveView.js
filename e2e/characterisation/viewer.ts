@@ -169,7 +169,7 @@ export function describeMove(samples: CameraSample[]) {
   let monotonic = true
   for (let i = 1; i < moving.length; i++) if (moving[i].p < moving[i - 1].p - 1e-3) monotonic = false
   // How far ahead of a steady movement the camera is in the middle of the time: an ease-out is ahead
-  // (by 0.25 at half-time for today's quadratic one), a linear movement is not. Only a frame in the
+  // (by 0.375 at half-time for today's cubic one), a linear movement is not. Only a frame in the
   // middle half of the time says anything; slow frames may leave none.
   const middle = moving
     .map(s => ({ ...s, f: (s.t - startTime) / duration }))
