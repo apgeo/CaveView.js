@@ -204,7 +204,9 @@ test('the host page\'s stylesheet does not reach the viewers', async ({ page }) 
   const differences = hostile.flatMap((e, i) => {
     const p = plain[i]
     const out: string[] = []
-    if (JSON.stringify(e.box) !== JSON.stringify(p.box)) out.push(`${e.el} box ${e.box} vs ${p.box}`)
+    // An element that is not drawn has an empty box wherever the page around it happens to be.
+    const drawn = e.box[2] > 0 || e.box[3] > 0 || p.box[2] > 0 || p.box[3] > 0
+    if (drawn && JSON.stringify(e.box) !== JSON.stringify(p.box)) out.push(`${e.el} box ${e.box} vs ${p.box}`)
     for (const [k, v] of Object.entries(e.style)) if (p.style[k] !== v) out.push(`${e.el} ${k}: ${v} vs ${p.style[k]}`)
     return out
   })

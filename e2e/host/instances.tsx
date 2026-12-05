@@ -28,12 +28,13 @@ const instances: ShadowInstance[] = []
 
 function mountAll() {
   for (const id of hostIds) instances.push(renderInShadowRoot(document.getElementById(id)!, { keyboard }))
-  document.getElementById('host-status')!.textContent = 'mounted'
+  // Told without changing the host's text, whose size the host-page check compares.
+  document.body.dataset.viewers = 'mounted'
 }
 
 function unmountAll() {
   while (instances.length) instances.pop()!.unmount()
-  document.getElementById('host-status')!.textContent = 'unmounted'
+  document.body.dataset.viewers = 'unmounted'
 }
 
 /** The camera of one viewer, read from react-three-fiber's own store. */

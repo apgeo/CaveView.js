@@ -48,6 +48,7 @@ export async function openHostPage(page: Page, query = '', viewers: readonly Vie
  */
 export async function focusViewer(page: Page, viewer: ViewerId) {
   const canvas = page.locator(`#${viewer} #main-cave-canvas canvas`)
+  await canvas.scrollIntoViewIfNeeded()
   const box = (await canvas.boundingBox())!
   await page.mouse.click(box.x + box.width * 0.88, box.y + box.height * 0.55)
 }
