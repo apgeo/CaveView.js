@@ -3689,7 +3689,7 @@ export default function App() {
         .btn-demo:hover{background:rgba(99,179,237,.18);border-color:rgba(99,179,237,.5);transform:translateY(-1px)}
         .btn-demo:active,.btn-open:active{transform:scale(.96)}
 
-        @media (max-width: 900px) {
+        @container lv (max-width: 900px) {
           .app{align-items:stretch;justify-content:flex-start;height:100cqh}
           .welcome { display:block; overflow-y:auto; overflow-x:hidden; height:100cqh; min-height:0; position:fixed; inset:0; -webkit-overflow-scrolling:touch; }
           .welcome-main { padding:17.6px 16px 20px; gap:16px; flex:none; width:100%; justify-content:flex-start; overflow:visible; min-height:auto; }
@@ -3716,12 +3716,12 @@ export default function App() {
           .changelog-item{font-size:11px;line-height:1.5;margin-bottom:8.8px}
         }
 
-        @media (max-width: 360px) {
+        @container lv (max-width: 360px) {
           .demo-grid{grid-template-columns:minmax(0,1fr)}
           .logo-title{font-size:30.4px}
         }
 
-        @media (max-width: 900px) and (orientation: landscape) and (max-height: 520px) {
+        @container lv (max-width: 900px) and (orientation: landscape) and (max-height: 520px) {
           .welcome{display:flex;flex-direction:row}
           .welcome-main{width:62%;padding:13.6px;gap:10.4px}
           .welcome-sidebar{width:38%;border-top:none;border-left:1px solid #1e293b;overflow-y:auto;padding:13.6px}
@@ -3855,7 +3855,7 @@ export default function App() {
         .embed-fullscreen-btn { background: rgba(99,179,237,0.12); border: 1px solid rgba(99,179,237,0.25); border-radius: 6px; color: #63b3ed; font-size: 14px; padding: 4px 8px; cursor: pointer; text-decoration: none; display: flex; align-items: center; justify-content: center; transition: background 0.2s; }
         .embed-fullscreen-btn:hover { background: rgba(99,179,237,0.25); }
 
-        @media (max-width: 768px) {
+        @container lv (max-width: 768px) {
           .sidebar-container { display: none; }
           .sidebar-container.open { 
             display: flex; position: fixed; inset: 0; z-index: 9999; width: 100cqw; height: 100cqh;
