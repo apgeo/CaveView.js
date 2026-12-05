@@ -233,7 +233,7 @@ export const TectonicPlaneVisual: React.FC<TectonicPlaneVisualProps> = React.mem
           borderRadius: '8px',
           padding: '6px 10px',
           color: '#fff',
-          fontFamily: 'Inter, system-ui, sans-serif',
+          fontFamily: '"LochViewer Inter", system-ui, sans-serif',
           fontSize: '11px',
           lineHeight: '1.3',
           minWidth: '130px',

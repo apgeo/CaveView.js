@@ -438,7 +438,7 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
         ? '0 8px 40px rgba(0,0,0,.8), 0 0 20px rgba(168,85,247,.25)'
         : '0 8px 40px rgba(0,0,0,.7),0 0 0 1px rgba(79,195,247,.1)',
       backdropFilter: 'blur(12px)',
-      fontFamily: 'Inter, system-ui, sans-serif',
+      fontFamily: '"LochViewer Inter", system-ui, sans-serif',
       userSelect: 'text',
     }}>
       {/* Header - Drag Handle */}
@@ -3450,7 +3450,7 @@ export default function App() {
     <>
       <style ref={anchorRef}>{`
         .material-symbols-outlined {
-          font-family: 'Material Symbols Outlined';
+          font-family: 'LochViewer Material Symbols';
           font-weight: normal;
           font-style: normal;
           font-size: 24px;
@@ -3479,8 +3479,8 @@ export default function App() {
           --cv-secondary: #10b981;
           --cv-border: rgba(255, 255, 255, 0.08);
           --cv-border-strong: #334155;
-          --cv-font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-          --cv-font-mono: 'JetBrains Mono', monospace;
+          --cv-font-sans: 'LochViewer Inter', system-ui, -apple-system, sans-serif;
+          --cv-font-mono: 'LochViewer JetBrains Mono', monospace;
         }
 
         .theme-light {

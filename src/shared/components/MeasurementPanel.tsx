@@ -160,7 +160,7 @@ export const MeasurementPanel: React.FC<MeasurementPanelProps> = ({
       borderRadius: '12px',
       boxShadow: `0 12px 36px rgba(0,0,0,0.6), 0 0 16px ${isDistance ? 'rgba(99, 102, 241, 0.15)' : 'rgba(168, 85, 247, 0.15)'}`,
       color: '#f8fafc',
-      fontFamily: 'Inter, system-ui, sans-serif',
+      fontFamily: '"LochViewer Inter", system-ui, sans-serif',
       fontSize: '12px',
       userSelect: 'none'
     }}>

@@ -612,7 +612,7 @@ const ContourLabelItem = React.memo(({ pos, val, color, opacity }: any) => {
     <Html position={pos} center distanceFactor={85} occlude={false} style={{ pointerEvents: 'none', willChange: 'transform' }}>
       <div style={{
         fontSize: '10px',
-        fontFamily: 'Inter, monospace',
+        fontFamily: '"LochViewer Inter", monospace',
         color: color || '#ffffff',
         fontWeight: 800,
         textShadow: '0 0 3px #000, 0 0 5px #000',

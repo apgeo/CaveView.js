@@ -123,7 +123,7 @@ export const StationLabels = React.memo(({ cave, showNames, showAltitudes, optio
             style={{ pointerEvents: 'none', whiteSpace: 'nowrap' }} occlude={false}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', userSelect: 'none' }}>
               {showNames && sl.name !== '' && (
-                <span style={{ fontSize: '9px', fontFamily: 'Inter, monospace', color: o.colorStationNames, fontWeight: 600, textShadow: '0 0 3px #000,0 0 6px #000', lineHeight: 1.2 }}>
+                <span style={{ fontSize: '9px', fontFamily: '"LochViewer Inter", monospace', color: o.colorStationNames, fontWeight: 600, textShadow: '0 0 3px #000,0 0 6px #000', lineHeight: 1.2 }}>
                   {o.stationLabelMode === 'gps' && !isHosted()
                     ? sl.gps ? `${sl.gps.lat.toFixed(6)}, ${sl.gps.lon.toFixed(6)}` : '—'
                     : o.stationLabelMode === 'short' ? sl.name.split('@')[0].split('.').pop()
@@ -131,7 +131,7 @@ export const StationLabels = React.memo(({ cave, showNames, showAltitudes, optio
                 </span>
               )}
               {showAltitudes && sl.name !== '' && (
-                <span style={{ fontSize: '8px', fontFamily: 'Inter, monospace', color: o.colorStationAlt, textShadow: '0 0 3px #000,0 0 5px #000', lineHeight: 1.2 }}>
+                <span style={{ fontSize: '8px', fontFamily: '"LochViewer Inter", monospace', color: o.colorStationAlt, textShadow: '0 0 3px #000,0 0 5px #000', lineHeight: 1.2 }}>
                   {sign}{displayAlt.toFixed(1)} m{isRel ? ' (rel)' : ''}
                 </span>
               )}

@@ -482,7 +482,7 @@ test('standalone: the fonts come from the application, not from another site', a
   await page.evaluate(() => document.fonts.ready)
   // Every face the page asked for is loaded, the icon font among them.
   const faces = await page.evaluate(() => Array.from(document.fonts).filter(f => f.status === 'loaded').map(f => f.family.replace(/"/g, '')))
-  expect(faces).toEqual(expect.arrayContaining(['Inter', 'Material Symbols Outlined']))
+  expect(faces).toEqual(expect.arrayContaining(['LochViewer Inter', 'LochViewer Material Symbols']))
   const outbound = await watch.sweep(page)
   expect(outbound.filter(url => /font/i.test(url)), 'font requests that left the origin').toEqual([])
 })
