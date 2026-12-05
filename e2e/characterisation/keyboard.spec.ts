@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { cameraState, openModel, pressViewerKey, twoClearStations, waitForCameraRest } from './viewer'
+import { cameraState, openModel, openModelStandalone, pressViewerKey, twoClearStations, waitForCameraRest } from './viewer'
 
 // Each keyboard shortcut of the viewer and what it visibly does: O, C, H, 1–4 and Escape.
 
@@ -97,7 +97,9 @@ test('1–4 select the plan, profile, section and isometric presets', async ({ p
 })
 
 test('shortcuts are ignored while typing in a text field', async ({ page }) => {
-  await openModel(page)
+  // The share window's address field is the text field; sharing is offered by the standalone
+  // application only.
+  await openModelStandalone(page)
   await categories(page).getByRole('button', { name: 'Files & projects' }).click()
   await page.getByRole('button', { name: 'Sharing and available exports Details' }).click()
   await page.getByRole('button', { name: 'Share', exact: true }).click()

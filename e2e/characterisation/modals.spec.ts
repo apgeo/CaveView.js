@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { openModel } from './viewer'
+import { openModel, openModelStandalone } from './viewer'
 
 // The help window, a section information window and the share window: each opens and closes.
 // The share window's Google Drive upload is not pressed.
@@ -57,7 +57,8 @@ test('section information window opens from its card and closes by its buttons',
 })
 
 test('share window opens from the exports card, offers an embed code and closes', async ({ page }) => {
-  await openModel(page)
+  // Sharing is offered by the standalone application only: a viewer handed its model is hosted.
+  await openModelStandalone(page)
   await categories(page).getByRole('button', { name: 'Files & projects' }).click()
   await page.getByRole('button', { name: 'Sharing and available exports Details' }).click()
   await page.getByRole('button', { name: 'Share', exact: true }).click()
@@ -65,7 +66,8 @@ test('share window opens from the exports card, offers an embed code and closes'
   const dialog = page.locator('.share-dialog')
   await expect(dialog).toBeVisible()
   await expect(dialog).toContainText('Share model')
-  await expect(dialog.locator('.share-url-input')).toHaveValue('/test_simple.lox')
+  // A model opened from the welcome screen is offered under the name it was opened with.
+  await expect(dialog.locator('.share-url-input')).toHaveValue('/model-simple.lox')
   await expect(dialog.locator('.share-code')).toContainText('<iframe')
   await expect(dialog.locator('.share-code')).toContainText('embed=true')
   await expect(dialog.getByRole('button', { name: '800×500' })).toBeVisible()
