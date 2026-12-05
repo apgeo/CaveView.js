@@ -81,12 +81,16 @@ export function NavigationSidebar({
   useLayoutEffect(() => {
     // Mounted in a part of another page, the phone layout follows the width of that part, as the
     // stylesheet's container query does, not the width of the browser window.
+    // The width is the exact one the container query compares, not `clientWidth`, which is rounded
+    // to a whole pixel: between 768 and 768.5 pixels the two would disagree.
     if (isInShadowRoot(rootRef.current)) {
       const box = instanceElement(rootRef.current)
-      let narrow = box.clientWidth <= mobileWidth
+      let narrow = parseFloat(getComputedStyle(box).width) <= mobileWidth
       setMobile(narrow)
-      const observer = new ResizeObserver(() => {
-        const now = box.clientWidth <= mobileWidth
+      const observer = new ResizeObserver(entries => {
+        const entry = entries[entries.length - 1]
+        if (!entry) return
+        const now = entry.contentRect.width <= mobileWidth
         if (now === narrow) return
         narrow = now
         setMobile(now)
@@ -123,6 +127,9 @@ export function NavigationSidebar({
     closeRef.current?.focus()
 
     const onKeyDown = (event: KeyboardEvent) => {
+      // With the page's keys heard page-wide, a key pressed in the host page (where the drawer's
+      // shadow root has no focused element at all) is the host's, its Tab and its Escape included.
+      if (isInShadowRoot(root) && !event.composedPath().includes(root.getRootNode())) return
       if (event.key === 'Escape') {
         event.preventDefault()
         event.stopPropagation()
