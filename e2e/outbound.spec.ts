@@ -298,7 +298,7 @@ for (const model of [SIMPLE_MODEL, SURFACE_MODEL]) {
   }
 
   test(`hosted (handed a model by message, ${model}): no request leaves the origin, whatever is pressed`, async ({ page, context, baseURL, isMobile }) => {
-    test.setTimeout(30 * 60_000)
+    test.setTimeout(walkTimeout(model))
     const watch = await watchOutbound(context, baseURL!)
     // The viewer, opened in a window with nothing in its address, is sent the model's bytes by the
     // page that opened it, as a host page does.
