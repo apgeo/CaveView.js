@@ -319,6 +319,49 @@ for (const query of [
   })
 }
 
+// The walk above presses what it finds, and on the model with a terrain surface the texture source
+// sits behind a switch and a folded panel it does not always reach. So each control that could pick
+// a map source or download terrain is pressed here on purpose: every texture source offered, every
+// entry of the toolbar's image menu, and the terrain download if there is one.
+for (const query of [`model=${SURFACE_MODEL}&terrain=texture`, `model=${SURFACE_MODEL}&embed=true&sidebar=1&terrain=texture`]) {
+  test(`hosted (${query}): every texture source and terrain control offered sends nothing`, async ({ page, context, baseURL, isMobile }) => {
+    test.skip(isMobile, 'At phone width the sidebar is a drawer; the hosted walk covers it there.')
+    const watch = await watchOutbound(context, baseURL!)
+    await openModel(page, query)
+
+    const sourceSelect = page.locator('select').filter({ has: page.locator('option[value="custom"]', { hasText: 'Custom File' }) })
+    // The slim bar of an embedded viewer lies over the top of the category column, so the section
+    // is reached from the keyboard; the source sits in the terrain panel's folded details.
+    await page.getByRole('navigation', { name: 'Control categories' }).getByRole('button', { name: 'Surface & Terrain' }).press('Enter')
+    await page.getByRole('button', { name: 'Terrain (Surface) Details' }).click()
+    await expect(sourceSelect.first(), 'the texture source is offered').toBeVisible()
+    const offered = await sourceSelect.first().evaluate(el => Array.from((el as HTMLSelectElement).options).map(o => o.value))
+    for (const value of offered) {
+      await sourceSelect.first().selectOption(value)
+      await page.waitForTimeout(1500)
+    }
+    const terrainDownload = page.getByRole('button', { name: /Download & View Terrain/ })
+    if (await terrainDownload.count()) await terrainDownload.first().click()
+
+    const imageMenuButton = page.getByRole('button', { name: 'Add image to surface' })
+    if (await imageMenuButton.count()) {
+      const entries = page.getByRole('dialog', { name: 'Add image to surface' }).getByRole('button')
+      await imageMenuButton.first().click()
+      const names = (await entries.allInnerTexts()).filter(name => !/from file|calibration|close/i.test(name))
+      for (const name of names) {
+        if (!await entries.first().isVisible()) await imageMenuButton.first().click()
+        await entries.filter({ hasText: name }).first().click()
+        await page.waitForTimeout(1500)
+      }
+    }
+
+    await page.waitForTimeout(DOWNLOAD_SETTLES_MS)
+    fs.writeFileSync(test.info().outputPath('offered.txt'), `texture sources: ${offered.join(', ')}\n`)
+    expect.soft(await watch.sweep(page), 'requests that left the origin').toEqual([])
+    expect.soft(offered, 'texture sources offered').toEqual(['custom', 'none'])
+  })
+}
+
 // A bare address with a map source in it, then the demo model with a terrain surface: the steps a
 // host page's own viewer can take before the host hands it anything.
 const MAP_SOURCE_ADDRESS = '/?terrain=texture&tsrc=wms-orto-freemap'
