@@ -31,7 +31,7 @@ describe('NavigationSidebar', () => {
     function Scene() { renderScene(); return <canvas /> }
     render(<><Scene /><NavigationSidebar lang="en" sections={sections} /></>)
     fireEvent.click(screen.getByRole('button', { name: 'Collapse to icons' }))
-    act(() => revealInSidebar('analysis', 'measurement'))
+    act(() => revealInSidebar(null, 'analysis', 'measurement'))
     const target = screen.getByRole('button', { name: 'Measure' })
     expect(target).toBeVisible()
     expect(target).toHaveClass('nav-reveal')

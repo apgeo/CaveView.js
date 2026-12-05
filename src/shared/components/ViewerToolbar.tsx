@@ -20,7 +20,7 @@ function Tool({ label, icon: Icon, action, active, disabled, badge, reveal }: {
   reveal?: [NavCategory, string]
 }) {
   return <button type="button" title={label} aria-label={label} aria-pressed={active}
-    disabled={disabled} onClick={() => { action(); if (reveal) revealInSidebar(...reveal) }} className="viewer-tool">
+    disabled={disabled} onClick={event => { action(); if (reveal) revealInSidebar(event.currentTarget, ...reveal) }} className="viewer-tool">
     <Icon size={18} strokeWidth={1.7} aria-hidden="true" />
     {badge && <span className="viewer-tool-badge" aria-hidden="true">{badge}</span>}
   </button>
@@ -164,7 +164,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
       {/* Both come from map services, which a hosted viewer does not ask. */}
       {!isHosted() && <>
         <button type="button" onClick={() => chooseImage(() => setOpts(p => ({ ...p, showSurfaceTexture: true, surfaceTextureSource: 'wms-orto' })))}>{t('toolbar.mapImage')} · ZBGIS</button>
-        <button type="button" onClick={() => chooseImage(() => revealInSidebar('surface', 'dmr5'))}>🏔️ {t('terrain.dmr5Title')}</button>
+        <button type="button" onClick={event => { const from = event.currentTarget; chooseImage(() => revealInSidebar(from, 'surface', 'dmr5')) }}>🏔️ {t('terrain.dmr5Title')}</button>
       </>}
       <button type="button" onClick={() => surfaceMenu.current?.close()}>{t('ui.close')}</button>
     </dialog>

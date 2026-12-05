@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { getTranslation, type Language } from '@shared/i18n';
 import { NAV_REVEAL_EVENT, type NavRevealDetail } from './reveal'
+import { instanceElement, instanceEvents, isInShadowRoot, keyboardEvents } from '@shared/utils/instanceRoot'
 
 const categories = [
   { id: 'project', icon: 'folder_open' },
@@ -13,6 +14,7 @@ const categories = [
 
 export type Category = typeof categories[number]['id']
 const mobileQuery = '(max-width: 768px)'
+const mobileWidth = 768
 const focusableSelector = 'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex="0"]'
 
 export function NavigationSidebar({
@@ -48,8 +50,9 @@ export function NavigationSidebar({
       pendingReveal.current = target ?? null
       setRevealTick(n => n + 1)
     }
-    window.addEventListener(NAV_REVEAL_EVENT, onReveal)
-    return () => window.removeEventListener(NAV_REVEAL_EVENT, onReveal)
+    const events = instanceEvents(rootRef.current)
+    events.addEventListener(NAV_REVEAL_EVENT, onReveal)
+    return () => events.removeEventListener(NAV_REVEAL_EVENT, onReveal)
   }, [mobile])
 
   useEffect(() => {
@@ -75,7 +78,23 @@ export function NavigationSidebar({
     return () => window.clearTimeout(timer)
   }, [revealTick])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // Mounted in a part of another page, the phone layout follows the width of that part, as the
+    // stylesheet's container query does, not the width of the browser window.
+    if (isInShadowRoot(rootRef.current)) {
+      const box = instanceElement(rootRef.current)
+      let narrow = box.clientWidth <= mobileWidth
+      setMobile(narrow)
+      const observer = new ResizeObserver(() => {
+        const now = box.clientWidth <= mobileWidth
+        if (now === narrow) return
+        narrow = now
+        setMobile(now)
+        setMobileOpen(false)
+      })
+      observer.observe(box)
+      return () => observer.disconnect()
+    }
     const media = window.matchMedia(mobileQuery)
     const update = () => {
       setMobile(media.matches)
@@ -92,6 +111,8 @@ export function NavigationSidebar({
     const previousFocus = launcherRef.current
     const siblings: HTMLElement[] = []
     let branch: HTMLElement = root
+    // Up to the document's body, or up to the root of the shadow root the application is mounted
+    // in: the host page around a mounted instance is never made inert.
     while (branch.parentElement && branch.parentElement !== document.documentElement) {
       siblings.push(...Array.from(branch.parentElement.children)
         .filter((node): node is HTMLElement => node instanceof HTMLElement && node !== branch))
@@ -112,18 +133,21 @@ export function NavigationSidebar({
           .filter(node => !node.closest('[hidden]') && node.getClientRects().length > 0)
         const first = controls[0]
         const last = controls[controls.length - 1]
-        if (event.shiftKey && (document.activeElement === first || !root.contains(document.activeElement))) {
+        const active = (root.getRootNode() as Document | ShadowRoot).activeElement
+        if (event.shiftKey && (active === first || !root.contains(active))) {
           event.preventDefault()
           last?.focus()
-        } else if (!event.shiftKey && (document.activeElement === last || !root.contains(document.activeElement))) {
+        } else if (!event.shiftKey && (active === last || !root.contains(active))) {
           event.preventDefault()
           first?.focus()
         }
       }
     }
-    document.addEventListener('keydown', onKeyDown, true)
+    // The page's keys as the page; mounted in another page, only the keys pressed inside the instance.
+    const keys = keyboardEvents(root) === window ? document : keyboardEvents(root)
+    keys.addEventListener('keydown', onKeyDown as EventListener, true)
     return () => {
-      document.removeEventListener('keydown', onKeyDown, true)
+      keys.removeEventListener('keydown', onKeyDown as EventListener, true)
       siblings.forEach((node, index) => { node.inert = previousInert[index] })
       if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus()
     }
