@@ -16,6 +16,7 @@ import proj4 from 'proj4'
 import packageJson from '../package.json'
 import { SJTSK_DEF, fetchAltitudeFromZbgis, wgs84ToJtsk } from '@shared/utils/geoUtils';
 import { useEmbedHost, postToHost } from '@shared/embed/embedMessages';
+import { ErrorBoundary } from '@shared/components/ErrorBoundary';
 import { loadGoogleIdentity } from '@shared/utils/googleIdentity';
 import { tryUtmToWgs84, tryJtskToWgs84, worldToWgs84, getZbgisPointUrl } from "@shared/utils/coords";
 import type { ParsedCave, ViewerOptions, CaveSurface, StationLabel, Vec3, ViewerCameraSnapshot, ViewPreset } from '@shared/types';
@@ -161,27 +162,6 @@ async function parseGeoTiffLazy(
 ): Promise<CaveSurface> {
   const { parseGeoTiff } = await import('@v1/parsers/tiffParser')
   return parseGeoTiff(buffer, tfwText, centerOffset)
-}
-
-// ─── Error Boundary ───────────────────────────────────────────────────────────
-class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; error: Error | null }> {
-  constructor(props: any) { super(props); this.state = { hasError: false, error: null }; }
-  static getDerivedStateFromError(error: Error) { return { hasError: true, error }; }
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div style={{ padding: '32px', background: '#0f172a', color: '#f8fafc', borderRadius: '12px', border: '1px solid #334155', margin: '32px', textAlign: 'center' }}>
-          <h2 style={{ color: '#f56565' }}>Ups! Niečo sa pokazilo pri vykresľovaní.</h2>
-          <p style={{ opacity: 0.8 }}>{this.state.error?.message}</p>
-          {/* Mounted in a host page, a reload would reload the host's page: the content is drawn again instead. */}
-          <button onClick={event => { if (isInShadowRoot(event.currentTarget)) this.setState({ hasError: false, error: null }); else window.location.reload() }} style={{ padding: '8px 16px', background: '#3b82f6', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', marginTop: '16px' }}>
-            Obnoviť aplikáciu
-          </button>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
 }
 
 import { getBrowserLanguage, getTranslation, Language } from '@shared/i18n';
