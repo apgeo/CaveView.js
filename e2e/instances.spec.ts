@@ -74,14 +74,16 @@ test('two viewers on one page: keys, camera, a view preset and a window in one l
     await quickTools(page, id).getByRole('button', { name: 'Measurement: Off', exact: true }).click()
     await expect(measurement(id)).toBeVisible()
   }
-  await focusViewer(page, 'viewer-a')
-  await page.keyboard.press('Escape')
-  await expect(measurement('viewer-a')).toHaveCount(0)
-  await page.waitForTimeout(500)
-  await expect(measurement('viewer-b')).toBeVisible()
+  // Pressed first in the viewer whose panel opened last: a panel that heard keys page-wide would
+  // see it before that viewer's own panel, which marks the key as used.
   await focusViewer(page, 'viewer-b')
   await page.keyboard.press('Escape')
   await expect(measurement('viewer-b')).toHaveCount(0)
+  await page.waitForTimeout(500)
+  await expect(measurement('viewer-a')).toBeVisible()
+  await focusViewer(page, 'viewer-a')
+  await page.keyboard.press('Escape')
+  await expect(measurement('viewer-a')).toHaveCount(0)
 })
 
 test('the host page is left as it was: its language, focus, scroll, styles, and no inert or listener behind', async ({ page }) => {
