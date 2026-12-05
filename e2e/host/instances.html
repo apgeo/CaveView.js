@@ -5,8 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Host page with two viewers</title>
     <script>
-      // Records every listener added to the window and the document, so a check can tell what the
-      // viewers left behind after they were unmounted. Runs before any module.
+      // Records every listener the page's own code (its modules, the viewers among them) adds to the
+      // window and the document, so a check can tell what the viewers left behind after they were
+      // unmounted. A test runner's own listeners come from no module and are not counted. Runs
+      // before any module.
       ;(() => {
         const live = new Map()
         const key = (target, type, listener, options) => {
@@ -17,6 +19,7 @@
           const add = target.addEventListener.bind(target)
           const remove = target.removeEventListener.bind(target)
           target.addEventListener = (type, listener, options) => {
+            if (!/\/(src|e2e|node_modules)\//.test(new Error().stack || '')) return add(type, listener, options)
             const k = key(name, type, listener, options)
             const id = `${k.target}|${k.type}|${k.capture}`
             if (!live.has(id)) live.set(id, new Set())
