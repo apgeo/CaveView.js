@@ -19,7 +19,9 @@
           const add = target.addEventListener.bind(target)
           const remove = target.removeEventListener.bind(target)
           target.addEventListener = (type, listener, options) => {
-            if (!/\/(src|e2e|node_modules)\//.test(new Error().stack || '')) return add(type, listener, options)
+            // The calling frames, without this page's own: does a module of the page stand among them?
+            const callers = (new Error().stack || '').split('\n').filter(line => !line.includes('instances.html')).join('\n')
+            if (!/\/(src|node_modules)\/|\/e2e\/host\/instances\.tsx/.test(callers)) return add(type, listener, options)
             const k = key(name, type, listener, options)
             const id = `${k.target}|${k.type}|${k.capture}`
             if (!live.has(id)) live.set(id, new Set())
