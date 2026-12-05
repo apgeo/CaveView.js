@@ -8,6 +8,11 @@ import { expect, type BrowserContext, type Page } from '@playwright/test'
 // when the application is mounted inside one.
 
 export const SIMPLE_MODEL = '/test_simple.lox'
+/**
+ * A demo model with a terrain surface calibrated to S-JTSK, so a map source applies to it: with this
+ * one a viewer that should not ask a map service for tiles would really have something to ask for.
+ */
+export const SURFACE_MODEL = '/test_model2.lox'
 
 export type Vec3 = [number, number, number]
 export interface CameraState {
@@ -41,18 +46,18 @@ export async function openModelStandalone(page: Page) {
 
 /**
  * Opens the viewer in a window with nothing in its address and has the page that opened it send
- * the simple model's bytes once the viewer says it is ready, as a host page does. Returns the
- * viewer's page, with the model drawn and the camera at rest.
+ * a model's bytes (the simple one unless named) once the viewer says it is ready, as a host page
+ * does. Returns the viewer's page, with the model drawn and the camera at rest.
  */
-export async function openModelFromHost(opener: Page, context: BrowserContext): Promise<Page> {
+export async function openModelFromHost(opener: Page, context: BrowserContext, model = SIMPLE_MODEL): Promise<Page> {
   await opener.goto('/')
   await opener.evaluate((model) => {
     window.addEventListener('message', async event => {
       if (event.data?.type !== 'lochviewer:ready' || !event.source) return
       const data = await (await fetch(model)).arrayBuffer()
-      ;(event.source as Window).postMessage({ type: 'lochviewer:open', name: 'test_simple.lox', data }, '*', [data])
+      ;(event.source as Window).postMessage({ type: 'lochviewer:open', name: model.split('/').pop(), data }, '*', [data])
     })
-  }, SIMPLE_MODEL)
+  }, model)
   const [viewer] = await Promise.all([
     context.waitForEvent('page'),
     opener.evaluate(() => { window.open('/', '_blank') }),
@@ -193,7 +198,7 @@ export function describeMove(samples: CameraSample[]) {
   let monotonic = true
   for (let i = 1; i < moving.length; i++) if (moving[i].p < moving[i - 1].p - 1e-3) monotonic = false
   // How far ahead of a steady movement the camera is in the middle of the time: an ease-out is ahead
-  // (by 0.25 at half-time for today's quadratic one), a linear movement is not. Only a frame in the
+  // (by 0.375 at half-time for today's cubic one), a linear movement is not. Only a frame in the
   // middle half of the time says anything; slow frames may leave none.
   const middle = moving
     .map(s => ({ ...s, f: (s.t - startTime) / duration }))

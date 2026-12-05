@@ -2,7 +2,7 @@ import React, { useMemo, useEffect, useState, useCallback, useRef } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls, GizmoHelper, GizmoViewport, TransformControls } from '@react-three/drei'
 import * as THREE from 'three'
-import { easeInOutCubic, easeOutCubic, tweenTo } from '@shared/utils/tween'
+import { easeInOutCubic, easeOutCubic, tweenTo, type Tween } from '@shared/utils/tween'
 import { isHosted } from '@shared/utils/hosted'
 import { PointCloudDirect, PointCloudLOD } from './PointCloudLOD'
 import { EDLPass } from './EDLPass'
@@ -168,6 +168,16 @@ const NavigationHandler = ({
   const { camera, scene, raycaster, gl } = useThree();
   const historyRef = useRef<{ pos: THREE.Vector3, target: THREE.Vector3 }[]>([]);
   const clickStart = useRef<{ x: number; y: number; dragged: boolean } | null>(null)
+  // The camera moves this handler started, stopped when it goes so that none runs on without its
+  // controls. Each lasts about a second, so the last few are all that can still be running.
+  const tweensRef = useRef<Tween[]>([])
+  useEffect(() => () => {
+    tweensRef.current.forEach(tween => tween.kill())
+    tweensRef.current = []
+  }, [])
+  const startTween = useCallback((tween: Tween) => {
+    tweensRef.current = [...tweensRef.current.slice(-7), tween]
+  }, [])
 
   const getCanvasPointer = useCallback((e: MouseEvent) => {
     const rect = gl.domElement.getBoundingClientRect();
@@ -194,7 +204,7 @@ const NavigationHandler = ({
       if (historyRef.current.length > 20) historyRef.current.shift();
     }
 
-    tweenTo(camera.position, { x: endPos.x, y: endPos.y, z: endPos.z }, {
+    startTween(tweenTo(camera.position, { x: endPos.x, y: endPos.y, z: endPos.z }, {
       duration: 1.2,
       ease: easeInOutCubic,
       onUpdate: () => {
@@ -208,8 +218,8 @@ const NavigationHandler = ({
           controlsRef.current.update();
         }
       }
-    });
-  }, [camera, controlsRef]);
+    }));
+  }, [camera, controlsRef, startTween]);
 
   useEffect(() => {
     if (!activeAnomalyId || !anomalies || !controlsRef.current) return;
@@ -233,17 +243,17 @@ const NavigationHandler = ({
   const handleUndo = useCallback(() => {
     const prevState = historyRef.current.pop();
     if (prevState && controlsRef.current) {
-      tweenTo(camera.position, { x: prevState.pos.x, y: prevState.pos.y, z: prevState.pos.z }, {
+      startTween(tweenTo(camera.position, { x: prevState.pos.x, y: prevState.pos.y, z: prevState.pos.z }, {
         duration: 1.0,
         ease: easeOutCubic
-      });
-      tweenTo(controlsRef.current.target, { x: prevState.target.x, y: prevState.target.y, z: prevState.target.z }, {
+      }));
+      startTween(tweenTo(controlsRef.current.target, { x: prevState.target.x, y: prevState.target.y, z: prevState.target.z }, {
         duration: 1.0,
         ease: easeOutCubic,
-        onUpdate: () => controlsRef.current.update()
-      });
+        onUpdate: () => controlsRef.current?.update()
+      }));
     }
-  }, [camera, controlsRef]);
+  }, [camera, controlsRef, startTween]);
 
   const handleDoubleClick = useCallback((e: MouseEvent) => {
     if (isMeasuringMode) return;

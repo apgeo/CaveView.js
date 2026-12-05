@@ -38,6 +38,21 @@ function setup(gps = false) {
 }
 
 describe('viewer quick actions', () => {
+  it('offers the map image and the terrain download only in the standalone application', () => {
+    setup()
+    expect(screen.getByRole('button', { name: /· ZBGIS$/, hidden: true })).toBeInTheDocument()
+    cleanup()
+    window.history.replaceState(null, '', '/?embed=true')
+    try {
+      setup()
+      expect(screen.queryByRole('button', { name: /· ZBGIS$/, hidden: true })).toBeNull()
+      expect(screen.queryByRole('button', { name: /DMR/, hidden: true })).toBeNull()
+      // The model's own picture and its calibration stay.
+      expect(screen.getByRole('button', { name: 'Image from file', hidden: true })).toBeInTheDocument()
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
   it('hides complete surface/wall layers and restores their previous representations', () => {
     const latest = setup()
     fireEvent.click(screen.getByRole('button', { name: 'Surface' }))

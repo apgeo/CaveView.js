@@ -5,6 +5,7 @@ import { getSjtskBoundsFromDtm } from './surfaceBounds';
 import { findReferenceStation } from './stationAltitude';
 import { tryUtmToWgs84, tryJtskToWgs84 } from './coords';
 import { buildMapProxyUrlCandidates } from './mapProxyUrls';
+import { refuseWhenHosted } from './hosted';
 import { getSlovakiaQuasigeoidUndulation } from './slovakiaQuasigeoid';
 import { detectCaveCoordinateSystem } from './caveCoordinateSystem';
 
@@ -167,6 +168,7 @@ export async function fetchDmr5GeoTiff(
   maxN: number,
   signal?: AbortSignal
 ): Promise<ArrayBuffer> {
+  refuseWhenHosted('a terrain model');
   const directUrl = buildDmr5WcsUrl(minE, maxE, minN, maxN);
   const queryParams = {
     service: 'WCS',
@@ -188,6 +190,8 @@ export async function fetchDmr5GeoTiff(
 
   let lastError: Error | null = null;
   for (const url of candidateUrls) {
+    // Asked again before each address: the viewer may have become hosted since the download began.
+    refuseWhenHosted('a terrain model');
     try {
       const resp = await fetch(url, { signal });
       if (!resp.ok) {

@@ -1,16 +1,21 @@
 import fs from 'node:fs'
-import { test, expect, type BrowserContext, type Page } from '@playwright/test'
-import { openModel, openModelFromHost, pressViewerKey, SIMPLE_MODEL, twoClearStations, waitForCameraRest } from './characterisation/viewer'
+import { test, expect, type BrowserContext, type FrameLocator, type Page } from '@playwright/test'
+import { openModel, openModelFromHost, pressViewerKey, SIMPLE_MODEL, SURFACE_MODEL, twoClearStations, waitForCameraRest } from './characterisation/viewer'
 
 // A viewer hosted by another page — opened with `?embed=true`, or handed its model with `?model=` —
 // sends nothing to any server but the one it was served from, whatever is pressed in it. A map tile,
 // a terrain download, a request through a public proxy or a web font would each tell another site
 // that this page is showing a cave, and the map requests say where it is.
 //
-// Every request of the browser context is recorded (the page's, its workers', and any page it
-// opens), with every websocket and the page's own list of loaded resources at the end. A request to
-// another origin fails the test, and so does one to this server's map-forwarding routes, which pass
-// the request on to the map service.
+// Every request of the browser context is recorded (the page's, its frames', its workers', and any
+// page it opens), with every websocket and the pages' own lists of loaded resources at the end. A
+// request to another origin fails the test, and so does one to this server's map-forwarding routes,
+// which pass the request on to the map service. Each such request is stopped before it is sent, so a
+// failing run tells nobody anything either.
+//
+// The viewer is checked on two demo models: the simple one, and one with a terrain surface
+// calibrated to S-JTSK, the only kind a map source applies to - with the simple one alone, a viewer
+// that would fetch map tiles has nothing to fetch them for, and the check passes either way.
 
 test.use({ locale: 'en-US', timezoneId: 'UTC' })
 
@@ -22,28 +27,78 @@ function sameOrigin(url: URL, origin: URL) {
   return scheme === origin.protocol && url.host === origin.host
 }
 
-/** Records every request that leaves the page's origin, from now on. */
-function watchOutbound(context: BrowserContext, baseURL: string) {
+/**
+ * Records every request that would leave the page's origin, from now on, and stops it before it is
+ * sent. Call before the first page is opened.
+ */
+async function watchOutbound(context: BrowserContext, baseURL: string) {
   const origin = new URL(baseURL)
   const outbound: string[] = []
-  const note = (raw: string) => {
-    if (/^(data|blob|about|chrome-extension):/.test(raw)) return
+  const leaves = (raw: string) => {
+    if (/^(data|blob|about|chrome-extension):/.test(raw)) return false
     const url = new URL(raw)
-    if (!sameOrigin(url, origin) || FORWARDING_ROUTES.test(url.pathname)) outbound.push(raw)
+    return !sameOrigin(url, origin) || FORWARDING_ROUTES.test(url.pathname)
   }
+  const note = (raw: string) => { if (leaves(raw)) outbound.push(raw) }
+  await context.route(url => leaves(url.href), route => {
+    note(route.request().url())
+    return route.abort('blockedbyclient')
+  })
+  await context.routeWebSocket(url => leaves(url.href), socket => {
+    note(socket.url())
+    return socket.close()
+  })
   context.on('request', request => note(request.url()))
-  const watchPage = (page: Page) => page.on('websocket', socket => note(socket.url()))
-  context.pages().forEach(watchPage)
-  context.on('page', watchPage)
+  // A page lists only its first 250 loaded resources unless asked for more, and a long walk loads
+  // more than that.
+  await context.addInitScript(() => performance.setResourceTimingBufferSize(100_000))
   return {
     outbound,
-    /** Adds what the page itself lists as loaded, in case a request was not reported. */
+    /** Adds what each frame of the page lists as loaded, in case a request was not reported. */
     async sweep(page: Page) {
-      const loaded = await page.evaluate(() => performance.getEntriesByType('resource').map(entry => entry.name))
-      loaded.forEach(note)
+      for (const frame of page.frames()) {
+        const loaded = await frame.evaluate(() => performance.getEntriesByType('resource').map(entry => entry.name)).catch(() => [] as string[])
+        loaded.forEach(note)
+      }
       return [...new Set(outbound)]
     },
   }
+}
+
+// Links in a hosted viewer that point to another site, each with why it may stay. A link is not a
+// request, so the watch above does not see one until somebody follows it.
+const ALLOWED_LINKS: { link: RegExp; why: string }[] = [
+  {
+    link: /^link\[canonical\] https:\/\/loch\.sss\.sk\/$/,
+    why: 'a canonical link is never requested by the browser; it names the published application, nothing about the model',
+  },
+  {
+    link: /^a https:\/\/loch\.sss\.sk\/?$/,
+    why: "the help window's credit line, opened only by a person and without a referrer; it names the published application, nothing about the model",
+  },
+]
+
+/** Adds to `into` every link and linked resource in the page's frames that points off its origin. */
+async function collectOffOriginLinks(page: Page, into: Set<string>) {
+  for (const frame of page.frames()) {
+    const found = await frame.evaluate(() => {
+      const out: string[] = []
+      const own = location.origin
+      const off = (href: string) => /^(https?|wss?):/i.test(href) && new URL(href).origin !== own
+      for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href], area[href]'))) {
+        if (off(a.href)) out.push(`a ${a.href}`)
+      }
+      for (const link of Array.from(document.querySelectorAll<HTMLLinkElement>('link[href]'))) {
+        if (off(link.href)) out.push(`link[${link.rel}] ${link.href}`)
+      }
+      return out
+    }).catch(() => [] as string[])
+    found.forEach(link => into.add(link))
+  }
+}
+
+function linksNotAllowed(links: Set<string>) {
+  return [...links].filter(link => !ALLOWED_LINKS.some(allowed => allowed.link.test(link)))
 }
 
 // Controls the walk below does not press: the ones that close the model or open another, open a file
@@ -68,9 +123,11 @@ const CLOSERS = /close|✕|×|cancel|exit|remove/i
  * of its options in turn. Adds what it pressed to `pressed`, and a control it could not press, with
  * the reason, to `missed`.
  */
-async function pressRounds(page: Page, pressed: Set<string>, missed: Map<string, string>) {
+async function pressRounds(page: Page, pressed: Set<string>, missed: Map<string, string>, links: Set<string>) {
   const attempts = new Map<string, number>()
   for (let round = 0; round < 40; round++) {
+    // The links of every window and panel this round shows.
+    await collectOffOriginLinks(page, links)
     const { inWindow, controls } = await page.evaluate(({ skip, windows, languages }) => {
       const patterns = skip.map(source => new RegExp(source, 'i'))
       const shown = (el: Element) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'
@@ -130,14 +187,14 @@ async function pressRounds(page: Page, pressed: Set<string>, missed: Map<string,
 }
 
 /** Presses everything on the page, then every section of the sidebar with what it shows. */
-async function pressEverything(page: Page) {
+async function pressEverything(page: Page, links: Set<string>) {
   const pressed = new Set<string>()
   const missed = new Map<string, string>()
   // At phone width the controls sit in a drawer behind the menu button, which an embedded viewer's
   // slim bar lies over, so it is opened from the keyboard.
   const menu = page.getByRole('button', { name: 'Open menu' })
   if (await menu.isVisible()) await menu.press('Enter')
-  await pressRounds(page, pressed, missed)
+  await pressRounds(page, pressed, missed, links)
   const categories = page.getByRole('navigation', { name: 'Control categories' }).getByRole('button')
   const count = await categories.count()
   for (let i = 0; i < count; i++) {
@@ -153,7 +210,7 @@ async function pressEverything(page: Page) {
     } catch (error) {
       missed.set(`section|${name}`, String(error).split('\n')[0].slice(0, 120))
     }
-    await pressRounds(page, pressed, missed)
+    await pressRounds(page, pressed, missed, links)
   }
   return { pressed: [...pressed], missed: [...missed].map(([label, why]) => `${label}: ${why}`) }
 }
@@ -173,8 +230,8 @@ async function tileCacheOpened(page: Page) {
   }, TILE_CACHE_DB)
 }
 
-/** Presses everything a hosted viewer offers, then checks what it sent and kept. */
-async function pressAllAndCheck(page: Page, watch: ReturnType<typeof watchOutbound>, isMobile: boolean) {
+/** Presses everything a hosted viewer offers, then checks what it sent, kept and links to. */
+async function pressAllAndCheck(page: Page, watch: Awaited<ReturnType<typeof watchOutbound>>, isMobile: boolean) {
   if (!isMobile) {
     // A measurement between two stations, then the card of a single one.
     await pressViewerKey(page, '1')
@@ -195,8 +252,9 @@ async function pressAllAndCheck(page: Page, watch: ReturnType<typeof watchOutbou
   // Every view preset and shortcut the keyboard offers, each toggle pressed twice.
   for (const key of ['1', '2', '3', '4', 'o', 'o', 'c', 'c', 'h', 'h']) await pressViewerKey(page, key)
 
-  const { pressed, missed } = await pressEverything(page)
-  fs.writeFileSync(test.info().outputPath('controls-pressed.txt'), [...pressed, '', 'not pressed:', ...missed].join('\n') + '\n')
+  const links = new Set<string>()
+  const { pressed, missed } = await pressEverything(page, links)
+  fs.writeFileSync(test.info().outputPath('controls-pressed.txt'), [...pressed, '', 'not pressed:', ...missed, '', 'links off the origin:', ...links].join('\n') + '\n')
   expect(pressed.length, 'controls pressed').toBeGreaterThan(isMobile ? 10 : 40)
 
   // The language, by every switch that offers it. It is not remembered for the next visit.
@@ -207,34 +265,160 @@ async function pressAllAndCheck(page: Page, watch: ReturnType<typeof watchOutbou
   expect.soft(await page.evaluate(() => localStorage.getItem('cv-language')), 'the language remembered').toBeNull()
 
   await page.waitForTimeout(3000)
+  await collectOffOriginLinks(page, links)
   expect.soft(await watch.sweep(page), 'requests that left the origin').toEqual([])
   expect.soft(await tileCacheOpened(page), 'the map-tile cache was opened').toBe(false)
+  expect.soft(linksNotAllowed(links), 'links to another site').toEqual([])
 }
 
-for (const [label, query] of [
-  ['embedded, sidebar allowed', `model=${SIMPLE_MODEL}&embed=true&sidebar=1`],
-  ['handed a model by address', `model=${SIMPLE_MODEL}`],
-] as const) {
-  test(`hosted (${label}): no request leaves the origin, whatever is pressed`, async ({ page, context, baseURL, isMobile }) => {
+for (const model of [SIMPLE_MODEL, SURFACE_MODEL]) {
+  for (const [label, query] of [
+    ['embedded, sidebar allowed', `model=${model}&embed=true&sidebar=1`],
+    ['handed a model by address', `model=${model}`],
+  ] as const) {
+    test(`hosted (${label}, ${model}): no request leaves the origin, whatever is pressed`, async ({ page, context, baseURL, isMobile }) => {
+      test.setTimeout(30 * 60_000)
+      const watch = await watchOutbound(context, baseURL!)
+      await openModel(page, query)
+      await pressAllAndCheck(page, watch, isMobile)
+    })
+  }
+
+  test(`hosted (handed a model by message, ${model}): no request leaves the origin, whatever is pressed`, async ({ page, context, baseURL, isMobile }) => {
     test.setTimeout(30 * 60_000)
-    const watch = watchOutbound(context, baseURL!)
-    await openModel(page, query)
-    await pressAllAndCheck(page, watch, isMobile)
+    const watch = await watchOutbound(context, baseURL!)
+    // The viewer, opened in a window with nothing in its address, is sent the model's bytes by the
+    // page that opened it, as a host page does.
+    const viewer = await openModelFromHost(page, context, model)
+    await pressAllAndCheck(viewer, watch, isMobile)
+    expect.soft(await watch.sweep(page), 'requests of the opening page that left the origin').toEqual([])
   })
 }
 
-test('hosted (handed a model by message): no request leaves the origin, whatever is pressed', async ({ page, context, baseURL, isMobile }) => {
-  test.setTimeout(30 * 60_000)
-  const watch = watchOutbound(context, baseURL!)
-  // The viewer, opened in a window with nothing in its address, is sent the model's bytes by the
-  // page that opened it, as a host page does.
-  const viewer = await openModelFromHost(page, context)
-  await pressAllAndCheck(viewer, watch, isMobile)
+const CANVAS = '#main-cave-canvas canvas, #nextgen-cave-canvas canvas'
+// Long enough for a texture download to have sent its first requests: the standalone control below
+// shows them well inside it.
+const DOWNLOAD_SETTLES_MS = 10_000
+
+/** Fails the test on any error the page reports about a map texture: a sign it tried to fetch one. */
+function watchTextureErrors(page: Page) {
+  const errors: string[] = []
+  page.on('console', message => {
+    if (message.type() === 'error' && /map texture|mapov/i.test(message.text())) errors.push(message.text().slice(0, 200))
+  })
+  return errors
+}
+
+for (const query of [
+  `model=${SURFACE_MODEL}&terrain=texture&tsrc=wms-orto&labels=gps&snames=1`,
+  `model=${SURFACE_MODEL}&embed=true&terrain=texture&tsrc=wms-orto&labels=gps&snames=1`,
+  `model=${SURFACE_MODEL}&terrain=texture&tsrc=wms-orto-freemap`,
+]) {
+  test(`hosted, a map source named in the address (${query}): it is not used`, async ({ page, context, baseURL }) => {
+    const watch = await watchOutbound(context, baseURL!)
+    const textureErrors = watchTextureErrors(page)
+    await openModel(page, query)
+    await page.waitForTimeout(DOWNLOAD_SETTLES_MS)
+    expect.soft(await watch.sweep(page), 'requests that left the origin').toEqual([])
+    expect.soft(textureErrors, 'a map texture was tried').toEqual([])
+    // Labels of latitude and longitude are not drawn either.
+    await expect(page.locator('body')).not.toContainText(/-?\d+\.\d{6}, -?\d+\.\d{6}/)
+    const links = new Set<string>()
+    await collectOffOriginLinks(page, links)
+    expect.soft(linksNotAllowed(links), 'links to another site').toEqual([])
+  })
+}
+
+// A bare address with a map source in it, then the demo model with a terrain surface: the steps a
+// host page's own viewer can take before the host hands it anything.
+const MAP_SOURCE_ADDRESS = '/?terrain=texture&tsrc=wms-orto-freemap'
+
+/** Opens the demo model with a terrain surface from the welcome screen. */
+async function openSurfaceDemo(viewer: Page | FrameLocator) {
+  const demo = viewer.locator('.btn-demo').nth(1)
+  await expect(demo).toBeVisible({ timeout: 60_000 })
+  await demo.click()
+  await expect(viewer.locator(CANVAS).first()).toBeVisible({ timeout: 60_000 })
+}
+
+/** Answers `path` on the application's own origin with a page of the given body. */
+async function hostPage(context: BrowserContext, baseURL: string, path: string, body: string) {
+  await context.route(new URL(path, baseURL).href, route => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><html><head><meta charset="utf-8"><title>Host</title></head><body style="margin:0">${body}</body></html>`,
+  }))
+}
+
+test('standalone control: the same steps do ask the map service, and the watch sees it', async ({ page, context, baseURL }) => {
+  const watch = await watchOutbound(context, baseURL!)
+  await page.goto(MAP_SOURCE_ADDRESS)
+  await openSurfaceDemo(page)
+  // Each request is stopped before it is sent.
+  await expect.poll(() => watch.outbound.length, { timeout: DOWNLOAD_SETTLES_MS }).toBeGreaterThan(0)
+  expect(watch.outbound.some(url => new URL(url).host === 'ortofoto.tiles.freemap.sk'), watch.outbound.slice(0, 5).join('\n')).toBe(true)
+})
+
+test('framed with a bare address, before any message: a demo with a map source sends nothing', async ({ page, context, baseURL }) => {
+  const watch = await watchOutbound(context, baseURL!)
+  await hostPage(context, baseURL!, '/__frame-host.html',
+    `<iframe id="viewer" src="${MAP_SOURCE_ADDRESS}" style="border:0;width:100vw;height:100vh"></iframe>`)
+  await page.goto('/__frame-host.html')
+  const viewer = page.frameLocator('#viewer')
+  await openSurfaceDemo(viewer)
+  await page.waitForTimeout(DOWNLOAD_SETTLES_MS)
+  expect.soft(await watch.sweep(page), 'requests that left the origin').toEqual([])
+  const links = new Set<string>()
+  await collectOffOriginLinks(page, links)
+  expect.soft(linksNotAllowed(links), 'links to another site').toEqual([])
+})
+
+test('opened by another page with a bare address, before any message: a demo with a map source sends nothing', async ({ page, context, baseURL }) => {
+  const watch = await watchOutbound(context, baseURL!)
+  await hostPage(context, baseURL!, '/__opener-host.html', '<p>host</p>')
+  await page.goto('/__opener-host.html')
+  const [viewer] = await Promise.all([
+    context.waitForEvent('page'),
+    page.evaluate(address => { window.open(address, '_blank') }, MAP_SOURCE_ADDRESS),
+  ])
+  await openSurfaceDemo(viewer)
+  await viewer.waitForTimeout(DOWNLOAD_SETTLES_MS)
+  expect.soft(await watch.sweep(viewer), 'requests that left the origin').toEqual([])
+  expect.soft(await tileCacheOpened(viewer), 'the map-tile cache was opened').toBe(false)
+  const links = new Set<string>()
+  await collectOffOriginLinks(viewer, links)
+  expect.soft(linksNotAllowed(links), 'links to another site').toEqual([])
+})
+
+test('opened by another page, a demo with a map source first and the host\'s model after: nothing is sent', async ({ page, context, baseURL }) => {
+  const watch = await watchOutbound(context, baseURL!)
+  await hostPage(context, baseURL!, '/__opener-host.html', '<p>host</p>')
+  await page.goto('/__opener-host.html')
+  await page.evaluate(() => {
+    window.addEventListener('message', event => {
+      if (event.data?.type === 'lochviewer:loaded') (window as unknown as { loaded: string }).loaded = event.data.name
+    })
+  })
+  const [viewer] = await Promise.all([
+    context.waitForEvent('page'),
+    page.evaluate(address => { (window as unknown as { viewer: Window | null }).viewer = window.open(address, '_blank') }, MAP_SOURCE_ADDRESS),
+  ])
+  // A person opens a demo while the host is still fetching its own model...
+  await openSurfaceDemo(viewer)
+  await viewer.waitForTimeout(DOWNLOAD_SETTLES_MS)
+  // ...which the host then hands over, as a host page does once it has fetched it.
+  await page.evaluate(async model => {
+    const data = await (await fetch(model)).arrayBuffer()
+    ;(window as unknown as { viewer: Window }).viewer.postMessage({ type: 'lochviewer:open', name: 'host-model.lox', data }, '*', [data])
+  }, SURFACE_MODEL)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { loaded?: string }).loaded), { timeout: 60_000 }).toBe('host-model.lox')
+  await viewer.waitForTimeout(DOWNLOAD_SETTLES_MS)
+  expect.soft(await watch.sweep(viewer), 'requests that left the origin').toEqual([])
   expect.soft(await watch.sweep(page), 'requests of the opening page that left the origin').toEqual([])
+  expect.soft(await tileCacheOpened(viewer), 'the map-tile cache was opened').toBe(false)
 })
 
 test('standalone: the fonts come from the application, not from another site', async ({ page, context, baseURL }) => {
-  const watch = watchOutbound(context, baseURL!)
+  const watch = await watchOutbound(context, baseURL!)
   await page.goto('/')
   await expect(page.locator('.btn-demo').first()).toBeVisible({ timeout: 60_000 })
   await page.locator('.btn-demo').first().click()

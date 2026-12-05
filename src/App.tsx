@@ -1072,6 +1072,7 @@ export default function App() {
   const [downloadableTexture, setDownloadableTexture] = useState<{ dataUrl: string, bbox: string } | null>(null)
   const [textureDownloadInfo, setTextureDownloadInfo] = useState<TextureDownloadInspector | null>(null)
   const [isDmrDownloading, setIsDmrDownloading] = useState(false)
+  const dmrDownloadRef = useRef<AbortController | null>(null)
   const [lastDownloadedDmr, setLastDownloadedDmr] = useState<{
     tifBuffer: ArrayBuffer;
     tfwText: string;
@@ -2428,7 +2429,19 @@ export default function App() {
     });
   }, []);
 
+  // What a viewer drops the moment it is hosted: a map source or Mapbox terrain chosen while it was
+  // the standalone application, and a terrain download still in flight. Its texture download is
+  // stopped by the source going back to the model's own image.
+  const leaveMapServices = useCallback(() => {
+    dmrDownloadRef.current?.abort()
+    dmrDownloadRef.current = null
+    setOpts(prev => prev.surfaceTextureSource === 'custom' && !prev.showMapboxTerrain
+      ? prev
+      : { ...prev, surfaceTextureSource: 'custom', showMapboxTerrain: false })
+  }, [])
+
   const processCaveData = useCallback((parsed: ParsedCave, buffer?: ArrayBuffer) => {
+    if (isHosted()) leaveMapServices()
     let hasBitmap = false
     if (parsed.surfaces) {
       parsed.surfaces.forEach((s: CaveSurface) => {
@@ -2483,7 +2496,7 @@ export default function App() {
         surfaceTextureOffset: { x: 0, y: 0 }
       }
     })
-  }, [clearSurfaceTextureUrl, revokeCaveObjectUrls, trackObjectUrl])
+  }, [clearSurfaceTextureUrl, revokeCaveObjectUrls, trackObjectUrl, leaveMapServices])
 
   const handleFile = useCallback(async (file: File) => {
     const ext = getExt(file.name)
@@ -2824,15 +2837,20 @@ export default function App() {
   };
 
   const handleDownloadDmr5 = useCallback(async (lat: number, lon: number, extentMeters = 500, heightSystem: 'bpv' | 'etrs89' = 'bpv') => {
+    dmrDownloadRef.current?.abort()
+    const download = new AbortController()
+    dmrDownloadRef.current = download
     try {
       setIsDmrDownloading(true);
       const bounds = calculateDmr5Bounds(lat, lon, extentMeters);
       setAppStatus({ msg: `Sťahujem výškový model DMR 5.0 (${bounds.width}×${bounds.height} m)...`, type: 'progress' });
 
-      const tifBuffer = await fetchDmr5GeoTiff(bounds.minE, bounds.maxE, bounds.minN, bounds.maxN);
+      const tifBuffer = await fetchDmr5GeoTiff(bounds.minE, bounds.maxE, bounds.minN, bounds.maxN, download.signal);
 
       setAppStatus({ msg: 'Spracovávam DMR 5.0 GeoTIFF a generujem 3D povrch...', type: 'progress' });
       const { surface, tfwText, quasigeoidUndulation } = await createDmr5Surface(tifBuffer, bounds.minE, bounds.maxN, cave, { heightSystem });
+      // Stopped meanwhile (another model, or the viewer became hosted): the terrain is not added.
+      if (download.signal.aborted) return;
 
       setCave((prev: ParsedCave | null) => {
         if (!prev) return prev;
@@ -2871,12 +2889,17 @@ export default function App() {
         type: 'success',
       });
     } catch (err: any) {
+      if (download.signal.aborted) {
+        setAppStatus(null);
+        return;
+      }
       console.error('[DMR5] Download error:', err);
       setAppStatus({
         msg: `Chyba pri sťahovaní DMR 5.0: ${err?.message || String(err)}`,
         type: 'error',
       });
     } finally {
+      if (dmrDownloadRef.current === download) dmrDownloadRef.current = null;
       setIsDmrDownloading(false);
     }
   }, [cave]);
@@ -2966,7 +2989,8 @@ export default function App() {
       showSurfaceMesh:     terrain === 'shaded',
       showSurfaceNetwork:  terrain === 'network',
       showSurfaceTexture:  terrain === 'texture',
-      surfaceTextureSource: (p.get('tsrc') as any) || prev.surfaceTextureSource,
+      // A hosted viewer takes no map source from its address: each one is a map service.
+      surfaceTextureSource: isHosted() ? prev.surfaceTextureSource : (p.get('tsrc') as any) || prev.surfaceTextureSource,
       showSurfaceMeshWire: p.get('wire') === '1',
       surfaceOpacity:      p.has('surfop') ? parseFloat(p.get('surfop')!) : prev.surfaceOpacity,
       surfaceColor:        p.get('surfcol') ? '#' + p.get('surfcol') : prev.surfaceColor,
@@ -4317,7 +4341,8 @@ export default function App() {
       )}
 
       {/* ── SHARE DIALOG ── */}
-      {shareDialogOpen && (
+      {/* Closed for good once the viewer is hosted, even if it was opened before. */}
+      {shareDialogOpen && !isHosted() && (
         <div className="share-overlay" onClick={() => setShareDialogOpen(false)}>
           <div className="share-dialog" onClick={e => e.stopPropagation()}>
             <div className="share-title">🔗 {lang === 'sk' ? 'Zdieľať model' : 'Share model'}</div>
@@ -4486,7 +4511,7 @@ export default function App() {
       })()}
       {!isEmbedMode && (
         <div style={{ position: 'fixed', bottom: '10px', right: '12px', fontSize: '10px', opacity: 0.75, zIndex: 1000, pointerEvents: 'auto' }}>
-          <a href={`${import.meta.env.BASE_URL}privacy.html`} style={{ color: '#e2e8f0', textDecoration: 'none' }}>Privacy Policy</a>
+          <a href={`${import.meta.env.BASE_URL}privacy.html${window.location.search}`} style={{ color: '#e2e8f0', textDecoration: 'none' }}>Privacy Policy</a>
         </div>
       )}
     </>

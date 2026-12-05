@@ -8,6 +8,7 @@ import { reconstructSurface } from '@shared/utils/surfaceReconstruction'
 
 import { downloadTiledXyz, downloadWmsImage, selectBestXyzZoom, type DownloadResult, type Progress, type TextureDownloadInspector, type WmsCrs } from '@shared/utils/XyzTileDownloader'
 import { buildMapProxyUrlCandidates } from '@shared/utils/mapProxyUrls'
+import { isHosted } from '@shared/utils/hosted'
 import { getTextureBboxInDtmCrs } from '@shared/utils/surfaceBounds'
 import { 
   Stations, 
@@ -918,7 +919,12 @@ type RemoteTextureSourceType = 'xyz' | 'wms';
 
 interface RemoteTextureSource {
   type: RemoteTextureSourceType;
-  url: string | string[];
+  /**
+   * The addresses to try, worked out when a download starts rather than when this module loads:
+   * the viewer can become hosted after that (a host page's message), and a hosted viewer is given
+   * none.
+   */
+  urls: () => string[];
   provider: string;
   format: string;
   maxZoom?: number;
@@ -931,7 +937,7 @@ const REMOTE_TEXTURE_SOURCES: Record<string, RemoteTextureSource> = {
     provider: 'ZBGIS',
     format: 'image/jpeg',
     crs: 'EPSG:5514',
-    url: buildMapProxyUrlCandidates(
+    urls: () => buildMapProxyUrlCandidates(
       'zbgis-wms-orto',
       '',
       {
@@ -955,7 +961,7 @@ const REMOTE_TEXTURE_SOURCES: Record<string, RemoteTextureSource> = {
     provider: 'ZBGIS',
     format: 'image/jpeg',
     crs: 'EPSG:5514',
-    url: buildMapProxyUrlCandidates(
+    urls: () => buildMapProxyUrlCandidates(
       'zbgis-wms-shadow',
       '',
       {
@@ -979,7 +985,7 @@ const REMOTE_TEXTURE_SOURCES: Record<string, RemoteTextureSource> = {
     provider: 'Freemap',
     format: 'image/jpeg',
     maxZoom: 20,
-    url: buildMapProxyUrlCandidates(
+    urls: () => buildMapProxyUrlCandidates(
       'freemap-orto',
       '{z}/{x}/{y}.jpg',
       {},
@@ -992,7 +998,7 @@ const REMOTE_TEXTURE_SOURCES: Record<string, RemoteTextureSource> = {
     provider: 'ŠGÚDŠ',
     format: 'image/jpeg',
     crs: 'EPSG:5514',
-    url: buildMapProxyUrlCandidates(
+    urls: () => buildMapProxyUrlCandidates(
       'geology',
       '',
       {
@@ -1293,18 +1299,22 @@ const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTe
     reportTextureInspector(null);
 
     const source = props.options.surfaceTextureSource || 'custom';
-    const remoteSource = REMOTE_TEXTURE_SOURCES[source];
+    // A hosted viewer downloads no map texture, whichever source was chosen before it became hosted.
+    const remoteSource = isHosted() ? undefined : REMOTE_TEXTURE_SOURCES[source];
     let url: string | string[] | null = null;
 
     if (source === 'custom') {
       url = props.surfaceTextureUrl || surface.bitmapUrl;
     } else if (remoteSource) {
-      url = remoteSource.url;
+      const candidates = remoteSource.urls();
+      url = candidates.length > 0 ? candidates : null;
     }
 
     if (!url) {
       return;
     }
+    // Stops the requests still in flight when the source, the surface or the viewer changes.
+    const download = new AbortController();
 
     if (remoteSource) {
       if (!surface.sjtskBbox) {
@@ -1372,7 +1382,7 @@ const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTe
                 startedAt,
                 durationMs: Date.now() - startedAt,
               });
-            }, remoteSource.crs || 'EPSG:3857');
+            }, remoteSource.crs || 'EPSG:3857', download.signal);
           })()
           : (() => {
             const zoomPlan = selectBestXyzZoom(
@@ -1413,6 +1423,7 @@ const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTe
               sourceKey: source,
               provider: remoteSource.provider,
               onInspectorUpdate: reportTextureInspector,
+              signal: download.signal,
             });
           })();
 
@@ -1490,6 +1501,7 @@ const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTe
     }
     return () => {
       isActive = false;
+      download.abort();
     }
   }, [surface.bitmapUrl, props.surfaceTextureUrl, props.options.surfaceTextureSource, props.options.surfaceWmsResolution, surface.sjtskBbox, reportTextureInspector])
 
