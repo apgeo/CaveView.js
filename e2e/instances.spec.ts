@@ -118,6 +118,9 @@ test('the host page is left as it was: its language, focus, scroll, styles, and 
   const listenersBefore = await listeners()
   await page.evaluate(() => (window as unknown as { __host: { mountAll(): void } }).__host.mountAll())
   await waitForViewers(page)
+  // The viewers do listen on the window or the document while mounted, so the count after
+  // unmounting them below has something to find.
+  expect((await listeners()).length).toBeGreaterThan(listenersBefore.length)
   const mounted = await read()
   expect(mounted.lang).toBe('ro')
   expect(mounted.focus).toBe('host-input')
