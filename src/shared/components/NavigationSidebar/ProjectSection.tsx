@@ -2,6 +2,7 @@
 
 import type { NavigationBindings } from './types';
 import { SidebarAccordion } from './SidebarAccordion';
+import { isHosted } from '@shared/utils/hosted';
 
 export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings, 't' | 'lang' | 'isPlyLidar' | 'loadedFile' | 'cave' | 'handleExportScreenshot' | 'isEmbedMode' | 'openShareDialog' | 'opts' | 'toggleOpt' | 'setOpts' | 'isRecording' | 'setIsRecording' | 'handleFile' | 'loadFromUrl' | 'handleReset' | 'downloadableTexture' | 'downloadGeneratedTexture' | 'lastDownloadedDmr' | 'handleSaveDmrFiles'> }) {
   const { t, lang, isPlyLidar, loadedFile, cave, handleExportScreenshot, isEmbedMode, openShareDialog, opts, toggleOpt, setOpts, isRecording, setIsRecording, handleFile, loadFromUrl, handleReset, downloadableTexture, downloadGeneratedTexture, lastDownloadedDmr, handleSaveDmrFiles } = bindings
@@ -56,7 +57,9 @@ export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings
         <button type="button" className="btn-back" onClick={() => loadFromUrl('/vetrna_dira.ply', 'Vetrna_dira_merge.ply')}>PLY · Vetrná diera</button>
       </SidebarAccordion>
       <SidebarAccordion heading={<h3>{t('navigation.exports')}</h3>} detailsLabel={t('navigation.details')}>
-        {!isEmbedMode && (
+        {/* A hosted viewer offers no share link: it would hand out the model's address, and its
+            check sends a request to whatever address is typed. */}
+        {!isEmbedMode && !isHosted() && (
                   <button
                     onClick={openShareDialog}
                     data-close-navigation

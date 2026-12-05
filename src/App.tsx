@@ -4327,7 +4327,8 @@ export default function App() {
       )}
 
       {/* ── SHARE DIALOG ── */}
-      {shareDialogOpen && (
+      {/* Closed for good once the viewer is hosted, even if it was opened before. */}
+      {shareDialogOpen && !isHosted() && (
         <div className="share-overlay" onClick={() => setShareDialogOpen(false)}>
           <div className="share-dialog" onClick={e => e.stopPropagation()}>
             <div className="share-title">🔗 {lang === 'sk' ? 'Zdieľať model' : 'Share model'}</div>
