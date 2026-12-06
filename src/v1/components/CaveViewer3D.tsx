@@ -1842,6 +1842,8 @@ interface Props {
   onEntranceClick?: EntranceClick
   /** Given where code driving the viewer reaches the camera. */
   cameraLink?: CameraLink
+  /** How far the axis gizmo is raised above its corner, for a strip of controls laid out under it. */
+  gizmoLift?: number
 }
 
 // ─── EntranceMarkers moved to shared ───
@@ -1850,7 +1852,7 @@ const CaveViewer3D = ({
   cave, options: o, onStationClick, onSurfaceClick, onBackgroundClick, onMoveStateChange, onCameraUpdate, 
   onProcessingStart, onProcessingEnd, onStatusChange, onTextureReady, onTextureDownloadInfo, manualConnection, placedCaver, fitTrigger, selectedStations, activeProfilePoints,
   contourInterval, minorInterval, isMeasuringMode, lang = 'sk', preserveDrawingBuffer = true, onContextLost,
-  pixelRatioCap = 1.5, powerPreference = 'high-performance', hidden = null, markedStation = null, onLegClick, onEntranceClick, cameraLink,
+  pixelRatioCap = 1.5, powerPreference = 'high-performance', hidden = null, markedStation = null, onLegClick, onEntranceClick, cameraLink, gizmoLift = 0,
 }: Props) => {
   const [isMoving, setIsMoving] = useState(false)
   const [isFullyIdle, setIsFullyIdle] = useState(true)
@@ -2155,7 +2157,7 @@ const CaveViewer3D = ({
       <AutoFit cave={cave} trigger={fitTrigger} />
  
       {/* ── Kompas / Gizmo v rohu ── */}
-      <ViewGizmo visible={o.showHud !== false} />
+      <ViewGizmo visible={o.showHud !== false} lift={gizmoLift} />
       {cameraLink && <HostCamera cave={cave} link={cameraLink} />}
 
       <DynamicGrid options={o} cameraData={camData} />

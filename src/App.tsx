@@ -862,9 +862,9 @@ const ScaleBar = ({ cameraData, bottom = 12 }: { cameraData: { dist: number, fov
   const width = best * pixelsPerUnit
   const label = best < 1 ? `${best * 100} cm` : `${best} m`
   return (
-    <div style={{ position: 'fixed', bottom, left: '50%', transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', pointerEvents: 'none', zIndex: 100 }}>
+    <div className="lv-hud-text" style={{ position: 'fixed', bottom, left: '50%', transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', pointerEvents: 'none', zIndex: 100 }}>
       <div style={{ fontSize: 9, color: '#fff', marginBottom: 1, textShadow: '0 1px 2px #000', fontWeight: 600 }}>{label}</div>
-      <div style={{ width: `${width}px`, height: 3, border: '1px solid white', borderTop: 'none', background: 'rgba(255,255,255,0.2)' }} />
+      <div className="lv-hud-bar" style={{ width: `${width}px`, height: 3, border: '1px solid white', borderTop: 'none', background: 'rgba(255,255,255,0.2)' }} />
     </div>
   )
 }
@@ -893,7 +893,7 @@ const ColorScaleLegend = ({ caveLegend, surfLegend, shadingLegend = null, lang, 
   }
 
   return (
-    <div style={{
+    <div className="lv-hud-text" style={{
       position: 'fixed', bottom, left: 12, 
       display: 'flex', gap: 16, alignItems: 'flex-end',
       pointerEvents: 'none', zIndex: 100
@@ -3927,7 +3927,7 @@ export default function App({ mounted }: AppProps = {}) {
 
         {/* ── VIEWER ── */}
         {appState === 'viewer' && cave && (
-          <div className={`viewer-shell theme-${currentTheme}`}>
+          <div className={`viewer-shell theme-${currentTheme}${link && currentTheme === 'light' ? ' lv-light-hud' : ''}`}>
             {/* Top bar — hidden in embed mode, and when a host shows the 3D view alone */}
             {!isEmbedMode && showChrome && (
             <div className="topbar" style={{ position: 'relative', zIndex: 110 }}>
@@ -4059,6 +4059,7 @@ export default function App({ mounted }: AppProps = {}) {
                         onLegClick={reportLeg}
                         onEntranceClick={reportEntrance}
                         cameraLink={cameraLink}
+                        gizmoLift={legendBottom - 12}
                       />
                     ) : (
                       <CaveViewerNextGen
