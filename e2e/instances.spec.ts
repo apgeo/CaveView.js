@@ -124,6 +124,7 @@ test('the host page is left as it was: its language, focus, scroll, styles, and 
       headStyles: Array.from(document.head.querySelectorAll('style, link[rel=stylesheet]'))
         .map(s => (s.getAttribute('data-vite-dev-id') || s.id || s.getAttribute('href') || '').split('/').pop()),
       bodyChildren: document.body.children.length,
+      fonts: Array.from(document.fonts).map(face => face.family.replace(/"/g, '')).filter(family => family.startsWith('LochViewer')).sort(),
     }
   })
   const listeners = () => page.evaluate(() => (window as unknown as { __listeners(): string[] }).__listeners().sort())
@@ -142,8 +143,10 @@ test('the host page is left as it was: its language, focus, scroll, styles, and 
   expect(mounted.inert).toBe(0)
   expect(mounted.rects).toEqual(before.rects)
   expect(mounted.styles).toEqual(before.styles)
-  // Besides the host's own two, the only stylesheet in the document is the viewer's font faces.
-  expect(mounted.headStyles.filter(name => !['hostile-sheet', 'host-layout'].includes(name))).toEqual(['fonts.css'])
+  // Besides the host's own two, the document has no stylesheet: the viewers' rules are in their
+  // shadow roots, and their font faces are added to the document as objects.
+  expect(mounted.headStyles.filter(name => !['hostile-sheet', 'host-layout'].includes(name))).toEqual([])
+  expect(mounted.fonts).toEqual(['LochViewer Inter', 'LochViewer JetBrains Mono', 'LochViewer Material Symbols'])
   expect(mounted.bodyChildren).toBe(before.bodyChildren)
 
   // The language switch of one viewer changes that viewer, not the page's language.
@@ -191,6 +194,9 @@ test('the host page is left as it was: its language, focus, scroll, styles, and 
   const gone = await read()
   expect(gone.rects).toEqual(before.rects)
   expect(gone.lang).toBe('ro')
+  // The font faces left with the last viewer.
+  expect(before.fonts).toEqual([])
+  expect(gone.fonts).toEqual([])
 })
 
 // Computed styles that tell how an element is drawn, and its box against the viewer's root.

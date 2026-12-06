@@ -8,6 +8,8 @@ const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: './e2e',
+  // The checks of the built library run against a server of their own: playwright.library.config.ts.
+  testIgnore: '**/library/**',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
