@@ -223,15 +223,29 @@ async function recordViewer(page: Page, id: ViewerId) {
   })
 }
 
+// The record of a viewer once it has stopped changing: its compass turns to the camera's heading a
+// while after the camera itself has come to rest, and a record taken while it turns differs from the
+// next one by the turn alone.
+async function recordSettledViewer(page: Page, id: ViewerId) {
+  let last = await recordViewer(page, id)
+  for (let attempt = 0; attempt < 30; attempt++) {
+    await page.waitForTimeout(700)
+    const now = await recordViewer(page, id)
+    if (JSON.stringify(now) === JSON.stringify(last)) return now
+    last = now
+  }
+  return last
+}
+
 test('the host page\'s stylesheet does not reach the viewers', async ({ page }) => {
   await openHostPage(page, 'hostile=0')
   await page.evaluate(() => document.fonts.ready)
-  const plain = await recordViewer(page, 'viewer-a')
+  const plain = await recordSettledViewer(page, 'viewer-a')
   const canvasPlain = await viewer(page, 'viewer-a').locator('#main-cave-canvas canvas').boundingBox()
 
   await openHostPage(page)
   await page.evaluate(() => document.fonts.ready)
-  const hostile = await recordViewer(page, 'viewer-a')
+  const hostile = await recordSettledViewer(page, 'viewer-a')
   const canvasHostile = await viewer(page, 'viewer-a').locator('#main-cave-canvas canvas').boundingBox()
 
   expect(hostile.length).toBeGreaterThan(100)

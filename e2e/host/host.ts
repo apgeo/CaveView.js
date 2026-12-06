@@ -14,8 +14,12 @@ export async function camera(page: Page, viewer: ViewerId): Promise<Camera | nul
   return page.evaluate(i => (window as unknown as { __host: { camera(i: number): Camera | null } }).__host.camera(i), index)
 }
 
-/** Waits until a viewer's camera pose has not changed for `windowMs`. */
-export async function waitForRest(page: Page, viewer: ViewerId, windowMs = 800, timeoutMs = 60_000) {
+/**
+ * Waits until a viewer's camera pose has not changed for `windowMs`. The window is long: drawn in
+ * software, two viewers can take WebKit more than a second for one frame, and a movement that
+ * stood still for that long between two frames is not over.
+ */
+export async function waitForRest(page: Page, viewer: ViewerId, windowMs = 2500, timeoutMs = 90_000) {
   const started = Date.now()
   let last = JSON.stringify(await camera(page, viewer))
   let stillSince = Date.now()
