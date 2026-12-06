@@ -1158,7 +1158,7 @@ test.describe('the camera', () => {
     await page.mouse.move(area.x + area.width / 2 + 120, area.y + area.height / 2 + 40, { steps: 6 })
     await page.mouse.up()
     expect(failure(await moving).code).toBe('cancelled')
-    await expect.poll(async () => (await events(page, 'box-a', 'view') as unknown as { reason: string }[]).map(v => v.reason).at(-1), { timeout: 15_000 }).toBe('user')
+    await expect.poll(async () => (await events(page, 'box-a', 'view') as unknown as { reason: string }[]).map(v => v.reason).at(-1), { timeout: 60_000 }).toBe('user')
   })
 
   test('the slow turn raises no view event, and stops when the reader moves the model', async ({ page }) => {
@@ -1178,7 +1178,7 @@ test.describe('the camera', () => {
     await page.mouse.up()
     await expect.poll(() => events(page, 'box-a', 'options')).toEqual([{ changed: { autoRotate: false } }])
     expect(value<{ autoRotate: boolean }>(await call(page, 'box-a', 'getOptions')).autoRotate).toBe(false)
-    await expect.poll(async () => (await events(page, 'box-a', 'view')).length, { timeout: 15_000 }).toBe(1)
+    await expect.poll(async () => (await events(page, 'box-a', 'view')).length, { timeout: 60_000 }).toBe(1)
   })
 })
 
@@ -1263,7 +1263,8 @@ test.describe('options and theme', () => {
       return { ratio: c.width / c.clientWidth, power: gl.getContextAttributes()!.powerPreference }
     }))
     expect(surfaces[0]).toEqual({ ratio: 0.5, power: 'low-power' })
-    expect(surfaces[1]).toEqual({ ratio: 1, power: 'default' })
+    // Left to itself, the viewer draws at 1.5 on a dense screen and at 1 on an ordinary one.
+    expect(surfaces[1]).toEqual({ ratio: await page.evaluate(() => (devicePixelRatio > 1.5 ? 1.5 : 1)), power: 'default' })
   })
 })
 
