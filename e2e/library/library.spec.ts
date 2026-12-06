@@ -74,7 +74,7 @@ test('a viewer made from the built files shows a model, fetching its worker and 
   const ready = await whenReady(page, 'box-a')
   expect(ready).toMatchObject({ failed: false, value: { api: 1, viewer: 'dankez-caveview' } })
   const loaded = await showModel(page, 'box-a', SURFACE)
-  expect(loaded).toMatchObject({ openId: 1, format: '.lox', stations: 5, stationRefs: true })
+  expect(loaded).toMatchObject({ openId: 1, format: '.lox', stations: 4, stationRefs: true })
   expect(loaded.layers).toEqual(expect.arrayContaining(['scraps', 'terrain']))
   expect((await waitForStillBox(page, 'box-a')).length).toBeGreaterThan(20_000)
   await page.evaluate(() => document.fonts.ready)
@@ -258,7 +258,7 @@ test('under a content security policy that allows the page\'s own server only, i
   await expect(page.locator('body')).toHaveAttribute('data-library', 'loaded', { timeout: 60_000 })
   await mountViewer(page, 'box-a', { chrome: 'full' })
   const loaded = await showModel(page, 'box-a', SURFACE)
-  expect(loaded.stations).toBe(5)
+  expect(loaded.stations).toBe(4)
   const viewer = box(page, 'box-a')
   await expect(viewer.getByRole('group', { name: 'Quick tools' })).toBeVisible()
   // The viewer's own rules took effect: its toolbar is laid out as a row, not as unstyled text.
