@@ -2541,6 +2541,197 @@ try {
 
 	}
 
+	// --- picking a point of the walls ----------------------------------------------------
+	//
+	// A host placing points in a cave - a station to be, a point of interest - turns surface
+	// picking on and is told the point of the walls a click lands on: a click on the walls is
+	// reported once, in the coordinates stations are given in; a drag that turns the model,
+	// a click on nothing and a click with picking off are not reported. A live marker given
+	// that point by its coordinates is placed.
+
+	const fifth = await browser.newContext( { viewport: { width: 1040, height: 460 } } );
+	const { page: page5, seen: seen5 } = await openPage( fifth, '/compare.html' );
+
+	seenByPage.push( seen5 );
+
+	const surfaceSetup = await page5.evaluate( async ( { survey, timeout } ) => {
+
+		const viewer = new CV2.CaveViewer( 'one', { home: '/CaveView/', surveyDirectory: '/surveys/', language: 'en', view: { walls: true, scraps: true } } );
+
+		window.viewer = viewer;
+		window.surfaceEvents = [];
+
+		viewer.addEventListener( 'surface', e => surfaceEvents.push( { point: e.point, normal: e.normal, feature: e.feature } ) );
+
+		const newCave = smoke.wait( viewer, 'newCave', timeout );
+
+		viewer.loadCave( survey );
+
+		await newCave;
+
+		viewer.scraps = true;
+		viewer.walls = true;
+		viewer.stations = false;
+		viewer.renderView();
+
+		// the extent of the stations, which a point of the walls lies near
+
+		const min = [ Infinity, Infinity, Infinity ];
+		const max = [ - Infinity, - Infinity, - Infinity ];
+
+		viewer.forEachStation( station => {
+
+			const c = station.coordinates();
+
+			[ c.x, c.y, c.z ].forEach( ( v, i ) => { min[ i ] = Math.min( min[ i ], v ); max[ i ] = Math.max( max[ i ], v ); } );
+
+		} );
+
+		// a pixel over the walls, and one over nothing, searched for on a grid of the view
+
+		const rect = viewer.container.getBoundingClientRect();
+
+		let onWall = null;
+		let offWall = null;
+
+		for ( let gy = 0.1; gy < 0.95 && ( onWall === null || offWall === null ); gy += 0.05 ) {
+
+			for ( let gx = 0.1; gx < 0.95; gx += 0.025 ) {
+
+				const x = Math.round( rect.left + gx * rect.width );
+				const y = Math.round( rect.top + gy * rect.height );
+				const hit = viewer.pickSurface( x, y );
+
+				if ( hit !== null && onWall === null ) onWall = { x, y, hit };
+				if ( hit === null && offWall === null ) offWall = { x, y };
+
+			}
+
+		}
+
+		return {
+			hasScraps: viewer.hasScraps, hasWalls: viewer.hasWalls, flag: CV2.SURFACE_PICKING === true,
+			min, max, onWall, offWall
+		};
+
+	}, { survey: SURVEY_TWICE_LOX, timeout: TIMEOUT } );
+
+	const onWall = surfaceSetup.onWall;
+
+	check( 'the build says it picks surfaces, and the model has walls to pick', surfaceSetup.flag && ( surfaceSetup.hasScraps || surfaceSetup.hasWalls ), `scraps: ${surfaceSetup.hasScraps}, walls: ${surfaceSetup.hasWalls}` );
+
+	if ( onWall !== null && surfaceSetup.offWall !== null ) {
+
+		// a point of the walls lies within a few metres of the stations' extent
+
+		const near = [ 0, 1, 2 ].every( i => {
+
+			const v = [ onWall.hit.point.x, onWall.hit.point.y, onWall.hit.point.z ][ i ];
+			return v > surfaceSetup.min[ i ] - 50 && v < surfaceSetup.max[ i ] + 50;
+
+		} );
+
+		const n = onWall.hit.normal;
+
+		check( 'pickSurface() finds a point of the walls near the stations, with a unit normal, and nothing where there is no wall', near && n !== null && Math.abs( Math.hypot( n.x, n.y, n.z ) - 1 ) < 1e-6 && [ 'scraps', 'walls', 'model' ].includes( onWall.hit.feature ), `feature ${onWall.hit.feature}` );
+
+		const count = () => page5.evaluate( () => surfaceEvents.length );
+
+		// picking off: a click is not reported
+
+		await page5.mouse.click( onWall.x, onWall.y );
+		await page5.waitForTimeout( 200 );
+
+		const whileOff = await count();
+
+		await page5.evaluate( () => { viewer.surfacePicking = true; } );
+
+		// a click on nothing, and a drag that turns the model, are not reported
+
+		await page5.mouse.click( surfaceSetup.offWall.x, surfaceSetup.offWall.y );
+		await page5.mouse.move( onWall.x, onWall.y );
+		await page5.mouse.down();
+		await page5.mouse.move( onWall.x + 40, onWall.y + 10, { steps: 5 } );
+		await page5.mouse.up();
+		await page5.waitForTimeout( 200 );
+
+		const afterMisses = await count();
+
+		// put the view back where the wall was found, and click it
+
+		// the drag has turned the model: a pixel over the walls is found again
+
+		const target = await page5.evaluate( () => {
+
+			const rect = viewer.container.getBoundingClientRect();
+
+			for ( let gy = 0.1; gy < 0.95; gy += 0.05 ) {
+
+				for ( let gx = 0.1; gx < 0.95; gx += 0.025 ) {
+
+					const x = Math.round( rect.left + gx * rect.width );
+					const y = Math.round( rect.top + gy * rect.height );
+					const hit = viewer.pickSurface( x, y );
+
+					if ( hit !== null ) return { x, y, hit };
+
+				}
+
+			}
+
+			return null;
+
+		} );
+
+		const picked = target?.hit ?? null;
+
+		let clicked = null;
+
+		if ( picked !== null ) {
+
+			await page5.mouse.click( target.x, target.y );
+			await page5.waitForTimeout( 200 );
+
+			clicked = await page5.evaluate( () => surfaceEvents.slice() );
+
+		}
+
+		check( 'with picking off a click on the walls is not reported; with it on, a click on nothing and a drag are not', whileOff === 0 && afterMisses === 0, `off: ${whileOff}, after a miss and a drag: ${afterMisses}` );
+
+		const same = clicked !== null && clicked.length === 1
+			&& Math.hypot( clicked[ 0 ].point.x - picked.point.x, clicked[ 0 ].point.y - picked.point.y, clicked[ 0 ].point.z - picked.point.z ) < 1e-6;
+
+		check( 'a click on the walls with picking on is reported once, at the point pickSurface() finds there', same, `events: ${clicked === null ? 'no wall after the drag' : clicked.length}` );
+
+		// a live marker at that point, given by its coordinates, is placed and drawn at the
+		// pixel clicked
+
+		const marker = await page5.evaluate( async point => {
+
+			viewer.addLiveMarker( 'picked', { position: [ point.x, point.y, point.z ] }, { label: 'p1' } );
+			viewer.renderView();
+
+			const list = viewer.getLiveMarkers();
+
+			const ref = list[ 0 ]?.ref;
+			const same = Array.isArray( ref?.position ) && Math.hypot( ref.position[ 0 ] - point.x, ref.position[ 1 ] - point.y, ref.position[ 2 ] - point.z ) < 1e-9;
+
+			return { count: list.length, resolved: list[ 0 ]?.resolved === true, same };
+
+		}, ( picked ?? onWall.hit ).point );
+
+		check( 'a live marker given a point by its coordinates is placed, and described with them', marker.count === 1 && marker.resolved && marker.same, `markers: ${marker.count}, placed: ${marker.resolved}, the point it was given: ${marker.same}` );
+
+	} else {
+
+		check( 'a pixel over the walls and one over nothing are found in the view', false, `on a wall: ${onWall !== null}, off: ${surfaceSetup.offWall !== null}` );
+
+	}
+
+	rejections4 += await page5.evaluate( () => smoke.rejections );
+
+	await fifth.close();
+
 	const uncaught = seenByPage.reduce( ( total, each ) => total + each.pageErrors.length, 0 );
 	const dialogs = seenByPage.reduce( ( total, each ) => total + each.dialogs.length, 0 );
 	const rejections = rejections1 + rejections2 + rejections3 + rejections4;

@@ -87,6 +87,29 @@ loaded or the reference does not identify a station of the loaded model.</p>
 <h4>clearHighlight()</h4>
 <p>Remove the highlight applied by highlightStation() or focusStation().</p>
 
+<h4>pickSurface( &lt;x&gt;, &lt;y&gt; )</h4>
+<p>The point of the model's walls under a point of the screen: the nearest displayed surface the ray
+from the camera through that point meets - the scraps of a Therion model, the walls built from passage
+dimensions, an imported model. Surfaces that are turned off, or part of a hidden section, are not hit.
+Returns null where there is no wall under the point, or no model is loaded; otherwise an Object with
+the properties:</p>
+<dl>
+	<dt>point</dt><dd><span>Object</span>x, y and z of the point, in the coordinates the coordinates() of a
+	station are given in.</dd>
+	<dt>normal</dt><dd><span>Object</span>x, y and z of the unit normal of the surface hit, in the same axes
+	(east, north, up), facing the way the surface was built to face - which is not always the reader's
+	side of it. Null for a surface without faces.</dd>
+	<dt>feature</dt><dd><span>string</span>'scraps', 'walls' or 'model'.</dd>
+	<dt>distance</dt><dd><span>number</span>How far the point is from the camera, in the units of the
+	scene.</dd>
+</dl>
+<h5>Parameters</h5>
+<dl>
+	<dt>x, y</dt><dd><span>number</span>The point of the screen, as the clientX and clientY of a pointer
+	event.</dd>
+</dl>
+<p><code>CV2.SURFACE_PICKING</code> is true in a build that has it.</p>
+
 <h4>getStationScreenPosition( &lt;reference&gt;, &lt;offset&gt; )</h4>
 <p>Where a station is drawn, as an Object with x and y properties in pixels from the top left of the
 container - for a host that marks the station with something of its own over the model, such as a
@@ -294,6 +317,11 @@ the forms focusStation() accepts. A splay's far end has no name: a marker there 
 station and in the form getStationSplays() answers in, <code>{ x, y, z }</code>, as well. It is placed at
 that point and is not collapsed with the markers at the station itself. <code>CV2.LIVE_MARKER_OFFSETS</code>
 is true in a build that accepts this form.</p>
+<p>A place that is no station's - a point picked on the walls with pickSurface(), say - is given by its
+coordinates, <code>{ position: [ x, y, z ] }</code> or <code>{ position: { x, y, z } }</code>, in the
+coordinates the coordinates() of a station are given in. The marker is placed at that point in whatever
+model is loaded, inside it or not. <code>CV2.SURFACE_PICKING</code> is true in a build that accepts this
+form.</p>
 <p>A label may be a single string, or an Array of the strings its lines are. The lines are drawn one
 below the other, ranged left, with the first of them on the line of the dot: a label grows downwards as
 lines are added to it, so the dot stays where it is and whatever the marker is first called stays
@@ -603,6 +631,13 @@ element.</p>
 
 <h3>Properties</h3>
 
+<h4>surfacePicking</h4>
+<p>Whether a click on the model's walls is reported, with the surface event. False unless a host sets
+it. A click is a press of the left mouse button released within a few pixels of where it went down - a
+press that turns the model is not one - or a tap of a finger or a pen. A click on a station that is
+displayed and in front of the walls selects the station as before and is not reported; one on a station
+behind the walls, or on a station that is not displayed, is the wall's.</p>
+
 <h4>liveMarkerLabels</h4>
 <p>Whether the markers added by addLiveMarker() are labelled. Setting it to false takes the labels off
 the screen and frees them - the text, and the backing drawn behind it - and setting it to true builds
@@ -712,6 +747,12 @@ change event.</p>
 
 <p>Listeners are registered with addEventListener( &lt;type&gt;, &lt;listener&gt; ) and removed with
 removeEventListener( &lt;type&gt;, &lt;listener&gt; ).</p>
+
+<h4>surface</h4>
+<p>Dispatched, while the surfacePicking property is true, when the reader clicks or taps the model's
+walls - for a host that places things in the cave by pointing at them. The event has the point, normal
+and feature properties pickSurface() answers with, the pointerType of the pointer used, and the
+mouseEvent it came from. A click on no wall dispatches nothing.</p>
 
 <h4>stationHover</h4>
 <p>Dispatched when the pointer comes to rest over a station, before the station name label is displayed.

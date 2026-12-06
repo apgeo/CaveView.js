@@ -11,6 +11,11 @@ import { StationNameLabel } from './StationNameLabel';
 import { TapGesture, pointerHovers } from './PointerGestures';
 import { EventDispatcher, Raycaster, MOUSE } from '../Three';
 
+// how far, in CSS pixels, a mouse may move between press and release for the two to be a
+// click rather than the start and end of a turn of the model
+
+const CLICK_SLOP = 4;
+
 class PointerControls extends EventDispatcher {
 
 	constructor ( ctx, domElement ) {
@@ -70,6 +75,12 @@ class PointerControls extends EventDispatcher {
 		// see onPointerDown()
 
 		let pendingSelection = null;
+
+		// where a press began that may turn out to be a click on the model's walls, for a
+		// host that has turned surface picking on - see pointerUp(). Null when the press
+		// cannot be one: another button, an edit mode, a station selected by it.
+
+		let surfacePress = null;
 
 		// event handler
 
@@ -319,6 +330,11 @@ class PointerControls extends EventDispatcher {
 
 			if ( tapped && pending !== null ) selectStation( pending.station, pending.event );
 
+			const press = surfacePress;
+			surfacePress = null;
+
+			if ( press !== null && pending === null && isClick( press, event, tapped ) ) pickSurface( event );
+
 			if ( tapped && showStationNameLabel ) {
 
 				if ( ! hoverAt( event.clientX, event.clientY, event.pointerType ) ) {
@@ -336,6 +352,49 @@ class PointerControls extends EventDispatcher {
 
 		}
 
+		// a press is a click where the pointer comes up about where it went down: a mouse
+		// within a few pixels - further, and the model was being turned - and a pointer that
+		// does not hover as the tap it is recognised as
+
+		function isClick ( press, event, tapped ) {
+
+			if ( ! pointerHovers( event.pointerType ) ) return tapped;
+
+			return Math.hypot( event.clientX - press.x, event.clientY - press.y ) <= CLICK_SLOP;
+
+		}
+
+		// a station hit by the pointer is in front of the walls, and displayed
+
+		function stationBeforeWall ( hit, event ) {
+
+			if ( ! viewer.stations ) return false;
+
+			const wall = viewer.pickSurface( event.clientX, event.clientY );
+
+			return wall === null || hit.distance <= wall.distance;
+
+		}
+
+		// the point of the walls clicked, to the application that asked for it
+
+		function pickSurface ( event ) {
+
+			const hit = viewer.pickSurface( event.clientX, event.clientY );
+
+			if ( hit === null ) return;
+
+			viewer.dispatchEvent( {
+				type: 'surface',
+				point: hit.point,
+				normal: hit.normal,
+				feature: hit.feature,
+				pointerType: event.pointerType,
+				mouseEvent: event
+			} );
+
+		}
+
 		// a gesture the browser has taken over ends without a pointerup, so the state the
 		// next one starts from is reset here instead
 
@@ -348,6 +407,7 @@ class PointerControls extends EventDispatcher {
 			tap.cancel();
 
 			pendingSelection = null;
+			surfacePress = null;
 
 		}
 
@@ -658,6 +718,11 @@ class PointerControls extends EventDispatcher {
 
 			tap.start( event );
 
+			surfacePress = ( viewer.surfacePicking && mouseMode === MOUSE_MODE_NORMAL && ! event.altKey
+				&& ( event.button === MOUSE.LEFT || ! pointerHovers( event.pointerType ) ) )
+				? { x: event.clientX, y: event.clientY }
+				: null;
+
 			if ( event.altKey ) {
 
 				checkLegIntersects( event );
@@ -670,6 +735,8 @@ class PointerControls extends EventDispatcher {
 				const entrance = raycaster.intersectObjects( survey.entrances.labels, false )[ 0 ];
 
 				if ( entrance !== undefined ) {
+
+					surfacePress = null;
 
 					const station = survey.surveyTree.findById( entrance.object.stationID );
 
@@ -710,6 +777,13 @@ class PointerControls extends EventDispatcher {
 				// under it is selected when the contact ends as a tap, not as it begins: a
 				// turn begun over a station would otherwise select it. A mouse turns the model
 				// with a press held down, and selects as it is pressed, as it always has
+
+				// with surface picking on, a station behind the wall clicked - or one not
+				// displayed - is not what the click was aimed at
+
+				if ( surfacePress !== null && ! stationBeforeWall( hit, event ) ) break;
+
+				surfacePress = null;
 
 				if ( pointerHovers( event.pointerType ) ) {
 

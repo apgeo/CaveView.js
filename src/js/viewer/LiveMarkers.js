@@ -693,6 +693,15 @@ class LiveMarkers {
 
 			if ( Array.isArray( value ) ) return value.slice();
 
+			// a point of the model given by its coordinates, for a marker at a place that is
+			// no station's - one picked on the walls, say
+
+			if ( value !== null && typeof value === 'object' && value.position !== undefined ) {
+
+				return { position: offsetValue( value.position ) };
+
+			}
+
 			// a station with an offset, for a marker at the far end of a splay
 
 			if ( value !== null && typeof value === 'object' ) {
@@ -766,6 +775,18 @@ class LiveMarkers {
 			// is not the station's, so it is collapsed with no marker at the station itself
 
 			const ref = marker.ref;
+
+			// a point given by its coordinates - in the model's own, those coordinates() of a
+			// station are given in - is placed wherever a model is loaded, inside it or not
+
+			if ( ref !== null && typeof ref === 'object' && ref.position !== undefined ) {
+
+				const [ x, y, z ] = ref.position;
+				marker.node = ( survey === null ) ? null : survey.getLocalPosition( new Vector3( x, y, z ) );
+				return;
+
+			}
+
 			const atOffset = ( ref !== null && typeof ref === 'object' && ! Array.isArray( ref ) );
 
 			const node = ( survey === null ) ? null : survey.surveyTree.getByRef( atOffset ? ref.station : ref );

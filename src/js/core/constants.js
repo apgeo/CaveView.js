@@ -5,6 +5,11 @@ export const VERSION = '2.9.0-slx.26';
 // { station, offset }, as at the far end of a splay
 export const LIVE_MARKER_OFFSETS = true;
 
+// what a host can ask of this build: pickSurface(), the surfacePicking switch and its
+// 'surface' event - the point of the model's walls clicked - and a live marker placed at
+// a point given by its coordinates, { position }
+export const SURFACE_PICKING = true;
+
 // what a host can ask of this build: a station under a finger or a pen is selected, and
 // the 'station' event dispatched, when the contact ends as a tap rather than as it begins
 export const STATION_SELECTED_ON_TAP = true;
