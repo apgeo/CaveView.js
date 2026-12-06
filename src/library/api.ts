@@ -225,10 +225,18 @@ export interface Controller {
   // ── stations and surveys ─────────────────────────────────────────────────────
   // A file whose `stationRefs` is false has no names a host may store: it has no stations or
   // surveys for these calls (empty, null, false; the focus calls reject `unsupported`).
+  //
+  // The stations of a `.lox` or `.3d` file are the ones CaveView.js lists for the same file, since a
+  // name a host stores was handed out by either viewer: in a `.lox` file a station at an end of at
+  // least one passage shot (a shot with no flag); in a `.3d` file the first label at a place that is
+  // not surface-only and not anonymous, where the place ends a passage leg (neither surface,
+  // duplicate nor splay) or is the far end of a splay and starts a splay after the last one that
+  // ended there. Other named points (a labelled splay end, a station only on the surface, a second
+  // name at one place) are drawn and picked as splay ends are, and no event names them.
 
   /** Null with no model, and for a format with no hierarchy. The root is the file's, `ref` ''. */
   getSurveyTree(): SurveyNode | null
-  /** Every named station. Empty with no model, and for a format without station names. */
+  /** The model's stations (see above). Empty with no model, and for a format without station names. */
   getStations(): readonly StationInfo[]
   /** The station with exactly this path, case and spaces as they are. */
   getStation(ref: StationRef): StationInfo | null
@@ -384,7 +392,10 @@ export interface ControllerEvents {
   ready: ReadyInfo
   loaded: LoadedInfo
   error: ErrorInfo
-  /** A station was clicked or tapped; never on a press alone, never at the end of a drag. */
+  /**
+   * A station was clicked or tapped; never on a press alone, never at the end of a drag. For a file
+   * whose `stationRefs` is true, only one of `getStations()`.
+   */
   station: StationPick
   /**
    * Which part of an open is under way: the bytes being read, the reader at work, the scene being
@@ -397,11 +408,11 @@ export interface ControllerEvents {
   drawn: { openId: number }
   /**
    * A passage leg was clicked, where no station was near enough. Raised for a file whose
-   * `stationRefs` is true, when both its ends are named stations. `survey` is the survey it was
-   * measured in.
+   * `stationRefs` is true, for a leg CaveView.js also takes for a passage leg, when both its ends are
+   * stations of `getStations()`. `survey` is the survey it was measured in.
    */
   leg: { from: string; to: string; fromPath: string[]; toPath: string[]; survey: string; surveyPath: string[]; pointer: Pointer }
-  /** An entrance marker the file flags was clicked. `label` is what the marker says. */
+  /** An entrance marker the file flags was clicked, at a station of `getStations()`. `label` is what the marker says. */
   entrance: { ref: string; path: string[]; label: string; x: number; y: number; z: number; pointer: Pointer }
   /**
    * The view changed other than by `setCamera`: the reader moved the model ('user'), a named view
@@ -446,7 +457,7 @@ export interface LoadedInfo {
   name: string
   /** '.lox', '.3d', '.plt', '.ply', '.stl'. */
   format: string
-  /** Named stations. */
+  /** The stations `getStations()` lists for this file; for a format without station names, the named points. */
   stations: number
   /** Legs, splays included. */
   segments: number
