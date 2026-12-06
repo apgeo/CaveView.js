@@ -1208,20 +1208,28 @@ test.describe('options and theme', () => {
     expect(await events(page, 'box-a', 'options')).toEqual([])
   })
 
-  test('the view option sets what the viewer starts with; the colourings each draw differently', async ({ page }) => {
+  test('the view option sets what the viewer starts with; the colourings each draw the legs differently', async ({ page }) => {
     await openControllerPage(page)
-    await mountViewer(page, 'box-a', { view: { shading: 'survey', box: true, projection: 'orthographic' } })
-    expect(value(await call(page, 'box-a', 'getOptions'))).toMatchObject({ shading: 'survey', box: true, projection: 'orthographic' })
+    await mountViewer(page, 'box-a', { view: { box: true, projection: 'orthographic' } })
+    // A hosted viewer starts in one colour.
+    expect(value(await call(page, 'box-a', 'getOptions'))).toMatchObject({ shading: 'single', box: true, projection: 'orthographic' })
     await showModel(page, 'box-a', SURVEX)
+    // The legs alone: nothing drawn over them.
+    await call(page, 'box-a', 'setOptions', { stations: false, entrances: false, box: false, hud: false, projection: 'perspective' })
     await later(page, 'box-a', 'setView', 'plan', { animate: false })
     const pictures: Record<string, Buffer> = {}
     for (const shading of ['single', 'height', 'depth', 'survey', 'length', 'inclination']) {
       await call(page, 'box-a', 'setOptions', { shading })
       pictures[shading] = await waitForStillBox(page, 'box-a')
     }
+    await call(page, 'box-a', 'setOptions', { legs: false })
+    const none = await waitForStillBox(page, 'box-a')
+    // The share of the picture the legs take, and of it how much each colouring draws otherwise.
+    const legs = await changed(page, none, pictures.single)
+    expect(legs).toBeGreaterThan(0.001)
     const names = Object.keys(pictures)
     for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
-      expect(await changed(page, pictures[names[i]], pictures[names[j]]), `${names[i]} against ${names[j]}`).toBeGreaterThan(0.0003)
+      expect(await changed(page, pictures[names[i]], pictures[names[j]]) / legs, `${names[i]} against ${names[j]}`).toBeGreaterThan(0.3)
     }
   })
 
