@@ -49,6 +49,7 @@ export function parseLox(buffer: ArrayBuffer, onProgress?: (msg: string, fractio
 
   let pos            = 0
   let chunkDataStart = 0
+  let toldAt         = 0
 
   function readUint(): number      { const v = f.getUint32(pos, true);    pos += 4; return v }
   function readFloat64(): number   { const v = f.getFloat64(pos, true);   pos += 8; return v }
@@ -73,8 +74,9 @@ export function parseLox(buffer: ArrayBuffer, onProgress?: (msg: string, fractio
     chunkDataStart = pos + m_totalRecSize   // out-of-line area for this chunk
 
     for (let i = 0; i < m_recCount; i++) {
-      // How far through the file the reader is, now and then: an empty message carries only that.
-      if (onProgress && (i & 4095) === 4095) onProgress('', pos / l)
+      // How far through the file the reader is, every megabyte or so: an empty message carries only
+      // that. A file is mostly a few large records (a terrain, scraps) or many small ones (stations).
+      if (onProgress && pos - toldAt > 1 << 20) { toldAt = pos; onProgress('', pos / l) }
       switch (m_type) {
         case 1: readSurvey();     break
         case 2: readStation();    break
@@ -89,6 +91,7 @@ export function parseLox(buffer: ArrayBuffer, onProgress?: (msg: string, fractio
       }
     }
     pos += m_dataSize
+    if (onProgress && pos - toldAt > 1 << 20) { toldAt = pos; onProgress('', pos / l) }
   }
 
   if (onProgress) onProgress('finalizing');

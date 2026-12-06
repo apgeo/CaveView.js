@@ -8,7 +8,7 @@ self.onmessage = async (e: MessageEvent) => {
   try {
     let cave;
     // A step of the reader is told at once; how far it has got, at most every tenth of a second.
-    let told = 0;
+    let told = -Infinity;
     const progress = (msg: string, fraction?: number) => {
       if (!msg) {
         const now = performance.now();
