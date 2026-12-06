@@ -24,11 +24,15 @@ import { modelFromHost } from '@shared/embed/embedMessages'
  * - a host page has handed it a model by a message;
  * - a host page has mounted it into an element of its own (a shadow root on the host's page).
  *
+ * The library build is only ever hosted, so there the answer is fixed and the bundler leaves out
+ * the code that only an unhosted viewer reaches, along with what it reads of the page's address.
+ *
  * The standalone application, opened by a person with no model, keeps all of these. Anything else
  * that must differ between the two asks this function, at the moment it acts, rather than reading
  * the address itself or keeping an answer from earlier.
  */
 export function isHosted(): boolean {
+  if (__LV_LIBRARY__) return true
   if (typeof window === 'undefined') return false
   if (mountedByHost || isFramedOrOpened()) return true
   const params = new URLSearchParams(window.location.search)

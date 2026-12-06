@@ -32,8 +32,12 @@ export type ViewerEvent =
 
 let host: { window: Window; origin: string } | null = null
 
-/** The page that framed this one, or else the page that opened it in a window, if any. */
+/**
+ * The page that framed this one, or else the page that opened it in a window, if any. The library
+ * build talks to no window: the page that mounts it drives it directly.
+ */
 export function embeddingWindow(): Window | null {
+  if (__LV_LIBRARY__) return null
   if (window.parent && window.parent !== window) return window.parent
   return window.opener ?? null
 }
@@ -50,7 +54,7 @@ export function readOpenMessage(event: MessageEvent): OpenMessage | null {
 
 /** Tells the host something, if a host opened the model on screen; does nothing otherwise. */
 export function postToHost(event: ViewerEvent) {
-  if (host === null) return
+  if (__LV_LIBRARY__ || host === null) return
   // A sandboxed host has the opaque origin "null", which cannot be named as a target.
   host.window.postMessage(event, host.origin === 'null' ? '*' : host.origin)
 }
@@ -66,7 +70,8 @@ export function useEmbedHost(open: (file: File) => void, enabled = true) {
   openRef.current = open
 
   useEffect(() => {
-    const embedder = enabled ? embeddingWindow() : null
+    if (__LV_LIBRARY__ || !enabled) return
+    const embedder = embeddingWindow()
     if (embedder === null) return
     const onMessage = (event: MessageEvent) => {
       const m = readOpenMessage(event)

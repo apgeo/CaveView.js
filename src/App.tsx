@@ -1041,8 +1041,9 @@ export default function App({ mounted }: AppProps = {}) {
     setSelectedStations([])
   }
   // Embed / Share
-  const [isEmbedMode] = useState(() => !mounted && new URLSearchParams(window.location.search).get('embed') === 'true')
-  const [embedAllowSidebar] = useState(() => !mounted && new URLSearchParams(window.location.search).get('sidebar') === '1')
+  // The library build reads nothing of the page's address: the page is the host's.
+  const [isEmbedMode] = useState(() => !__LV_LIBRARY__ && !mounted && new URLSearchParams(window.location.search).get('embed') === 'true')
+  const [embedAllowSidebar] = useState(() => !__LV_LIBRARY__ && !mounted && new URLSearchParams(window.location.search).get('sidebar') === '1')
   // const [shareDialogOpen, setShareDialogOpen] = useState(false) // moved up
   const [shareCopied, setShareCopied] = useState(false)
   const [customShareUrl, setCustomShareUrl] = useState('')
@@ -2111,7 +2112,7 @@ export default function App({ mounted }: AppProps = {}) {
     ) : null
 
     if (resolved.station && sl?.name) {
-      postToHost({ type: 'lochviewer:station', name: sl.name, x: ox, y: oy, z: alt })
+      if (!__LV_LIBRARY__) postToHost({ type: 'lochviewer:station', name: sl.name, x: ox, y: oy, z: alt })
       link?.reports.station?.(describeStation(sl, { x: ox, y: oy, z: alt }, pointer))
     }
 
@@ -2724,8 +2725,10 @@ export default function App({ mounted }: AppProps = {}) {
     leaveMapServices()
     return handleFile(file)
   }, [leaveMapServices, handleFile])
-  useEmbedHost(openFromHost, !mounted)
+  // The library build talks to no window but the page that mounts it, which drives it directly.
+  useEmbedHost(openFromHost, !__LV_LIBRARY__ && !mounted)
   useEffect(() => {
+    if (__LV_LIBRARY__) return
     if (appState === 'viewer' && cave && loadedFile) {
       postToHost({ type: 'lochviewer:loaded', name: loadedFile.name, stations: cave.stationCount, segments: cave.segmentCount })
     } else if (appState === 'error') {
@@ -2734,8 +2737,10 @@ export default function App({ mounted }: AppProps = {}) {
   }, [appState]) // once per outcome, not again for every later change to the model
 
 
-  // Load from URL (for demo/test models served from public/)
+  // Load from URL (for demo/test models served from public/). The library build fetches no model:
+  // its host hands over the bytes.
   const loadFromUrl = useCallback(async (rawUrl: string, label: string) => {
+    if (__LV_LIBRARY__) return
     // Ak URL začína na /http, odrežeme úvodnú lomku (stáva sa pri zlom kódovaní parametrov)
     let url = rawUrl
     if (url.startsWith('/http')) url = url.substring(1)
@@ -3105,10 +3110,10 @@ export default function App({ mounted }: AppProps = {}) {
 
   // ── Auto-load model from URL params (embed & share links) ──────────────────────
   useEffect(() => {
-    if (mounted) {
-      const model = mounted.model
+    if (__LV_LIBRARY__ || mounted) {
+      const model = mounted?.model
       if (model instanceof File) handleFile(model)
-      else if (model) loadFromUrl(model.url, model.name ?? (model.url.split(/[?#]/)[0].split('/').pop() || model.url))
+      else if (model && !__LV_LIBRARY__) loadFromUrl(model.url, model.name ?? (model.url.split(/[?#]/)[0].split('/').pop() || model.url))
       return
     }
     const params = new URLSearchParams(window.location.search)
@@ -3125,7 +3130,7 @@ export default function App({ mounted }: AppProps = {}) {
 
   // ── Apply URL state after model loads ────────────────────────────────────────
   useEffect(() => {
-    if (appState !== 'viewer' || mounted) return
+    if (__LV_LIBRARY__ || appState !== 'viewer' || mounted) return
     const p = new URLSearchParams(window.location.search)
     if (!p.has('terrain') && !p.has('theme') && !p.has('sdf') && !p.has('scraps')) return // no state encoded, skip
 
@@ -4090,7 +4095,7 @@ export default function App({ mounted }: AppProps = {}) {
               )}
 
               {/* Demo models: published with the application itself, so a driven instance has none. */}
-              {!link && <div className="welcome-samples">
+              {!__LV_LIBRARY__ && !link && <div className="welcome-samples">
                 <div>
                   <div className="demo-title">{t('welcome.demoTitle')}</div>
                   <div className="demo-grid">
@@ -4661,7 +4666,7 @@ export default function App({ mounted }: AppProps = {}) {
       )}
 
       {/* ── EMBED MODE TOP BAR (minimal branding) ── */}
-      {isEmbedMode && appState === 'viewer' && (() => {
+      {!__LV_LIBRARY__ && isEmbedMode && appState === 'viewer' && (() => {
         const fullUrl = `${window.location.origin}${window.location.pathname}?model=${encodeURIComponent(new URLSearchParams(window.location.search).get('model') ?? '')}`
         return (
           <div className="embed-topbar">
@@ -4682,7 +4687,7 @@ export default function App({ mounted }: AppProps = {}) {
         )
       })()}
       {/* A mounted viewer has no privacy page of its own to link to: the host page has its own. */}
-      {!isEmbedMode && !mounted && (
+      {!__LV_LIBRARY__ && !isEmbedMode && !mounted && (
         <div style={{ position: 'fixed', bottom: '10px', right: '12px', fontSize: '10px', opacity: 0.75, zIndex: 1000, pointerEvents: 'auto' }}>
           <a href={`${import.meta.env.BASE_URL}privacy.html${window.location.search}`} style={{ color: '#e2e8f0', textDecoration: 'none' }}>Privacy Policy</a>
         </div>

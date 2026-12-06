@@ -141,7 +141,7 @@ export const SurfaceDepthVisual: React.FC<SurfaceDepthVisualProps> = React.memo(
             userSelect: 'none'
           }}>
             {surfLabel}: <span style={{ color: '#fbbf24', fontWeight: 600 }}>{closestSurfAltitude.toFixed(1)} m n.m.</span>
-            {station.closestSurfGps && !isHosted() && (
+            {station.closestSurfGps && !__LV_LIBRARY__ && !isHosted() && (
               <span style={{ color: '#94a3b8', marginLeft: 6, fontSize: '9px' }}>
                 ({station.closestSurfGps.lat.toFixed(5)}°, {station.closestSurfGps.lon.toFixed(5)}°)
               </span>
