@@ -49,6 +49,10 @@ describe('ready', () => {
     expect(info.languages).toEqual(['sk', 'en', 'fr', 'de'])
     expect(controller.getCapabilities()).toBe(info)
     await expect(controller.whenReady()).resolves.toBe(info)
+    // One host cannot change what another is told.
+    expect(() => { (info.capabilities as string[]).push('everything') }).toThrow()
+    expect(() => { info.formats['.plt'].stationRefs = true }).toThrow()
+    expect(() => { info.version = '0' }).toThrow()
   })
 
   it('is raised once, however often the instance attaches', () => {

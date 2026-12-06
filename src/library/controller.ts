@@ -10,8 +10,15 @@ import {
 // page and from the application so that its rules can be read, and tested, on their own. The
 // application is reached only through the link.
 
+// What every controller of the page answers with is one set of objects: none of it can be changed
+// by a host, for itself or for another host on the page.
+function fixed<T extends object>(value: T): T {
+  for (const part of Object.values(value)) if (part !== null && typeof part === 'object') fixed(part)
+  return Object.freeze(value)
+}
+
 /** What this build can say about a file of each kind before one is loaded, by extension. */
-export const FORMATS: ReadyInfo['formats'] = {
+export const FORMATS: ReadyInfo['formats'] = fixed({
   '.lox': { stations: true, stationRefs: true, surveyTree: true },
   '.3d': { stations: true, stationRefs: true, surveyTree: true },
   // A Compass file's stations are shown, but the reader does not give them the full names another
@@ -19,12 +26,12 @@ export const FORMATS: ReadyInfo['formats'] = {
   '.plt': { stations: true, stationRefs: false, surveyTree: false },
   '.ply': { stations: false, stationRefs: false, surveyTree: false },
   '.stl': { stations: false, stationRefs: false, surveyTree: false },
-}
+})
 
 /** The groups of calls and events that work in this build. */
-export const CAPABILITIES: readonly string[] = ['open', 'chrome.full', 'chrome.none', 'language', 'stationPick']
+export const CAPABILITIES: readonly string[] = fixed(['open', 'chrome.full', 'chrome.none', 'language', 'stationPick'])
 
-export const LANGUAGES = Object.keys(languages) as Language[]
+export const LANGUAGES: readonly Language[] = fixed(Object.keys(languages) as Language[])
 
 const EVENTS: readonly (keyof ControllerEvents)[] = [
   'ready', 'loaded', 'error', 'station', 'progress', 'closed', 'leg', 'entrance', 'view', 'options',
@@ -119,7 +126,7 @@ export function createController(host: ControllerHost): Controller {
 
   function becomeReady() {
     if (destroyed || ready || readyFailure) return
-    ready = {
+    ready = fixed<ReadyInfo>({
       api: API_VERSION,
       viewer: 'dankez-caveview',
       version: host.version,
@@ -128,7 +135,7 @@ export function createController(host: ControllerHost): Controller {
       languages: LANGUAGES,
       shadings: [],
       options: [],
-    }
+    })
     warnOfHeight()
     emit('ready', ready)
     resolveReady(ready)
