@@ -31,6 +31,9 @@ fs.copyFileSync(path.join(root, 'LICENSE'), path.join(out, 'licenses', 'LICENSE-
 for (const name of fs.readdirSync(path.join(root, 'src', 'shared', 'fonts'))) {
   if (name.startsWith('LICENSE-')) fs.copyFileSync(path.join(root, 'src', 'shared', 'fonts', name), path.join(out, 'licenses', name))
 }
+// A bundled package under the Apache License (the LERC decoder inside geotiff) ships no copy of the
+// licence, which the licence asks to travel with the code; the standard text is kept in the repository.
+fs.copyFileSync(path.join(root, 'scripts', 'licenses', 'LICENSE-Apache-2.0.txt'), path.join(out, 'licenses', 'LICENSE-Apache-2.0.txt'))
 
 // 3. The declarations of the public surface, as one file beside the script. They are written from
 //    the two source files that make up that surface, without their imports: the first imports

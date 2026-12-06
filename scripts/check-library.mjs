@@ -119,6 +119,7 @@ const required = [
   [/^assets\/cave_limestone\.png$/, 'the wall texture'],
   [/^licenses\/LICENSE-LochViewer\.txt$/, "the viewer's licence"],
   [/^licenses\/THIRD-PARTY-NOTICES\.txt$/, 'the licence notices of the libraries compiled into it'],
+  [/^licenses\/LICENSE-Apache-2\.0\.txt$/, 'the Apache licence text, which a bundled package ships no copy of'],
 ]
 for (const [pattern, what] of required) {
   if (!names.some(name => pattern.test(name))) problems.push(`missing: ${what} (${pattern})`)
