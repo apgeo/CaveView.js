@@ -185,6 +185,16 @@ export function createController(host: ControllerHost): Controller {
     console.warn('The viewer\'s mount element has no height, so nothing of the viewer can be seen: give the element a height.')
   }
 
+  // What reading a model changed of the options (a point cloud shows no stations) is not the
+  // reader's doing, and is not told while the open runs: it is told once the open has ended.
+  function tellWhatTheOpenChanged() {
+    const before = optionsBeforeOpen
+    optionsBeforeOpen = null
+    if (!before || !knownOptions || destroyed) return
+    const changed = changedOptions(before, knownOptions)
+    if (Object.keys(changed).length > 0) emit('options', { changed })
+  }
+
   function becomeReady() {
     if (destroyed || ready || readyFailure) return
     ready = fixed<ReadyInfo>({
@@ -249,6 +259,7 @@ export function createController(host: ControllerHost): Controller {
     if (indexedFor !== model.cave) {
       indexedFor = model.cave
       hidden.clear()
+      ownHidden.clear()
     }
     return { model, index }
   }
@@ -292,17 +303,25 @@ export function createController(host: ControllerHost): Controller {
     }
   }
 
+  /** The model of an open is on screen: set before `loaded` is told, so that a host's listener can use it. */
   function modelShown(openId: number, format: string) {
     shownFormat = format
     shownOpenId = openId
     shownDrawn = false
     hidden.clear()
-    if (drawnEarly === openId) { drawnEarly = null; settleDrawn(openId) }
+    ownHidden.clear()
+  }
+
+  /** A first frame that came before `loaded` was told, passed on after it, if that model is still the one shown. */
+  function drawnAfterLoaded(openId: number) {
+    if (drawnEarly !== openId) return
+    drawnEarly = null
+    if (shownOpenId === openId && !shownDrawn && !destroyed) settleDrawn(openId)
   }
 
   /** Hands the instance the surveys to hide: each hidden one with every survey inside it. */
   function applyHidden(index: ModelIndex) {
-    const all = new Set<number>()
+    const all = new Set<number>(ownHidden)
     for (const survey of hidden) for (const inner of index.inside(survey)) all.add(inner)
     link.instance()?.hide(all)
   }
@@ -355,9 +374,11 @@ export function createController(host: ControllerHost): Controller {
       pending = null
       const info = describe(openId, report)
       warnOfHeight()
+      modelShown(openId, report.format)
       emit('loaded', info)
       open.resolve(info)
-      modelShown(openId, report.format)
+      tellWhatTheOpenChanged()
+      drawnAfterLoaded(openId)
     }),
     failed(openId, code, detail) {
       const open = pending
@@ -375,11 +396,12 @@ export function createController(host: ControllerHost): Controller {
       pending = null
       endDrawnWaiters('superseded', openId)
       open.reject(new ControllerError('superseded'))
+      optionsBeforeOpen = null
     },
     readerLoaded: report => afterRendering(() => {
       const openId = ++openIds
-      emit('loaded', describe(openId, report))
       modelShown(openId, report.format)
+      emit('loaded', describe(openId, report))
     }),
     readerFailed(code, detail) {
       fail(code, detail, ++openIds)
@@ -400,6 +422,7 @@ export function createController(host: ControllerHost): Controller {
       shownDrawn = false
       drawnEarly = null
       hidden.clear()
+      ownHidden.clear()
       if (wasShown) emit('closed', {})
     },
     drawn(openId) {
@@ -517,6 +540,43 @@ export function createController(host: ControllerHost): Controller {
   const readRefArgument = (ref: unknown): StationRef => {
     if (typeof ref === 'string' || (Array.isArray(ref) && ref.every(part => typeof part === 'string'))) return ref as StationRef
     throw new ControllerError('invalid_argument', 'a station or survey is named by its path: a text, or a list of texts')
+  }
+
+  /** Shows or hides a survey; a host may hold the call apart from the controller. */
+  function sectionVisible(ref: StationRef, visible: boolean): boolean {
+    alive()
+    const r = readRefArgument(ref)
+    if (typeof visible !== 'boolean') throw new ControllerError('invalid_argument', 'visible is true or false')
+    const now = shown()
+    const survey = now && refsShown() ? now.index.survey(r) : null
+    if (!now || survey === null) return false
+    const { index } = now
+    const ancestors: number[] = []
+    for (let s = index.parentOf(survey); s >= 0; s = index.parentOf(s)) ancestors.unshift(s)
+    if (visible) {
+      // The surveys inside it are shown with it.
+      for (const inner of index.inside(survey)) { hidden.delete(inner); ownHidden.delete(inner) }
+      // A survey above it that is hidden stays hidden but for the way down to this one: the
+      // surveys on the way keep their own legs and stations hidden, and every other survey
+      // inside them stays hidden whole.
+      const hiddenAbove = ancestors.findIndex(s => hidden.has(s))
+      if (hiddenAbove >= 0) {
+        const way = [...ancestors.slice(hiddenAbove), survey]
+        for (let i = 0; i < way.length - 1; i++) {
+          hidden.delete(way[i])
+          ownHidden.add(way[i])
+          for (const child of index.surveyNode(way[i]).children) {
+            const childIndex = index.survey(child.path)!
+            if (childIndex !== way[i + 1]) hidden.add(childIndex)
+          }
+        }
+      }
+    } else if (!ancestors.some(s => hidden.has(s))) {
+      for (const inner of index.inside(survey)) { hidden.delete(inner); ownHidden.delete(inner) }
+      hidden.add(survey)
+    }
+    applyHidden(index)
+    return true
   }
 
   return {
@@ -809,48 +869,18 @@ export function createController(host: ControllerHost): Controller {
       link.instance()?.mark(null)
     },
 
-    setSectionVisible(ref, visible) {
-      alive()
-      const r = readRefArgument(ref)
-      if (typeof visible !== 'boolean') throw new ControllerError('invalid_argument', 'visible is true or false')
-      const now = shown()
-      const survey = now && refsShown() ? now.index.survey(r) : null
-      if (!now || survey === null) return false
-      const { index } = now
-      const ancestors: number[] = []
-      for (let s = index.parentOf(survey); s >= 0; s = index.parentOf(s)) ancestors.unshift(s)
-      if (visible) {
-        // The surveys inside it are shown with it.
-        for (const inner of index.inside(survey)) hidden.delete(inner)
-        // A survey above it that is hidden stays hidden but for the way down to this one.
-        const hiddenAbove = ancestors.findIndex(s => hidden.has(s))
-        if (hiddenAbove >= 0) {
-          const way = [...ancestors.slice(hiddenAbove), survey]
-          for (let i = 0; i < way.length - 1; i++) {
-            hidden.delete(way[i])
-            for (const child of index.surveyNode(way[i]).children) {
-              const childIndex = index.survey(child.path)!
-              if (childIndex !== way[i + 1]) hidden.add(childIndex)
-            }
-          }
-        }
-      } else if (!ancestors.some(s => hidden.has(s))) {
-        for (const inner of index.inside(survey)) hidden.delete(inner)
-        hidden.add(survey)
-      }
-      applyHidden(index)
-      return true
-    },
+    setSectionVisible: (ref, visible) => sectionVisible(ref, visible),
 
     showAllSections(ref) {
       alive()
       const now = shown()
       if (ref === undefined) {
         hidden.clear()
+        ownHidden.clear()
         if (now) applyHidden(now.index)
         return true
       }
-      return this.setSectionVisible(ref, true)
+      return sectionVisible(ref, true)
     },
 
     getHiddenSections() {

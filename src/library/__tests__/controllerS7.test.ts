@@ -11,16 +11,18 @@ import { createController, STARTING_OPTIONS } from '../controller'
 
 const surveys: SurveyRecord[] = [
   { path: [], parent: -1 }, { path: ['a'], parent: 0 }, { path: ['a', 'b'], parent: 1 }, { path: ['a', 'c'], parent: 1 },
+  { path: ['e'], parent: 0 },
 ]
 const label = (path: string[], survey: number, x: number): StationLabel => ({ pos: { x, y: 0, z: 0 }, name: path[path.length - 1], altitude: 0, path, survey })
+// Survey `a` has a station of its own beside the two surveys inside it; `e` has nothing in it.
 const cave = {
-  segments: [], stations: [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 2, y: 0, z: 0 }],
-  stationLabels: [label(['a', 'b', '1'], 2, 0), label(['a', 'b', '2'], 2, 1), label(['a', 'c', '1'], 3, 2)],
+  segments: [], stations: [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 2, y: 0, z: 0 }, { x: 3, y: 0, z: 0 }],
+  stationLabels: [label(['a', 'b', '1'], 2, 0), label(['a', 'b', '2'], 2, 1), label(['a', 'c', '1'], 3, 2), label(['a', '0'], 1, 3)],
   surveys, scraps: [], surfaces: [],
   bounds: { min: { x: 0, y: 0, z: 0 }, max: { x: 2, y: 0, z: 0 }, center: { x: 0, y: 0, z: 0 }, size: { x: 2, y: 1, z: 1 } },
   centerOffset: { x: 100, y: 200, z: 300 },
 } as unknown as ParsedCave
-const report = (format = '.lox'): LoadedReport => ({ name: `m${format}`, format, stations: 3, segments: 0, layers: [], bounds: { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } } })
+const report = (format = '.lox'): LoadedReport => ({ name: `m${format}`, format, stations: 4, segments: 0, layers: [], bounds: { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } } })
 const bytes = (name = 'm.lox') => ({ name, bytes: new Uint8Array([1]) })
 const code = (promise: Promise<unknown>) => promise.then(() => 'resolved', (error: ControllerError) => error.code)
 const flush = () => new Promise<void>(resolve => queueMicrotask(resolve))
@@ -214,13 +216,71 @@ describe('stations and surveys', () => {
     expect(controller.setSectionVisible('a', false)).toBe(true)
     expect(controller.getHiddenSections()).toEqual([['a']])
     expect(hides.at(-1)).toEqual([1, 2, 3])
+    // a.c alone comes back: a's own station and a.b stay hidden.
     expect(controller.setSectionVisible('a.c', true)).toBe(true)
     expect(controller.getHiddenSections()).toEqual([['a', 'b']])
-    expect(hides.at(-1)).toEqual([2])
+    expect(hides.at(-1)).toEqual([1, 2])
+    // a.b comes back too: a's own station still stays hidden, until a itself is shown.
+    expect(controller.setSectionVisible('a.b', true)).toBe(true)
+    expect(controller.getHiddenSections()).toEqual([])
+    expect(hides.at(-1)).toEqual([1])
+    expect(controller.setSectionVisible('a', true)).toBe(true)
+    expect(hides.at(-1)).toEqual([])
+    expect(controller.setSectionVisible('a', false)).toBe(true)
+    expect(controller.setSectionVisible('a.c', true)).toBe(true)
     expect(controller.setSectionVisible('a.b.1', false)).toBe(false)
     expect(controller.showAllSections()).toBe(true)
     expect(controller.getHiddenSections()).toEqual([])
     expect(hides.at(-1)).toEqual([])
+  })
+
+  it('the section calls work held apart from the controller', async () => {
+    const { link, controller, instance, show, hides } = setUp()
+    link.attach(instance)
+    vi.runAllTimers()
+    await show()
+    const { setSectionVisible, showAllSections } = controller
+    expect(setSectionVisible('a', false)).toBe(true)
+    expect(showAllSections('a')).toBe(true)
+    expect(hides.at(-1)).toEqual([])
+  })
+
+  it('a listener of loaded already has the model: its stations, its sections, its first frame and a focus', async () => {
+    const { link, controller, instance, show, marks, cam } = setUp()
+    link.attach(instance)
+    vi.runAllTimers()
+    const inside: Record<string, unknown> = {}
+    const settled: Promise<unknown>[] = []
+    controller.on('loaded', () => {
+      inside.stations = controller.getStations().length
+      inside.mark = controller.markStation('a.b.1')
+      inside.hide = controller.setSectionVisible('a.c', false)
+      settled.push(code(controller.whenDrawn()).then(c => { inside.drawn = c }))
+      settled.push(code(controller.focusStation('a.b.2', { animate: false })).then(c => { inside.focus = c }))
+    })
+    const opening = show()
+    link.reports.drawn?.(1)
+    await opening
+    await flush()
+    await flush()
+    cam.moves.at(-1)?.resolve()
+    await Promise.all(settled)
+    expect(inside).toEqual({ stations: 4, mark: true, hide: true, drawn: 'resolved', focus: 'resolved' })
+    expect(marks).toEqual([0, 1])
+    // What the listener hid is still hidden after loaded.
+    expect(controller.getHiddenSections()).toEqual([['a', 'c']])
+  })
+
+  it('a focus on an empty survey answers at once and takes the place of a move in flight', async () => {
+    const { link, controller, instance, show, cam } = setUp()
+    link.attach(instance)
+    vi.runAllTimers()
+    await show()
+    const moving = controller.setView('plan')
+    await flush()
+    expect(await controller.focusSurvey('e')).toMatchObject({ ref: 'e', stations: 0 })
+    expect(cam.stops()).toBe(1)
+    expect(await code(moving)).toBe('superseded')
   })
 
   it('the camera pose is read and set in the file\'s own coordinates, and a projection set with it raises no options event', async () => {
