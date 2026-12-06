@@ -11,8 +11,9 @@ export function sectionMask(cave: ParsedCave, hidden: ReadonlySet<number>): Sect
   const scraps = new Uint8Array(cave.scraps.length)
   if (hidden.size > 0) {
     cave.segments.forEach((s, i) => { if (hidden.has(s.survey ?? 0)) segments[i] = 1 })
-    cave.stationLabels.forEach((label, i) => { if (label.survey !== undefined && hidden.has(label.survey)) stations[i] = 1 })
-    cave.scraps.forEach((s, i) => { if (s.survey !== undefined && hidden.has(s.survey)) scraps[i] = 1 })
+    // What the reader gave no survey lies in the root, as a leg with none does: it goes with the root.
+    cave.stationLabels.forEach((label, i) => { if (hidden.has(label.survey ?? 0)) stations[i] = 1 })
+    cave.scraps.forEach((s, i) => { if (hidden.has(s.survey ?? 0)) scraps[i] = 1 })
     cave.segments.forEach((s, i) => {
       if (segments[i] && s.type === 'splay' && s.toStation !== undefined && !cave.stationLabels[s.toStation]?.name) stations[s.toStation] = 1
     })

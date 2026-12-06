@@ -111,9 +111,16 @@ export function indexModel(cave: ParsedCave, name: string, stationRefs: boolean,
   }
   const inside = (i: number): number[] => [i, ...children[i].flatMap(inside)]
 
+  // What a looser reading may name, made once per model.
+  const candidates: { kind: 'station' | 'survey'; path: string[] }[] = [
+    ...stations.map(s => ({ kind: 'station' as const, path: s.path })),
+    ...surveys.slice(1).map(s => ({ kind: 'survey' as const, path: s.path })),
+  ]
+
   // A looser reading: the whole text as a path, then Therion's `name@inner.outer`, then the text
   // read against a survey outside the one loaded (leading names dropped) and against one inside it
-  // (a path that ends the same way).
+  // (a path that ends the same way). A text of several names keeps at least two of them: the last
+  // name alone, a station's name met in any cave, says nothing of which survey is meant.
   const resolve = (text: string): ReturnType<ModelIndex['resolve']> => {
     if (typeof text !== 'string') return null
     const trimmed = text.trim()
@@ -142,11 +149,8 @@ export function indexModel(cave: ParsedCave, name: string, stationRefs: boolean,
       for (let i = 1; i <= tail.length; i++) if (p[p.length - i] !== tail[tail.length - i]) return false
       return true
     }
-    const candidates: { kind: 'station' | 'survey'; path: string[] }[] = [
-      ...stations.map(s => ({ kind: 'station' as const, path: s.path })),
-      ...surveys.slice(1).map(s => ({ kind: 'survey' as const, path: s.path })),
-    ]
-    for (let drop = 0; drop < want.length; drop++) {
+    const lastDrop = want.length > 1 ? want.length - 2 : 0
+    for (let drop = 0; drop <= lastDrop; drop++) {
       const tail = want.slice(drop)
       const found = candidates.filter(entry => endsWith(entry.path, tail))
       if (found.length === 1) return { kind: found[0].kind, ref: found[0].path.join('.'), path: [...found[0].path] }

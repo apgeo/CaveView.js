@@ -112,6 +112,15 @@ describe('reading a name somebody wrote', () => {
     expect(index.resolve('nowhere.9')).toBeNull()
     expect(index.resolve('')).toBeNull()
   })
+
+  it('of a text of several names, never keeps the last alone: a station name in some other cave is not one of this file', () => {
+    expect(index.resolve('x')).toMatchObject({ ref: 'p8..deep.x' })
+    expect(index.resolve('deep.x')).toMatchObject({ ref: 'p8..deep.x' })
+    expect(index.resolve('no.such.cave.x')).toBeNull()
+    expect(index.resolve('x@nowhere')).toBeNull()
+    expect(index.resolve('no.such.cave.deep')).toBeNull()
+    expect(index.resolve('no.such.cave.p8.side')).toMatchObject({ kind: 'survey', ref: 'p8.side' })
+  })
 })
 
 describe('hiding surveys', () => {
@@ -121,5 +130,21 @@ describe('hiding surveys', () => {
     expect(Array.from(mask.stations)).toEqual([1, 1, 0, 0, 0, 1])
     expect(Array.from(mask.scraps)).toEqual([0, 1])
     expect(Array.from(index.mask(new Set()).segments)).toEqual([0, 0, 0, 0, 0])
+  })
+
+  it('takes off with the root whatever the reader gave no survey, stations as well as legs', () => {
+    const loose = {
+      ...cave,
+      segments: [...cave.segments, { from: labels[0].pos, to: labels[1].pos, type: 'cave' } as Segment],
+      stationLabels: [...labels, { pos: { x: 5, y: 5, z: 5 }, name: 'loose', altitude: 0 }],
+      stations: [...cave.stations, { x: 5, y: 5, z: 5 }],
+      scraps: [...cave.scraps, { vertices: [], faces: [] }],
+    } as unknown as ParsedCave
+    const mask = indexModel(loose, 'P8.lox', true, true).mask(new Set([0]))
+    expect(mask.segments.at(-1)).toBe(1)
+    expect(mask.stations.at(-1)).toBe(1)
+    expect(mask.scraps.at(-1)).toBe(1)
+    const other = indexModel(loose, 'P8.lox', true, true).mask(new Set([2]))
+    expect([other.segments.at(-1), other.stations.at(-1), other.scraps.at(-1)]).toEqual([0, 0, 0])
   })
 })
