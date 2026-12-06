@@ -4042,7 +4042,9 @@ export default function App({ mounted }: AppProps = {}) {
         .mobile-drawer-header { display: none; }
       `}</style>
 
-      <canvas ref={canvasRef} className="bg-canvas" style={{ background: opts.colorBackground2 ? `linear-gradient(to bottom, ${opts.colorBackground}, ${opts.colorBackground2})` : opts.colorBackground }} />
+      {/* The start screen sizes this canvas as it draws on it. A driven instance may show no start
+          screen and still shows the background, so there the canvas is stretched over the instance. */}
+      <canvas ref={canvasRef} className="bg-canvas" style={{ background: opts.colorBackground2 ? `linear-gradient(to bottom, ${opts.colorBackground}, ${opts.colorBackground2})` : opts.colorBackground, ...(link ? { width: '100%', height: '100%' } : {}) }} />
 
       <div className="app">
 

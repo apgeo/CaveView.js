@@ -40,8 +40,11 @@ test.describe('mount', () => {
     const ready = await whenReady(page, 'box-a')
     expect(ready.failed).toBe(false)
     expect(await eventKinds(page, 'box-a')).toEqual(['ready'])
-    // No model yet and no interface of its own: the element shows the viewer's plain background.
+    // No model yet and no interface of its own: the element shows the viewer's plain background,
+    // all over it.
     await expect(box(page, 'box-a').locator('.lv-root')).toBeVisible()
+    const background = (await box(page, 'box-a').locator('.bg-canvas').boundingBox())!
+    expect([background.width, background.height]).toEqual([900, 560])
     await expect(box(page, 'box-a').locator(`${CHROME}, .welcome, .dropzone, input[type="file"]`)).toHaveCount(0)
     await showModel(page, 'box-a', SIMPLE)
     await expect(box(page, 'box-a').locator(CHROME)).toHaveCount(0)
