@@ -1,10 +1,17 @@
 // Checks a built library folder: that it holds what a host needs, and nothing a host must not
 // get. The viewer in a host page keeps to the server it was served from, and the library build is
 // made without the code that would do otherwise, so none of the following may be found in it:
-// - the address of a map, terrain or tile service, of a public proxy, or of Google;
+// - the address of a map, terrain or tile service, of a public proxy, or of Google, or a tile
+//   address template;
 // - the application's own map-forwarding routes;
-// - the browser's storage, or a message box of the browser.
-// Any address at all must be on a short list of ones that are never requested.
+// - the browser's storage, a message box of the browser, or a way to send data off the page that
+//   is not an ordinary request (a beacon, a socket, an event stream, a broadcast, a cookie);
+// - the application's ways of talking to the page around it as a page of its own: messages to the
+//   window that framed or opened it, its own address, the browser's history, a reload, its
+//   privacy page.
+// Any address at all must be one of a short list of exact addresses that are never requested, and
+// an address whose server is put together while the viewer runs, or is left to the page's
+// protocol, cannot be on it.
 //
 //   node scripts/check-library.mjs [<folder>]      (default: dist-library)
 import fs from 'node:fs'
@@ -17,31 +24,49 @@ const folder = path.resolve(process.argv[2] ?? path.join(root, 'dist-library'))
 const problems = []
 
 // Never part of a library build, whatever the context: each is a place the application as the
-// page sends requests to, or a way it stores or interrupts.
+// page sends requests to, or a way it stores, interrupts or reaches beyond the element it is
+// mounted in.
 const FORBIDDEN = [
   // public proxies
   'allorigins', 'corsproxy', 'codetabs', 'thingproxy',
   // map, terrain and tile services
-  'skgeodesy', 'freemap.sk', 'geology.sk', 'mapbox.com', 'api.mapbox', 'tiles.mapbox', 'inspirews',
+  'skgeodesy', 'freemap.sk', 'geology.sk', 'mapbox.com', 'api.mapbox', 'tiles.mapbox', 'inspirews', 'opentopomap', 'arcgis', 'openstreetmap',
+  'TileMatrix', '{quadkey}', '{bbox-epsg', 'GetMap', 'GetCoverage', 'GetCapabilities',
   // Google: sign-in, Drive, Maps, fonts
   'accounts.google', 'googleapis', 'maps.google', 'gsi/client', 'gstatic',
   // the application's map-forwarding routes
   'map-proxy.php', '/wms-proxy/', '/xyz-proxy/', '/wcs-proxy/',
   // storage
-  'indexedDB', 'localStorage', 'sessionStorage', 'caveview-map-tile-cache', 'cv-language',
+  'indexedDB', 'localStorage', 'sessionStorage', 'caveview-map-tile-cache', 'cv-language', 'document.cookie',
+  // ways out that are not an ordinary request
+  'sendBeacon', 'WebSocket', 'EventSource', 'BroadcastChannel', 'SharedWorker', 'serviceWorker', 'RTCPeerConnection',
+  // the page around the viewer, as the application talks to it when it is the page
+  'lochviewer:', 'window.parent', 'window.top', '.opener', 'window.open(', 'location.search', 'location.hash', 'location.reload',
+  'location.assign', 'location.replace', 'pushState', 'replaceState', 'document.domain', 'privacy.html',
 ]
 // A call of a message box of the browser, however it is reached.
 const DIALOG_CALL = /(?<![\w$.])(?:window\.|globalThis\.|self\.)?(alert|confirm|prompt)\s*\(/g
+// A tile address template: two of the place holders a tile service fills in, close together.
+// A template literal's own `${x}` is not one.
+const TILE_TEMPLATE = /(?<!\$)\{-?[sxyz]\}[^\n]{0,60}?(?<!\$)\{-?[xyz]\}/g
+// The start of an address, its slashes written plainly or escaped as in a JSON text.
+const ADDRESS = /\b(?:https?|wss?):(?:\/\/|\\\/\\\/)/gi
+// An address that keeps the page's protocol (`"//host/…"`), in a quoted text.
+const PROTOCOL_RELATIVE = /["'`]\s*(?:\/\/|\\\/\\\/)/g
 
-// Addresses that may stand in the build, each with why: none is ever requested by the viewer.
-const ALLOWED_HOSTS = {
-  'www.w3.org': 'XML namespace names (SVG, XHTML, MathML), which are identifiers',
-  'reactjs.org': "the address React's error messages point a developer to",
-  'react.dev': "the address React's error messages point a developer to",
-  'github.com': "addresses in the bundled libraries' error and deprecation messages",
-  'discourse.threejs.org': "an address in a three.js warning",
-  'docs.pmnd.rs': "an address in a react-three-fiber message",
-  'loch.sss.sk': "the help window's credit line, opened only by a person; it names the published application, nothing about the model",
+// Addresses that may stand in the build, exactly, each with why: none is ever requested by the
+// viewer. Each runs at least to the slash after its server, so nothing can be added to the server.
+const ALLOWED_ADDRESSES = {
+  'http://www.w3.org/1999/xhtml': 'an XML namespace name, which is an identifier',
+  'http://www.w3.org/2000/svg': 'an XML namespace name, which is an identifier',
+  'http://www.w3.org/1999/xlink': 'an XML namespace name, which is an identifier',
+  'http://www.w3.org/XML/1998/namespace': 'an XML namespace name, which is an identifier',
+  'http://www.w3.org/1998/Math/MathML': 'an XML namespace name, which is an identifier',
+  'https://reactjs.org/docs/error-decoder.html?invariant=': "the address React's error messages point a developer to",
+  'https://github.com/geotiffjs/geotiff.js/issues': "the address in the TIFF reader's error messages",
+  'https://github.com/react-spring/react-use-measure/#resize-observer-polyfills': 'the address in a message of the element-size helper',
+  'https://discourse.threejs.org/t/updates-to-lighting-in-three-js-r155/53733': 'an address in a three.js warning',
+  'https://docs.pmnd.rs/react-three-fiber/api/objects#using-3rd-party-objects-declaratively': 'an address in a react-three-fiber message',
 }
 
 function listFiles(dir) {
@@ -98,10 +123,17 @@ for (const file of files) {
   for (const match of text.matchAll(DIALOG_CALL)) {
     problems.push(`${name}: calls ${match[1]}() (…${text.slice(Math.max(0, match.index - 40), match.index + 40).replace(/\s+/g, ' ')}…)`)
   }
-  for (const match of text.matchAll(/\b(?:https?|wss?):\/\/([A-Za-z0-9.-]+)/g)) {
-    if (!Object.prototype.hasOwnProperty.call(ALLOWED_HOSTS, match[1])) {
-      problems.push(`${name}: names the address ${match[0]}, which is not on the list of addresses that are never requested`)
+  const around = at => text.slice(Math.max(0, at - 40), at + 80).replace(/\s+/g, ' ')
+  for (const match of text.matchAll(ADDRESS)) {
+    if (!Object.keys(ALLOWED_ADDRESSES).some(address => text.startsWith(address, match.index))) {
+      problems.push(`${name}: names an address that is not on the list of addresses that are never requested (…${around(match.index)}…)`)
     }
+  }
+  for (const match of text.matchAll(PROTOCOL_RELATIVE)) {
+    problems.push(`${name}: names an address that keeps the page's protocol (…${around(match.index)}…)`)
+  }
+  for (const match of text.matchAll(TILE_TEMPLATE)) {
+    problems.push(`${name}: holds a tile address template (…${around(match.index)}…)`)
   }
 }
 
