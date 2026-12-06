@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loxStationPath, loxSurveyRecords, parseLox, parsePlt, parsePly } from '../caveParser';
+import { loxFile } from '../../../test/loxFixture';
 
 function makeBinaryPly(header: string, bodyLength: number, writeBody: (dv: DataView) => void) {
   const headerBytes = new TextEncoder().encode(header);
@@ -305,5 +306,39 @@ X
         expect(splaySegs.length).toBe(457);
       }
     });
+  });
+});
+
+// The stations a host is given are the ones CaveView.js lists for the same file: in a .lox file, a
+// station at an end of at least one shot with no flag at all.
+describe('the stations CaveView lists, of a .lox file', () => {
+  it('are the ends of passage shots, whatever else lies at the same place', () => {
+    const file = loxFile({
+      surveys: [{ id: 0, name: '', parent: 0 }, { id: 1, name: 'c', parent: 0 }],
+      stations: [
+        { id: 0, survey: 1, name: '0', x: 0, y: 0, z: 0 },
+        { id: 1, survey: 1, name: '1', x: 10, y: 0, z: 0 },
+        { id: 2, survey: 1, name: 'twin', x: 10, y: 0, z: 0 },       // a second station at 1's place
+        { id: 3, survey: 1, name: '3', x: 20, y: 0, z: 0 },          // only at the end of a shot without dimensions
+        { id: 4, survey: 1, name: '4', x: 30, y: 0, z: 0 },          // only at the end of a hidden shot
+        { id: 5, survey: 1, name: '5', flags: 1, x: 0, y: 0, z: 9 }, // only at the end of a surface shot
+        { id: 6, survey: 1, name: '', x: 12, y: 1, z: 0 },           // the far end of a splay
+      ],
+      shots: [
+        { from: 0, to: 1, survey: 1 },
+        { from: 1, to: 3, flags: 8, survey: 1 },
+        { from: 3, to: 4, flags: 4, survey: 1 },
+        { from: 0, to: 5, flags: 1, survey: 1 },
+        { from: 1, to: 6, flags: 16, survey: 1 },
+      ],
+    });
+    const cave = parseLox(file.slice().buffer as ArrayBuffer);
+    expect(cave.stationLabels.map((l) => [l.name, l.listed])).toEqual([
+      ['0', true], ['1', true], ['twin', false], ['3', false], ['4', false], ['5', false], ['[6]', false],
+    ]);
+    // Drawn as passage legs, the shots without dimensions and the hidden ones are splays to CaveView.
+    expect(cave.segments.map((s) => [s.type, s.passage])).toEqual([
+      ['cave', true], ['cave', false], ['cave', false], ['surface', false], ['splay', false],
+    ]);
   });
 });

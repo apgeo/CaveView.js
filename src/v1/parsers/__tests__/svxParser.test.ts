@@ -193,3 +193,56 @@ describe('parseSvx', () => {
     });
   });
 });
+
+// The stations a host is given are the ones CaveView.js lists for the same file: what it counts as a
+// passage leg, and which of several labels at one place it keeps, are copied here case by case.
+describe('the stations CaveView lists, of a .3d file', () => {
+  const listing = (file: ArrayBuffer) => parseSvx(file).stationLabels.map((l) => [l.name, l.listed]);
+
+  it('are the first label at a place that ends a passage leg, a surface-only label never', () => {
+    const file = new Svx3d('v8')
+      .byte(0x00)
+      .byte(0x0f).xyz(0, 0, 0)
+      .byte(0x40).v8Patch(0, 'c').xyz(10, 0, 0)             // a passage leg
+      .byte(0x40 | 0x01 | 0x20).xyz(20, 0, 0)               // a surface leg on from its end
+      .byte(0x80 | 0x02).v8Patch(0, '.0').xyz(0, 0, 0)      // c.0, underground
+      .byte(0x80 | 0x01).v8Patch(1, 'a').xyz(10, 0, 0)      // c.a, on the surface only
+      .byte(0x80 | 0x02).v8Patch(1, 'b').xyz(10, 0, 0)      // c.b, the first underground name of the place
+      .byte(0x80 | 0x02).v8Patch(1, 'c').xyz(10, 0, 0)      // c.c, a second one
+      .byte(0x80 | 0x08).v8Patch(1, 'd').xyz(20, 0, 0)      // c.d, exported, at the end of the surface leg only
+      .byte(0x80 | 0x02).v8Patch(1, 'e').xyz(50, 50, 50)    // c.e, on no leg at all
+      .byte(0x00)
+      .build();
+    expect(listing(file)).toEqual([['c.0', true], ['c.a', false], ['c.b', true], ['c.c', false], ['c.d', false], ['c.e', false]]);
+    // The passage leg's ends are named as the stations listed there.
+    const cave = parseSvx(file);
+    const name = (i: number | undefined) => (i === undefined ? null : cave.stationLabels[i].name);
+    expect(cave.segments.map((s) => [s.type, s.passage, name(s.fromStation), name(s.toStation)]))
+      .toEqual([['cave', true, 'c.0', 'c.b'], ['surface', false, 'c.b', 'c.d']]);
+  });
+
+  it('take a splay end for a station only where a splay starts from it after the last one ended there', () => {
+    const file = new Svx3d('v8')
+      .byte(0x00)
+      .byte(0x0f).xyz(0, 0, 0)
+      .byte(0x40).v8Patch(0, 'c').xyz(10, 0, 0)             // passage leg c.0 – c.1
+      .byte(0x40 | 0x04 | 0x20).xyz(12, 1, 0)               // a splay from c.1 to c.2 …
+      .byte(0x40 | 0x04 | 0x20).xyz(14, 2, 0)               // … and on from c.2 to c.3
+      .byte(0x0f).xyz(10, 0, 0)
+      .byte(0x40 | 0x04 | 0x20).xyz(11, -1, 0)              // a splay from c.1 to c.4
+      .byte(0x0f).xyz(0, 0, 0)
+      .byte(0x40 | 0x02 | 0x20).xyz(0, 10, 0)               // a duplicate leg from c.0 to c.5
+      .byte(0x80 | 0x02).v8Patch(0, '.0').xyz(0, 0, 0)
+      .byte(0x80 | 0x02).v8Patch(1, '1').xyz(10, 0, 0)
+      .byte(0x80 | 0x02).v8Patch(1, '2').xyz(12, 1, 0)
+      .byte(0x80 | 0x02).v8Patch(1, '3').xyz(14, 2, 0)
+      .byte(0x80 | 0x02).v8Patch(1, '4').xyz(11, -1, 0)
+      .byte(0x80 | 0x02).v8Patch(1, '5').xyz(0, 10, 0)
+      .byte(0x00)
+      .build();
+    expect(listing(file)).toEqual([['c.0', true], ['c.1', true], ['c.2', true], ['c.3', false], ['c.4', false], ['c.5', false]]);
+    expect(parseSvx(file).segments.map((s) => [s.type, s.passage])).toEqual([
+      ['cave', true], ['splay', false], ['splay', false], ['splay', false], ['cave', false],
+    ]);
+  });
+});

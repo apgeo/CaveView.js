@@ -56,7 +56,8 @@ export function indexModel(cave: ParsedCave, name: string, stationRefs: boolean,
 
   if (stationRefs) {
     cave.stationLabels.forEach((label, index) => {
-      if (!label.name || !label.path || label.path.length === 0) return
+      // Only the stations the reader lists: the ones CaveView.js lists for the same file.
+      if (!label.name || !label.path || label.path.length === 0 || label.listed === false) return
       const path = [...label.path]
       const ref = path.join('.')
       if (byPath.has(key(path))) return

@@ -366,6 +366,23 @@ describe('picks', () => {
     ])
     void controller
   })
+
+  it('nothing is told of a point that is not one of the listed stations', async () => {
+    const { link, controller, instance, show, events } = setUp()
+    controller.on('station', event => events.push({ type: 'station', event }))
+    link.attach(instance)
+    vi.runAllTimers()
+    await show()
+    // A name the model's station list does not hold: the reader did not list the point it was given.
+    const unlisted = end(['a', 'b', '9'])
+    link.reports.station?.(unlisted)
+    link.reports.leg?.({ from: end(['a', 'b', '1']), to: unlisted, survey: ['a', 'b'], pointer: 'mouse' })
+    link.reports.leg?.({ from: unlisted, to: end(['a', 'b', '2']), survey: ['a', 'b'], pointer: 'mouse' })
+    link.reports.entrance?.(unlisted, 'A shaft')
+    link.reports.station?.(end(['a', 'b', '2']))
+    expect(events.filter(e => ['station', 'leg', 'entrance'].includes(e.type)).map(e => [e.type, (e.event as { ref: string }).ref]))
+      .toEqual([['station', 'a.b.2']])
+  })
 })
 
 describe('fullscreen', () => {

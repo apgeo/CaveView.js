@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HostLink, hostSettings, type InstanceHandle, type LoadedReport } from '@shared/host/hostLink'
+import type { ParsedCave } from '@shared/types'
 import { stubInstance } from '@shared/host/__tests__/stubInstance'
 import { API_VERSION, ControllerError, type ErrorInfo } from '../api'
 import { createController, readChrome, readLanguage } from '../controller'
@@ -229,8 +230,17 @@ describe('a model the reader opens with the viewer\'s own controls', () => {
 describe('the station event', () => {
   const click = { name: '25c', path: ['p8', 'christmas_aven', '25c'], qualifiedName: '25c@christmas_aven.p8', x: 1, y: 2, z: 3, pointer: 'touch' as const }
 
+  // The model on screen holds the station clicked: a station is reported only by a name the model lists.
+  const cave = {
+    segments: [], stations: [{ x: 0, y: 0, z: 0 }],
+    stationLabels: [{ pos: { x: 0, y: 0, z: 0 }, name: '25c', altitude: 0, path: click.path, survey: 2 }],
+    surveys: [{ path: [], parent: -1 }, { path: ['p8'], parent: 0 }, { path: ['p8', 'christmas_aven'], parent: 1 }],
+    scraps: [], surfaces: [], centerOffset: { x: 0, y: 0, z: 0 },
+  } as unknown as ParsedCave
+
   async function shown(format: string) {
     const made = setUp()
+    made.handle.model = () => ({ openId: 1, name: `cave${format}`, format, cave })
     vi.runAllTimers()
     const promise = made.controller.open(lox(`cave${format}`))
     made.link.reports.loaded!(1, report(`cave${format}`, format))
@@ -247,6 +257,9 @@ describe('the station event', () => {
       ref: 'p8.christmas_aven.25c', path: ['p8', 'christmas_aven', '25c'], name: '25c',
       qualifiedName: '25c@christmas_aven.p8', x: 1, y: 2, z: 3, pointer: 'touch',
     })
+    // A point whose name the model does not list is not reported as a station.
+    link.reports.station!({ ...click, path: ['p8', 'christmas_aven', '26'], name: '26' })
+    expect(picks).toHaveBeenCalledTimes(1)
   })
 
   it('carries no name to store for a format without them, but still reports the click', async () => {

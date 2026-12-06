@@ -409,8 +409,9 @@ export function createController(host: ControllerHost): Controller {
       fail(code, detail, ++openIds)
     },
     station(report: StationReport) {
-      const pick = pickOf(report)
-      if (pick) emit('station', pick)
+      // A point that is not one of the model's stations is not reported as one.
+      if (refsShown() && !listed(report)) return
+      emit('station', pickOf(report))
     },
     problem: (code, detail) => afterRendering(() => { fail(code, detail) }),
     progress(openId, phase, fraction) {
@@ -436,7 +437,7 @@ export function createController(host: ControllerHost): Controller {
       })
     },
     leg(report) {
-      if (!refsShown() || !report.from?.path || !report.to?.path) return
+      if (!refsShown() || !listed(report.from) || !listed(report.to)) return
       const survey = report.survey ?? []
       emit('leg', {
         from: report.from.path.join('.'), to: report.to.path.join('.'),
@@ -446,7 +447,7 @@ export function createController(host: ControllerHost): Controller {
       })
     },
     entrance(report, label) {
-      if (!refsShown() || !report.path) return
+      if (!refsShown() || !listed(report)) return
       emit('entrance', {
         ref: report.path.join('.'), path: [...report.path], label,
         x: report.x, y: report.y, z: report.z, pointer: report.pointer,
@@ -473,6 +474,9 @@ export function createController(host: ControllerHost): Controller {
   }
 
   const refsShown = () => shownFormat !== null && FORMATS[shownFormat]?.stationRefs === true
+  /** Whether a reported station is one `getStations()` lists: the only names a host is handed. */
+  const listed = (report: StationReport | null): report is StationReport & { path: string[] } =>
+    report?.path != null && stationOf(report.path) !== null
 
   function pickOf(report: StationReport): StationPick {
     // A name a host may store exists only where the format gives full station names.

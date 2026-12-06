@@ -45,7 +45,7 @@ import { hasRenderablePointColors } from '@shared/utils/pointCloudColors';
 import { CompassRose } from '@shared/components/CompassRose';
 import { FloatingClippingSlider } from '@shared/components/FloatingClippingSlider';
 import { MeasurementPanel } from '@shared/components/MeasurementPanel';
-import { resolveStationPosition } from '@shared/utils/stationInteraction'
+import { isStationPoint, resolveStationPosition } from '@shared/utils/stationInteraction'
 import { calculateStationDepths, findReferenceStation, sampleDtmAt } from '@shared/utils/stationAltitude'
 import {
   calculateDmr5Bounds,
@@ -2080,7 +2080,8 @@ export default function App({ mounted }: AppProps = {}) {
       worldToWgs84(depthInfo.closestSurfWorld.x, depthInfo.closestSurfWorld.y, { x: ox, y: oy, gps: gps || undefined })
     ) : null
 
-    if (resolved.station && sl?.name) {
+    // A hosted viewer reports only the stations its reader lists: a host stores what it is told.
+    if (resolved.station && isStationPoint(sl)) {
       if (!__LV_LIBRARY__) postToHost({ type: 'lochviewer:station', name: sl.name, x: ox, y: oy, z: alt })
       link?.reports.station?.(describeStation(sl, { x: ox, y: oy, z: alt }, pointer))
     }

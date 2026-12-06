@@ -64,6 +64,16 @@ describe('the stations of a model', () => {
     expect(plain.tree).toBeNull()
     expect(plain.station('p8.main.1')).toBeNull()
   })
+
+  it('leave out a station its reader does not list, from the list, the lookups, the looser reading and the counts', () => {
+    const unlisted = { ...cave, stationLabels: labels.map((l, i) => (i === 3 ? { ...l, listed: false } : i < 5 ? { ...l, listed: true } : l)) }
+    const some = indexModel(unlisted, 'P8.lox', true, true)
+    expect(some.stations.map(s => s.ref)).toEqual(['p8.main.1', 'p8.main.2', 'p8.side.1', 'p8..deep.x'])
+    expect(some.station('p8.side.2.5')).toBeNull()
+    expect(some.resolve('2.5@side.p8')).toBeNull()
+    expect(some.tree!.stations).toBe(4)
+    expect(some.tree!.children[0].children.find(c => c.name === 'side')!.stations).toBe(1)
+  })
 })
 
 describe('the survey tree', () => {

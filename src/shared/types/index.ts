@@ -55,6 +55,13 @@ export interface Segment {
   /** The stations at its two ends: indexes into `ParsedCave.stations`, where the reader knows them. */
   fromStation?: number
   toStation?: number
+  /**
+   * Whether CaveView.js takes it for a passage leg, set by the `.lox` and `.3d` readers: the legs a
+   * host is told of. Not every leg drawn as one is: CaveView takes a `.lox` shot flagged as not
+   * visible or as having no passage dimensions for a splay, and a `.3d` duplicate leg for a leg of
+   * its own kind.
+   */
+  passage?: boolean
 }
 
 /**
@@ -84,6 +91,14 @@ export interface StationLabel {
   fileEntrance?: boolean
   /** The surveyors' comment on the station, where the file has one. */
   comment?: string
+  /**
+   * Whether the station is one of those a host is given (`getStations()`, picks, legs, focus).
+   * Set by the `.lox` and `.3d` readers to the stations CaveView.js lists for the same file — a
+   * station that ends at least one passage leg, and in a `.3d` file the first label at a place that
+   * is not surface-only — because every name a host stores was handed out by CaveView. Left unset
+   * by the other readers: every named station.
+   */
+  listed?: boolean
   gps?: { lat: number; lon: number; zone?: number; epsg?: string } | null
 }
 

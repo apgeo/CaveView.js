@@ -258,7 +258,7 @@ export async function twoClearStations(page: Page) {
     const root = _roots.get(canvas)
     if (!root) return null
     type P = { x: number; y: number; z: number }
-    type Label = { name: string; qualifiedName?: string; pos: P }
+    type Label = { name: string; qualifiedName?: string; pos: P; listed?: boolean }
     type Fiber = { type?: { name?: string }; memoizedProps: { cave: { stationLabels: Label[] }; options: { caveCalibrationOffset: P } }; child: Fiber | null; sibling: Fiber | null }
     const find = (f: Fiber | null): Fiber['memoizedProps'] | null => {
       if (!f) return null
@@ -275,7 +275,7 @@ export async function twoClearStations(page: Page) {
     const named = props.cave.stationLabels.filter(s => s.name && !/^[.-]$/.test(s.name))
     const projected = named.map(s => {
       const v = camera.position.clone().set(s.pos.x + offset.x, s.pos.z + offset.z, -s.pos.y - offset.y).project(camera)
-      return { name: s.qualifiedName || s.name, pos: s.pos, x: rect.left + (v.x + 1) * rect.width / 2, y: rect.top + (1 - v.y) * rect.height / 2 }
+      return { name: s.qualifiedName || s.name, pos: s.pos, listed: s.listed !== false, x: rect.left + (v.x + 1) * rect.width / 2, y: rect.top + (1 - v.y) * rect.height / 2 }
     })
     // Keep away from the canvas edges, where the compass, the scale bar and the axis gizmo sit.
     const inside = (p: { x: number; y: number }) =>
@@ -283,7 +283,8 @@ export async function twoClearStations(page: Page) {
     // Nothing else may sit on top of the station: a panel or a label would take the click.
     const host = canvas.getRootNode() as Document | ShadowRoot
     const onCanvas = (p: { x: number; y: number }) => host.elementFromPoint(p.x, p.y) === canvas
-    const clear = projected.filter(p => inside(p) && onCanvas(p) && projected.every(q => q === p || Math.hypot(q.x - p.x, q.y - p.y) > 12))
+    // A station the reader does not list is no station to a hosted viewer, so it is never the one chosen.
+    const clear = projected.filter(p => p.listed && inside(p) && onCanvas(p) && projected.every(q => q === p || Math.hypot(q.x - p.x, q.y - p.y) > 12))
     if (clear.length < 2) return null
     let best: [typeof clear[number], typeof clear[number]] | null = null
     for (const a of clear) for (const b of clear) {

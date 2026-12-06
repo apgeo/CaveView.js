@@ -4,6 +4,7 @@ import { useThree, useFrame } from '@react-three/fiber';
 import { Html, Text, Line } from '@react-three/drei';
 import type { ParsedCave, ViewerOptions, StationLabel, Segment, Scrap, SectionMask } from '@shared/types';
 import { isHosted } from '@shared/utils/hosted';
+import { isStationPoint } from '@shared/utils/stationInteraction';
 import { legPalette, legShadingOf } from '@shared/utils/legShading';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -13,11 +14,11 @@ const CYL_UP = new THREE.Vector3(0, 1, 0);
 
 export const Stations = React.memo(({ cave, options: o, hidden }: { cave: ParsedCave, options: ViewerOptions, hidden?: SectionMask | null }) => {
   const geos = useMemo(() => {
+    const hosted = isHosted();
     let numPoly = 0, numSplay = 0;
     for (let i = 0; i < cave.stations.length; i++) {
       if (hidden?.stations[i]) continue;
-      const lbl = cave.stationLabels?.[i];
-      if (lbl && lbl.name !== '') numPoly++;
+      if (isStationPoint(cave.stationLabels?.[i], hosted)) numPoly++;
       else numSplay++;
     }
 
@@ -28,8 +29,7 @@ export const Stations = React.memo(({ cave, options: o, hidden }: { cave: Parsed
     for (let i = 0; i < cave.stations.length; i++) {
       if (hidden?.stations[i]) continue;
       const s = cave.stations[i];
-      const lbl = cave.stationLabels?.[i];
-      if (lbl && lbl.name !== '') {
+      if (isStationPoint(cave.stationLabels?.[i], hosted)) {
         pP[idxP++] = s.x; pP[idxP++] = s.z; pP[idxP++] = -s.y;
       } else {
         pS[idxS++] = s.x; pS[idxS++] = s.z; pS[idxS++] = -s.y;
@@ -77,7 +77,11 @@ export const Stations = React.memo(({ cave, options: o, hidden }: { cave: Parsed
 export const StationLabels = React.memo(({ cave, showNames, showAltitudes, options: o, hidden }: { cave: ParsedCave; showNames: boolean; showAltitudes: boolean, options: ViewerOptions, hidden?: SectionMask | null }) => {
   if (!showNames && !showAltitudes) return null;
   if (!cave.stationLabels?.length) return null;
-  const shown = hidden ? cave.stationLabels.filter((_: StationLabel, i: number) => !hidden.stations[i]) : cave.stationLabels;
+  // A hosted viewer names only the points it takes for stations.
+  const hosted = isHosted();
+  const shown = hidden || hosted
+    ? cave.stationLabels.filter((label: StationLabel, i: number) => !hidden?.stations[i] && (!hosted || isStationPoint(label, true)))
+    : cave.stationLabels;
   const maxLabels = shown.length > 500 ? 50 : 100;
   const labels = shown.length > maxLabels
     ? shown.filter((_: any, i: number) => i % Math.ceil(shown.length / maxLabels) === 0)

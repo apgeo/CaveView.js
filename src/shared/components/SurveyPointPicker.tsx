@@ -2,6 +2,8 @@ import { useEffect, useMemo } from 'react'
 import { useThree } from '@react-three/fiber'
 import { Vector3 } from 'three'
 import type { ParsedCave, SectionMask, Vec3, ViewerOptions } from '@shared/types'
+import { isHosted } from '@shared/utils/hosted'
+import { isStationPoint } from '@shared/utils/stationInteraction'
 
 /** `pointer` is what the click was made with: 'mouse', 'touch' or 'pen'. */
 export type StationClick = (idx: number, x: number, y: number, ctrl: boolean, point?: Vec3, pointer?: string) => void
@@ -21,21 +23,25 @@ export function SurveyPointPicker({ cave, options, onStationClick, onLegClick, h
   hidden?: SectionMask | null
 }) {
   const { gl, camera } = useThree()
+  // The legs a host is told of are the ones CaveView.js takes for passage legs.
   const legs = useMemo(() => onLegClick && options.showCenterline !== false
-    ? cave.segments.flatMap((seg, i) => seg.type === 'cave' && !hidden?.segments[i] ? [{ seg, i }] : [])
+    ? cave.segments.flatMap((seg, i) => seg.type === 'cave' && seg.passage !== false && !hidden?.segments[i] ? [{ seg, i }] : [])
     : [], [cave, hidden, onLegClick, options.showCenterline])
-  const targets = useMemo(() => [
-    ...cave.stations.flatMap((pos, idx) => {
-      if (hidden?.stations[idx]) return []
-      const label = cave.stationLabels[idx]
-      const visible = label?.name
-        ? options.showStations || (options.showFixedStations && label.isFixed)
-        : options.showSplay
-      return visible ? [{ pos, idx }] : []
-    }),
-    ...(options.showSplay ? cave.segments.flatMap((seg, i) => seg.type === 'splay'
-      ? [{ pos: seg.to, idx: cave.stations.length + i }] : []) : []),
-  ], [cave, hidden, options.showStations, options.showFixedStations, options.showSplay])
+  const targets = useMemo(() => {
+    const hosted = isHosted()
+    return [
+      ...cave.stations.flatMap((pos, idx) => {
+        if (hidden?.stations[idx]) return []
+        const label = cave.stationLabels[idx]
+        const visible = isStationPoint(label, hosted)
+          ? options.showStations || (options.showFixedStations && label.isFixed)
+          : options.showSplay
+        return visible ? [{ pos, idx }] : []
+      }),
+      ...(options.showSplay ? cave.segments.flatMap((seg, i) => seg.type === 'splay'
+        ? [{ pos: seg.to, idx: cave.stations.length + i }] : []) : []),
+    ]
+  }, [cave, hidden, options.showStations, options.showFixedStations, options.showSplay])
 
   useEffect(() => {
     const canvas = gl.domElement

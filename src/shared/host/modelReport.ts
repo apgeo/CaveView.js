@@ -11,7 +11,7 @@ import type { LegReport, LoadedReport, StationReport } from './hostLink'
 export function modelLayers(cave: ParsedCave): string[] {
   const layers: string[] = []
   const has = (type: string) => cave.segments.some(segment => segment.type === type)
-  const named = cave.stationLabels.some(label => label.name)
+  const named = cave.stationLabels.some(label => label.name && label.listed !== false)
   if (has('cave')) layers.push('legs')
   if (has('splay')) layers.push('splays')
   if (has('surface')) layers.push('surfaceLegs')
@@ -31,7 +31,7 @@ export function describeModel(name: string, format: string, cave: ParsedCave): L
   return {
     name,
     format,
-    stations: cave.stationLabels.filter(label => label.name).length,
+    stations: cave.stationLabels.filter(label => label.name && label.listed !== false).length,
     segments: cave.segmentCount,
     layers: modelLayers(cave),
     bounds: {

@@ -858,7 +858,8 @@ async function clearLeg(page: Page, id: string) {
     const stations = cave.stationLabels.filter((l: { name: string }) => l.name).map((l: { pos: unknown }) => screen(l.pos))
     let best = null
     for (const seg of cave.segments) {
-      if (seg.type !== 'cave' || seg.fromStation === undefined || seg.toStation === undefined) continue
+      // A leg the reader drew as a passage leg that CaveView.js takes for another kind is never reported.
+      if (seg.type !== 'cave' || seg.passage === false || seg.fromStation === undefined || seg.toStation === undefined) continue
       const a = screen(seg.from), b = screen(seg.to)
       const length = Math.hypot(a.x - b.x, a.y - b.y)
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }

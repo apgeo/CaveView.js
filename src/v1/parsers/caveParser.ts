@@ -21,6 +21,7 @@ interface StationMeta {
   path?: string[]
   survey?: number
   comment?: string
+  listed?: boolean
 }
 
 // ─── LOX Parser ────────────────────────────────────────────────────────────────
@@ -43,6 +44,9 @@ export function parseLox(buffer: ArrayBuffer, onProgress?: (msg: string, fractio
   const scrapSurveys: number[] = []
   const surfaces:  CaveSurface[] = []
   const shash: Record<string, Vec3> = {}
+  // The stations at an end of a passage leg: a shot with no flag at all, which is the only kind
+  // CaveView.js counts as one. The stations a host is given are these.
+  const onPassageLeg = new Set<number>()
 
   // Terrain accumulator — type 5 and type 6 records share one terrain object per file
   const terrain: Partial<CaveSurface> = {}
@@ -135,6 +139,7 @@ export function parseLox(buffer: ArrayBuffer, onProgress?: (msg: string, fractio
     meta.qualifiedName = names.length ? `${meta.name}@${names.join('.')}` : meta.name
     meta.path = loxStationPath(surveys, meta.surveyId, meta.name)
   }
+  for (const [id, meta] of stationMeta) meta.listed = onPassageLeg.has(id)
 
   return buildResult(segments, stations, stationMeta, scraps, surfaces, ids, surveyRecords)
 
@@ -215,11 +220,13 @@ export function parseLox(buffer: ArrayBuffer, onProgress?: (msg: string, fractio
       from, 
       to, 
       type,
+      passage: m_flags === 0,
       fromLrud: { l: fl_l, r: fl_r, u: fl_u, d: fl_d },
       toLrud: { l: tl_l, r: tl_r, u: tl_u, d: tl_d }
     })
     segmentSurveys.push(m_surveyId)
     segmentEnds.push([m_from_r, m_to_r])
+    if (m_flags === 0) { onPassageLeg.add(m_from_r); onPassageLeg.add(m_to_r) }
   }
 
   // ── type 4 ─ Scrap (triangulated wall mesh) ───────────────────────────────
@@ -420,6 +427,16 @@ export function parseSvx(buffer: ArrayBuffer, onProgress?: (msg: string, fractio
   // Whole centimetres, as the file stores them, so that a place is the same key wherever it is met.
   const placeKey = (p: Vec3) => `${Math.round(p.x * 100)},${Math.round(p.y * 100)},${Math.round(p.z * 100)}`
   const stationAt = new Map<string, number>()
+  // What decides which stations a host is given, counted the way CaveView.js counts it: the places
+  // at an end of a passage leg (not a surface, duplicate or splay leg), the splays each place starts
+  // (a splay's far end is set to -1), the far end of each splay, and for each place the first label
+  // that is not surface-only. A station is listed when its label is the first at its place and the
+  // place ends a passage leg — or ends a splay and started one after its last splay ended there,
+  // which CaveView takes for a passage leg drawn as a splay.
+  const passageEnds = new Set<string>()
+  const splaysFrom = new Map<string, number>()
+  const splayEnds: string[] = []
+  const placeLabel = new Map<string, number>()
 
   let pos = 0
 
@@ -522,7 +539,11 @@ export function parseSvx(buffer: ArrayBuffer, onProgress?: (msg: string, fractio
     if (prevPos) {
       const type: Segment['type'] = (flags & 0x01) ? 'surface' : (flags & 0x04) ? 'splay' : 'cave'
       const survey = decoder.decode(label.subarray(0, labelLen))
-      segments.push({ from: prevPos, to, type, survey: surveyTree.add(survey ? survey.split('.') : []) })
+      const from = placeKey(prevPos), end = placeKey(to)
+      const passage = from !== end && (flags & 0x07) === 0
+      segments.push({ from: prevPos, to, type, passage, survey: surveyTree.add(survey ? survey.split('.') : []) })
+      if (passage) { passageEnds.add(from); passageEnds.add(end) }
+      else if (from !== end && flags & 0x04) { splaysFrom.set(from, (splaysFrom.get(from) ?? 0) + 1); splaysFrom.set(end, -1); splayEnds.push(end) }
     }
     prevPos = to
   }
@@ -543,6 +564,9 @@ export function parseSvx(buffer: ArrayBuffer, onProgress?: (msg: string, fractio
     })
     const key = placeKey(coords)
     if (!stationAt.has(key)) stationAt.set(key, stations.length)
+    // A label of a station only on the surface (neither underground, an entrance nor exported) is
+    // not the place's name.
+    if ((flags & 0x0e) !== 0 && !placeLabel.has(key)) placeLabel.set(key, stations.length)
     stations.push(coords)
   }
 
@@ -588,6 +612,14 @@ export function parseSvx(buffer: ArrayBuffer, onProgress?: (msg: string, fractio
     else throw new Error(`.3d reserved item code 0x${opt.toString(16)} for version ${version} (offset ${pos - 1})`)
   }
 
+  for (const end of splayEnds) if ((splaysFrom.get(end) ?? 0) > -1) passageEnds.add(end)
+  for (const [key, station] of placeLabel) {
+    const meta = stationMeta.get(station)!
+    meta.listed = passageEnds.has(key)
+    // A leg's end is named as the station listed there, where there is one.
+    if (meta.listed) stationAt.set(key, station)
+  }
+  for (const meta of stationMeta.values()) meta.listed ??= false
   for (const segment of segments) {
     segment.fromStation = stationAt.get(placeKey(segment.from))
     segment.toStation = stationAt.get(placeKey(segment.to))
@@ -1052,6 +1084,7 @@ function buildResult(
     if (s.survey !== undefined) segment.survey = s.survey
     if (s.fromStation !== undefined) segment.fromStation = s.fromStation
     if (s.toStation !== undefined) segment.toStation = s.toStation
+    if (s.passage !== undefined) segment.passage = s.passage
     return segment
   })
 
@@ -1090,6 +1123,7 @@ function buildResult(
       ...(meta?.survey !== undefined ? { survey: meta.survey } : {}),
       ...(meta?.fileEntrance !== undefined ? { fileEntrance: meta.fileEntrance } : {}),
       ...(meta?.comment ? { comment: meta.comment } : {}),
+      ...(meta?.listed !== undefined ? { listed: meta.listed } : {}),
     }
   })
 

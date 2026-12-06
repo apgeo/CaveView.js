@@ -1,4 +1,16 @@
-import type { ParsedCave, Vec3 } from '@shared/types'
+import type { ParsedCave, StationLabel, Vec3 } from '@shared/types'
+import { isHosted } from './hosted'
+
+/**
+ * Whether a point of the model is drawn, labelled and picked as a station. A hosted viewer takes
+ * for stations only the ones its reader lists — the stations CaveView.js lists for the same file,
+ * whose names a host stores — and draws and picks the others (a labelled splay end, a station only
+ * on the surface, a second name at one place) as it does the far ends of splays. The standalone
+ * application takes every named point for a station.
+ */
+export function isStationPoint(label: StationLabel | undefined, hosted: boolean = isHosted()): boolean {
+  return !!label && label.name !== '' && (!hosted || label.listed !== false)
+}
 
 export function resolveStationPosition(cave: ParsedCave, idx: number, point?: Vec3) {
   const label = cave.stationLabels[idx]
