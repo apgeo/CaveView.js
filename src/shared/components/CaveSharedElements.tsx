@@ -317,13 +317,18 @@ export const ManualConnection = React.memo(({ p1, p2 }: { p1: {x:number, y:numbe
   );
 });
 
+// Presses pass through the ring to the drawing surface beneath, where stations are picked: the
+// ring sits exactly over the station it marks. `Html`'s own `pointerEvents` option reaches only an
+// element drawn with `transform`, so it is set on the element's style instead.
+const MARK_STYLE: React.CSSProperties = { pointerEvents: 'none' };
+
 /** The one station a host marked: a ring drawn over it, above everything else. */
 export const StationMark = React.memo(({ cave, station }: { cave: ParsedCave; station: number }) => {
   const label = cave.stationLabels[station];
   if (!label) return null;
   return (
     <Html position={[label.pos.x, label.pos.z, -label.pos.y]} center occlude={false} zIndexRange={[60, 50]}
-      pointerEvents="none">
+      style={MARK_STYLE}>
       <div className="lv-station-mark" aria-hidden="true" />
     </Html>
   );
