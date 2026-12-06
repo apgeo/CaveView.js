@@ -168,14 +168,15 @@ test.describe('open, and the loaded event', () => {
       const one = lv.later('box-a', 'open', { name: 'first.lox', bytes: a })
       const two = lv.later('box-a', 'open', { name: 'second.lox', bytes: b })
       return Promise.all([one, two])
-    }, { first: SIMPLE, second: NESTED })
+    }, { first: NESTED, second: SIMPLE })
+    // The first is the larger model and takes longer to read: left alone it would arrive last.
     expect(outcomes[0]).toMatchObject({ failed: true, code: 'superseded' })
-    expect(outcomes[1]).toMatchObject({ failed: false, value: { openId: 2, name: 'second.lox', stations: 35 } })
+    expect(outcomes[1]).toMatchObject({ failed: false, value: { openId: 2, name: 'second.lox', stations: 5 } })
     expect(await eventKinds(page, 'box-a')).toEqual(['ready', 'loaded'])
     await waitForDrawing(page, 'box-a')
     // The interface names the model on screen: the second, and it stays the second.
     await expect(box(page, 'box-a').locator('.topbar')).toContainText('second.lox')
-    await page.waitForTimeout(3000)
+    await page.waitForTimeout(6000)
     await expect(box(page, 'box-a').locator('.topbar')).toContainText('second.lox')
     expect(await eventKinds(page, 'box-a')).toEqual(['ready', 'loaded'])
   })
@@ -335,10 +336,12 @@ test.describe('the station event', () => {
     await mountViewer(page, 'box-a')
     await showModel(page, 'box-a', SIMPLE)
     const pair = await stationsInPlan(page, 'box-a')
-    // Pressed on a station, dragged away, released: the model was moved, no station was picked.
+    // Pressed on a station, dragged away and back, released where the press was made: the model
+    // was turned there and back, so the station is under the pointer again, and still none is picked.
     await page.mouse.move(pair.a.x, pair.a.y)
     await page.mouse.down()
     await page.mouse.move(pair.a.x + 40, pair.a.y + 25, { steps: 6 })
+    await page.mouse.move(pair.a.x, pair.a.y, { steps: 6 })
     await page.mouse.up()
     await page.waitForTimeout(600)
     const area = (await canvas(page, 'box-a').boundingBox())!
@@ -532,7 +535,7 @@ test.describe('fileControls', () => {
     await expect(viewer.getByRole('button', { name: 'Export PNG screenshot' }).last()).toBeVisible()
     await expect(viewer.getByRole('button', { name: 'Close model' })).toHaveCount(0)
     await expect(viewer.getByLabel('Open model')).toHaveCount(0)
-    await expect(viewer.getByRole('button', { name: /LOX · Simple|Model 2|Vetrná diera/ })).toHaveCount(0)
+    await expect(viewer.locator('button', { hasText: /LOX · Simple|Model 2|Vetrná diera/ })).toHaveCount(0)
     await expect(viewer.locator('input[type="file"][accept*=".lox"]')).toHaveCount(0)
     // A file dropped on the viewer is not taken as a model.
     await viewer.locator('.lv-root').dispatchEvent('drop', { dataTransfer: await page.evaluateHandle(() => { const data = new DataTransfer(); data.items.add(new File(['x'], 'dropped.plt')); return data }) })
@@ -565,7 +568,8 @@ test.describe('fileControls', () => {
     await viewer.locator('input[type="file"][accept*=".lox"]').first().setInputFiles({ name: 'broken.lox', mimeType: 'application/octet-stream', buffer: Buffer.from('not a survey') })
     await expect.poll(() => events(page, 'box-a', 'error').then(list => list.map(event => [event.openId, event.code]))).toEqual([[3, 'unreadable']])
     await showModel(page, 'box-a', SIMPLE)
-    await expect(viewer.getByRole('button', { name: /LOX · Simple/ })).toHaveCount(0)
+    // Not offered at all, whether or not their list would be folded away.
+    await expect(viewer.locator('button', { hasText: /LOX · Simple|Model 2|Vetrná diera/ })).toHaveCount(0)
     // With the 3D view alone there is nothing to choose a file with, whatever the option says.
     await call(page, 'box-a', 'setChrome', 'none')
     await expect(viewer.locator('.dropzone, input[type="file"]')).toHaveCount(0)
