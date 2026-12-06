@@ -34,8 +34,9 @@ const TYPES = {
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
   "script-src 'self'",
-  // The viewer's own rules are put into its shadow root by script, some of them as style elements.
-  "style-src 'self' 'unsafe-inline'",
+  // The viewer's own rules are put into its shadow root by script, as an adopted stylesheet, and
+  // its inline layout is set through the style object: neither needs 'unsafe-inline'.
+  "style-src 'self'",
   "font-src 'self'",
   // Pictures a model carries are shown from the bytes already in the page.
   "img-src 'self' blob: data:",

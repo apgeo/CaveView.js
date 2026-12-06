@@ -151,8 +151,21 @@ for (const model of [SIMPLE, SURFACE]) {
 
     const links = new Set<string>()
     const { pressed, missed } = await pressEverything(page, 'box-a', links)
-    fs.writeFileSync(test.info().outputPath('controls-pressed.txt'), [...pressed, '', 'not pressed:', ...missed, '', 'links off the origin:', ...links].join('\n') + '\n')
     expect(pressed.length, 'controls pressed').toBeGreaterThan(40)
+    // Then the compact strip, every control and every menu of it, in a viewer of its own beside it
+    // at a phone's width (its controls folded into menus) and in this one at full width.
+    await page.evaluate(() => { const b = document.getElementById('box-b')!; b.style.width = '360px'; b.style.height = '640px' })
+    await mountViewer(page, 'box-b', { chrome: 'compact', language: 'en' })
+    await showModel(page, 'box-b', model)
+    const phone = await pressEverything(page, 'box-b', links)
+    await page.evaluate(() => (window as unknown as { __lv: { controller(id: string): { setChrome(level: string): void } } }).__lv.controller('box-a').setChrome('compact'))
+    const strip = await pressEverything(page, 'box-a', links)
+    fs.writeFileSync(test.info().outputPath('controls-pressed.txt'), [
+      ...pressed, '', 'compact, phone width:', ...phone.pressed, '', 'compact:', ...strip.pressed, '',
+      'not pressed:', ...missed, ...phone.missed, ...strip.missed, '', 'links off the origin:', ...links,
+    ].join('\n') + '\n')
+    expect(strip.pressed.filter(label => label.includes('View controls')).length, 'strip controls pressed').toBeGreaterThan(8)
+    expect(phone.pressed.filter(label => /menuitem/.test(label)).length, 'strip menu items pressed').toBeGreaterThan(8)
     // The language, by every switch that offers it.
     for (const lang of ['SK', 'DE', 'FR', 'EN']) {
       const buttons = viewer.getByRole('button', { name: lang, exact: true })
@@ -174,7 +187,7 @@ for (const model of [SIMPLE, SURFACE]) {
   })
 }
 
-test('under a content security policy that allows the page\'s own server only, the viewer loads, draws and breaks no rule', async ({ page }) => {
+test('under a content security policy that allows the page\'s own server only, inline styles included, the viewer loads, draws and breaks no rule', async ({ page }) => {
   const violations: string[] = []
   await page.exposeFunction('__violation', (text: string) => { violations.push(text) })
   await page.addInitScript(() => {
@@ -195,7 +208,37 @@ test('under a content security policy that allows the page\'s own server only, t
   await page.evaluate(() => document.fonts.ready)
   expect(await page.evaluate(() => Array.from(document.fonts).filter(face => face.status !== 'loaded').map(face => face.family))).toEqual([])
   expect((await waitForStillBox(page, 'box-a')).length).toBeGreaterThan(20_000)
+  // The compact strip and its menus are styled by the same sheet.
+  await mountViewer(page, 'box-b', { chrome: 'compact', theme: 'light' })
+  await showModel(page, 'box-b', SIMPLE)
+  const strip = box(page, 'box-b').getByRole('toolbar', { name: 'View controls' })
+  expect((await strip.boundingBox())!.height).toBeLessThan(60)
+  await strip.getByRole('button', { name: 'Colouring' }).click()
+  await expect(box(page, 'box-b').getByRole('menu')).toBeVisible()
+  // A station card, a measurement panel and the help window carry inline layout of their own.
+  const tools = viewer.getByRole('group', { name: 'Quick tools' })
+  await tools.getByRole('button', { name: /^Measurement/ }).click()
+  await expect(viewer.locator('.measurement-panel')).toBeVisible()
   expect(violations).toEqual([])
+})
+
+test('three keeps to itself: the library sets no global of the page, and a page with a three of its own sees no warning', async ({ page }) => {
+  const warnings: string[] = []
+  page.on('console', message => { if (/three/i.test(message.text())) warnings.push(message.text()) })
+  await openHostPage(page)
+  expect(await page.evaluate(() => 'lochviewer: ' + String((window as unknown as { __THREE__?: string }).__THREE__))).toBe('lochviewer: undefined')
+  await mountViewer(page, 'box-a')
+  await showModel(page, 'box-a', SIMPLE)
+  expect(await page.evaluate(() => (window as unknown as { __THREE__?: string }).__THREE__)).toBeUndefined()
+  // A page whose own three has set the global first.
+  const other = await page.context().newPage()
+  other.on('console', message => { if (/three/i.test(message.text())) warnings.push(message.text()) })
+  await other.addInitScript(() => { (window as unknown as { __THREE__: string }).__THREE__ = '150' })
+  await openHostPage(other)
+  await mountViewer(other, 'box-a')
+  await showModel(other, 'box-a', SIMPLE)
+  expect(await other.evaluate(() => (window as unknown as { __THREE__?: string }).__THREE__)).toBe('150')
+  expect(warnings).toEqual([])
 })
 
 test('mounted, shown a model and destroyed five times from the built files, the page is left with what it started with', async ({ page }) => {
