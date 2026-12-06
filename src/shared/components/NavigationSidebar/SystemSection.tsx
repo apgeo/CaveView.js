@@ -30,7 +30,7 @@ export function SystemSection({ bindings }: { bindings: Pick<NavigationBindings,
                       ].map(({ color, label }) => (
                         <div className="toggle-row" key={label} style={{ padding: '3px 0' }}>
                           <div className="toggle-label">
-                            <div className="dot" style={{ background: color }} />
+                            <div className="dot" style={{ backgroundColor: color }} />
                             <span style={{ fontSize: '11px' }}>{label}</span>
                           </div>
                         </div>

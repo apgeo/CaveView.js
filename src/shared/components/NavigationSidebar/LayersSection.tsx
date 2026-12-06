@@ -25,7 +25,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                   </div>
                   {splayCount > 0 && (<div className="toggle-row">
                     <label className="toggle-label">
-                      <div className="dot" style={{ background: opts.colorSplay }} />
+                      <div className="dot" style={{ backgroundColor: opts.colorSplay }} />
                       {t('survey.splay')}
 
                     </label>
@@ -35,7 +35,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                   </div>)}
 <div className="toggle-row">
                     <label className="toggle-label">
-                      <div className="dot" style={{ background: opts.colorTraverse }} />
+                      <div className="dot" style={{ backgroundColor: opts.colorTraverse }} />
                       {t('survey.tubes')}
 
                     </label>
@@ -45,7 +45,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                   </div>
 <div className="toggle-row">
                     <label className="toggle-label">
-                      <div className="dot" style={{ background: opts.colorGrid }} />
+                      <div className="dot" style={{ backgroundColor: opts.colorGrid }} />
                       {t('survey.grid')}
 
                     </label>
@@ -204,7 +204,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                 )}{(cave.scrapCount > 0 || isPlyLidar) && (
                   <SidebarAccordion navTarget="walls" infoTopic={isPlyLidar ? 'lidar' : 'walls'} lang={lang} heading={<div className="cad-card-header">
                       <div className="cad-card-title">
-                        <div className="dot" style={{ background: opts.colorScraps }} />
+                        <div className="dot" style={{ backgroundColor: opts.colorScraps }} />
                         <span>{isPlyLidar ? 'LiDAR' : t('cave.title')}</span>
                       </div>
                     </div>} detailsLabel={t('navigation.details')} enabled={isPlyLidar || opts.showScraps || opts.smoothScraps || opts.accurateScraps || opts.showRenderCave || opts.scrapsWireframe || opts.scrapsAltitude} primary={<>{!(isPlyLidar && opts.engine === 'v2') && <><div className="toggle-row">
@@ -446,7 +446,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                         {opts.pointCloudColorMode === 'natural' && (
                           <div style={{ marginBottom: 10 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              <div className="dot" style={{ background: opts.pointCloudCustomColor, width: '12px', height: '12px' }} />
+                              <div className="dot" style={{ backgroundColor: opts.pointCloudCustomColor, width: '12px', height: '12px' }} />
                               <label className="cad-control-label">{lang === 'sk' ? 'Farba jaskyne' : 'Cave Color'}</label>
                               <div style={{ marginLeft: 'auto' }}>
                                 <ColorPicker t={t} value={opts.pointCloudCustomColor} onChange={(c) => setOpts(p => ({ ...p, pointCloudCustomColor: c }))} />
@@ -651,7 +651,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                         </div>
                       </div>} detailsLabel={t('navigation.details')} primary={<><div className="toggle-row">
                         <label className="toggle-label">
-                          <div className="dot" style={{ background: opts.colorStations, border: '1px solid rgba(255,255,255,.2)' }} />
+                          <div className="dot" style={{ backgroundColor: opts.colorStations, border: '1px solid rgba(255,255,255,.2)' }} />
                           {t('stations.show')}
 
                         </label>
@@ -663,7 +663,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
 
                       <div className="toggle-row">
                         <label className="toggle-label">
-                          <div className="dot" style={{ background: opts.colorStationNames }} />
+                          <div className="dot" style={{ backgroundColor: opts.colorStationNames }} />
                           {t('stations.names')}
                           <ColorPicker t={t} value={opts.colorStationNames} onChange={(c) => setOpts(p => ({ ...p, colorStationNames: c }))} />
                         </label>
@@ -673,7 +673,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                       </div>
                       <div className="toggle-row">
                         <label className="toggle-label">
-                          <div className="dot" style={{ background: opts.colorStationAlt }} />
+                          <div className="dot" style={{ backgroundColor: opts.colorStationAlt }} />
                           {t('stations.altitude')}
                           <ColorPicker t={t} value={opts.colorStationAlt} onChange={(c) => setOpts(p => ({ ...p, colorStationAlt: c }))} />
                         </label>
@@ -683,7 +683,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                       </div>
                       <div className="toggle-row">
                         <label className="toggle-label">
-                          <div className="dot" style={{ background: '#fb8c00', border: '1px solid white' }} />
+                          <div className="dot" style={{ backgroundColor: '#fb8c00', border: '1px solid white' }} />
                           {t('stations.entrances')}
                         </label>
                         <button type="button" className={`switch${opts.showEntrances ? ' on' : ''}`}

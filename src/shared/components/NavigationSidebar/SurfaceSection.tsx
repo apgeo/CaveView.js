@@ -25,7 +25,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                         )}
                       </div>} detailsLabel={t('navigation.details')} primary={cave.hasSurface ? <><div className="toggle-row">
                             <label className="toggle-label">
-                              <div className="dot" style={{ background: opts.surfaceColor }} />
+                              <div className="dot" style={{ backgroundColor: opts.surfaceColor }} />
                               {t('terrain.shaded')}
 
                             </label>
@@ -40,7 +40,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                           </div>
 <div className="toggle-row">
                             <label className="toggle-label">
-                              <div className="dot" style={{ background: opts.colorTerrainWire, border: '1px solid #4a7c3f' }} />
+                              <div className="dot" style={{ backgroundColor: opts.colorTerrainWire, border: '1px solid #4a7c3f' }} />
                               {t('terrain.wire')}
 
                             </label>
@@ -50,7 +50,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                           </div>
 <div className="toggle-row">
                             <label className="toggle-label">
-                              <div className="dot" style={{ background: 'linear-gradient(180deg,#e53935 0%,#f9a825 33%,#43a047 66%,#1565c0 100%)', border: 'none' }} />
+                              <div className="dot" style={{ backgroundColor: 'linear-gradient(180deg,#e53935 0%,#f9a825 33%,#43a047 66%,#1565c0 100%)', border: 'none' }} />
                               {t('terrain.network')}
                             </label>
                             <button type="button" className={`switch${opts.showSurfaceNetwork ? ' on' : ''}`}
@@ -64,7 +64,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                           </div>
 <div className="toggle-row">
                             <div className="toggle-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <div className="dot" style={{ background: opts.contourColor, border: '1px solid #4a7c3f' }} />
+                              <div className="dot" style={{ backgroundColor: opts.contourColor, border: '1px solid #4a7c3f' }} />
                               <span>{t('terrain.contours')}</span>
                               <span style={{ fontSize: '9px', color: 'var(--cv-text-muted)', fontFamily: 'var(--cv-font-mono)' }}>
                                 ({contourLevels.major}m)
@@ -98,7 +98,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                           </div>
 <div className="toggle-row" style={{ borderBottom: opts.showSurfaceTexture ? 'none' : '1px solid var(--cv-border)' }}>
                             <label className="toggle-label">
-                              <div className="dot" style={{ background: '#8fbc8f', border: '1px solid #4a7c3f' }} />
+                              <div className="dot" style={{ backgroundColor: '#8fbc8f', border: '1px solid #4a7c3f' }} />
                               {t('terrain.texture')}
                             </label>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
