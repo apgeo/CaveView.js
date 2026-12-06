@@ -71,8 +71,10 @@ export interface MountOptions {
   toolbarPlacement?: 'top' | 'bottom'
   /**
    * What the viewer's fullscreen control and `setFullscreen` do. 'self' (the default): the mount
-   * element goes fullscreen. 'host': only a `fullscreen` event with `requested: true` is raised.
-   * 'off': no control, and `setFullscreen` answers false.
+   * element goes fullscreen. 'host': only a `fullscreen` event with `requested: true` is raised,
+   * asking for the other state than the screen is in (the mount element, or an element of the
+   * host's it lies in, being in the whole screen counts as on). 'off': no control in the compact
+   * strip or the full interface, and `setFullscreen` answers false.
    */
   fullscreen?: 'self' | 'host' | 'off'
   /**
@@ -206,13 +208,16 @@ export interface Controller {
   getCamera(): CameraPose | null
   /**
    * At once, with no animation, ending a move in flight. A part left out stays. Raises no `view`
-   * event. `projection` is the `projection` option, and raises no `options` event either. False
-   * where `getCamera()` would answer null.
+   * event. `projection` is the `projection` option, and raises no `options` event either; a pose
+   * given with it is set on the camera of that projection, which is in place from the next frame.
+   * A zoom is brought within 0.001 to 100,000. False where `getCamera()` would answer null; a pose
+   * that is not an object, or a value that is not a finite number, fails `invalid_argument`.
    */
   setCamera(pose: Partial<CameraPose>): boolean
   /**
    * Resolves true when the state asked for was reached. Under `fullscreen: 'host'` it raises the
-   * request event and resolves false; under 'off' it resolves false. A browser grants the whole
+   * request event, only for a state the screen is not in and not again while a request made within
+   * the last second waits for its answer, and resolves false; under 'off' it resolves false. A browser grants the whole
    * screen only during a press by the reader, so a call from elsewhere may resolve false.
    */
   setFullscreen(on: boolean): Promise<boolean>
@@ -230,13 +235,15 @@ export interface Controller {
   /**
    * Reads a name a person or another program wrote — a full path, Therion's `name@inner.outer`, or a
    * path written against a survey inside or outside the one loaded — and answers the one station or
-   * survey it names. Null for none, and for more than one.
+   * survey it names. Of a text of several names at least two must match: the last alone does not.
+   * Null for none, and for more than one.
    */
   resolveRef(text: string): { kind: 'station' | 'survey'; ref: string; path: string[] } | null
   /**
    * Flies to a station, looking from where the camera looks now: the model is never turned, so
    * `keepView` changes nothing. `mark` (default true) also puts the mark on it. `closeUp` moves in
-   * until about 15 metres are in view, `span` until about that many metres are; neither moves out.
+   * until about 15 metres are in view, `span` until about that many metres are (brought within
+   * 0.01 to 10,000,000); neither moves out.
    * Rejects `not_found`, `no_model`, `superseded`, `cancelled`, `invalid_argument` (a span that is
    * not a number above 0).
    */
@@ -248,7 +255,8 @@ export interface Controller {
   clearMark(): void
   /**
    * Hides or shows a named survey with everything inside it: its legs, stations, labels, entrances
-   * and scraps. Showing a survey inside a hidden one shows it and leaves the rest of that one hidden.
+   * and scraps. Showing a survey inside a hidden one shows it and leaves the rest of that one hidden,
+   * the legs and stations of its own included.
    * False for a name that is no survey.
    */
   setSectionVisible(ref: StationRef, visible: boolean): boolean
@@ -401,7 +409,11 @@ export interface ControllerEvents {
    * the camera comes to rest, never per frame, never by the slow turn.
    */
   view: { pose: CameraPose; reason: 'user' | 'view' | 'focus' }
-  /** The reader changed options with the viewer's own controls (never by `setOptions`). */
+  /**
+   * The reader changed options with the viewer's own controls (never by `setOptions`), or an open
+   * changed them (a point cloud turns stations off, the next survey model turns them back on): told
+   * once the open has ended, after `loaded`.
+   */
   options: { changed: Partial<ViewOptions> }
   /** The mount element went fullscreen or came out; `requested` is the control pressed under 'host'. */
   fullscreen: { on: boolean; requested?: boolean }
