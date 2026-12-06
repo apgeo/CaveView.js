@@ -58,8 +58,12 @@ export interface CameraLink {
 }
 
 const MOVE_SECONDS = 0.65
-// How long the camera has to stay still after a move for it to count as at rest.
+// How long the camera has to stay still after a move for it to count as at rest, and what counts as
+// still: the slowing down after a drag goes on for hundreds of frames in ever smaller steps, which
+// on a slow device would keep the camera from ever being at rest. A step below a ten-thousandth of
+// the distance looked from is no movement.
 const REST_MS = 250
+const STILL = 1e-4
 const FOV = 55
 
 interface Move {
@@ -314,7 +318,15 @@ export function HostCamera({ cave, link }: { cave: ParsedCave; link: CameraLink 
       pending.current = { reason: 'user', changed: performance.now() }
       linkRef.current.readerMoved()
     }
+    const lastPosition = new THREE.Vector3()
+    const lastTarget = new THREE.Vector3()
     const onChange = () => {
+      const { camera } = get()
+      const distance = Math.max(camera.position.distanceTo(controls.target), 1e-6)
+      const step = camera.position.distanceTo(lastPosition) + controls.target.distanceTo(lastTarget)
+      if (step <= distance * STILL) return
+      lastPosition.copy(camera.position)
+      lastTarget.copy(controls.target)
       if (pending.current) pending.current.changed = performance.now()
     }
     controls.addEventListener('start', onStart)
@@ -323,7 +335,7 @@ export function HostCamera({ cave, link }: { cave: ParsedCave; link: CameraLink 
       controls.removeEventListener('start', onStart)
       controls.removeEventListener('change', onChange)
     }
-  }, [controls])
+  }, [controls, get])
 
   return null
 }
