@@ -413,7 +413,11 @@ export const HelpModal: React.FC<HelpModalProps> = ({
           color: '#94a3b8'
         }}>
           <div>
-            LochViewer • Slovenská speleologická spoločnosť (SSS) • <a href="https://loch.sss.sk" target="_blank" rel="noreferrer" style={{ color: '#38bdf8', textDecoration: 'none' }}>loch.sss.sk</a>
+            {/* The library build names the application without linking to it: inside another
+                application's web view a link that opens a new window can take the view itself away. */}
+            LochViewer • Slovenská speleologická spoločnosť (SSS) • {__LV_LIBRARY__
+              ? <span style={{ color: '#38bdf8' }}>loch.sss.sk</span>
+              : <a href="https://loch.sss.sk" target="_blank" rel="noreferrer" style={{ color: '#38bdf8', textDecoration: 'none' }}>loch.sss.sk</a>}
           </div>
           <button
             onClick={onClose}

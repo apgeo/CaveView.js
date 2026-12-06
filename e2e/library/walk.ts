@@ -71,13 +71,10 @@ export async function offOriginLinks(page: Page, hostId: string, into: Set<strin
   found.forEach(link => into.add(link))
 }
 
-// Links that may stay, each with why. A link is not a request until somebody follows it.
-const ALLOWED_LINKS: { link: RegExp; why: string }[] = [
-  {
-    link: /^a https:\/\/loch\.sss\.sk\/?$/,
-    why: "the help window's credit line, opened only by a person and without a referrer; it names the published application, nothing about the model",
-  },
-]
+// Links that may stay, each with why. A link is not a request until somebody follows it, but inside
+// another application's web view a link that opens a new window can take the view itself away, so
+// the library has none: the help window names the application without linking to it.
+const ALLOWED_LINKS: { link: RegExp; why: string }[] = []
 
 export function linksNotAllowed(links: Set<string>) {
   return [...links].filter(link => !ALLOWED_LINKS.some(allowed => allowed.link.test(link)))
