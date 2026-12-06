@@ -27,6 +27,30 @@ async function openHostPage(page: Page, query = '') {
   await expect(page.locator('body')).toHaveAttribute('data-library', 'loaded', { timeout: 60_000 })
 }
 
+/**
+ * Opens each menu of a viewer's compact strip and presses every item in it, opening the menu again
+ * where an item closed it. The walk presses the strip's buttons; an item chosen closes its menu,
+ * and a menu opened by the walk is closed again by its next press, so the items are pressed here.
+ */
+async function pressStripMenus(page: Page, id: string) {
+  const viewer = box(page, id)
+  const menus = viewer.getByRole('toolbar', { name: 'View controls' }).locator('[aria-haspopup="menu"]')
+  const pressed: string[] = []
+  for (let m = 0; m < await menus.count(); m++) {
+    const button = menus.nth(m)
+    await button.click()
+    const count = await viewer.getByRole('menu').locator('button').count()
+    for (let i = 0; i < count; i++) {
+      if (await viewer.getByRole('menu').count() === 0) await button.click()
+      const item = viewer.getByRole('menu').locator('button').nth(i)
+      pressed.push(`${await button.getAttribute('aria-label')}|${await item.getAttribute('aria-label') ?? await item.innerText()}`)
+      await item.click({ timeout: 5000 })
+    }
+    if (await viewer.getByRole('menu').count()) await page.keyboard.press('Escape')
+  }
+  return pressed
+}
+
 /** Fails the test if the page opens a message box of the browser, by any route. */
 function recordDialogs(page: Page) {
   const seen: string[] = []
@@ -158,14 +182,20 @@ for (const model of [SIMPLE, SURFACE]) {
     await mountViewer(page, 'box-b', { chrome: 'compact', language: 'en' })
     await showModel(page, 'box-b', model)
     const phone = await pressEverything(page, 'box-b', links)
+    const phoneMenus = await pressStripMenus(page, 'box-b')
     await page.evaluate(() => (window as unknown as { __lv: { controller(id: string): { setChrome(level: string): void } } }).__lv.controller('box-a').setChrome('compact'))
     const strip = await pressEverything(page, 'box-a', links)
+    const stripMenus = await pressStripMenus(page, 'box-a')
     fs.writeFileSync(test.info().outputPath('controls-pressed.txt'), [
-      ...pressed, '', 'compact, phone width:', ...phone.pressed, '', 'compact:', ...strip.pressed, '',
+      ...pressed, '', 'compact, phone width:', ...phone.pressed, ...phoneMenus, '', 'compact:', ...strip.pressed, ...stripMenus, '',
       'not pressed:', ...missed, ...phone.missed, ...strip.missed, '', 'links off the origin:', ...links,
     ].join('\n') + '\n')
-    expect(strip.pressed.filter(label => label.includes('View controls')).length, 'strip controls pressed').toBeGreaterThan(8)
-    expect(phone.pressed.filter(label => /menuitem/.test(label)).length, 'strip menu items pressed').toBeGreaterThan(8)
+    const stripButton = /^BUTTON\|\|(Stations|Station names|Splays|Passage walls from the survey|Drawn walls|Entrances|Plan|Elevation looking \w+|Orthographic projection|Colouring|Layers|Views)\|/
+    expect(strip.pressed.filter(label => stripButton.test(label)).length, 'strip controls pressed').toBeGreaterThanOrEqual(11)
+    expect(phone.pressed.filter(label => stripButton.test(label)).length, 'strip controls pressed at a phone\'s width').toBeGreaterThanOrEqual(7)
+    // Every item of every menu: the six colourings, and at the phone's width the five views too.
+    expect(stripMenus, 'strip menu items pressed').toHaveLength(6)
+    expect(phoneMenus.length, 'strip menu items pressed at a phone\'s width').toBeGreaterThanOrEqual(11)
     // The language, by every switch that offers it.
     for (const lang of ['SK', 'DE', 'FR', 'EN']) {
       const buttons = viewer.getByRole('button', { name: lang, exact: true })
