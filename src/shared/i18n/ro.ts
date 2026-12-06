@@ -300,7 +300,7 @@ export const ro = {
     title: "Partajează modelul",
     intro: "Configurează aspectul modelului în bara laterală, apoi apasă Partajează — toate setările se salvează în link, ca la Google Maps.",
     publicUrl: "Adresa publică a modelului",
-    urlPlaceholder: "https://domeniultau.ro/model.lox",
+    urlPlaceholderHost: "domeniultau.ro/model.lox",
     verify: "Verifică",
     checking: "Verific accesibilitatea...",
     accessible: "Fișierul este accesibil",

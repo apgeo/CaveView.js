@@ -300,7 +300,7 @@ export const de = {
     title: "Share model", // untranslated
     intro: "Configure the model look in the sidebar, then click Share — all settings are saved into the link, just like Google Maps.", // untranslated
     publicUrl: "Public Model URL", // untranslated
-    urlPlaceholder: "https://vasadomena.sk/model.lox", // untranslated
+    urlPlaceholderHost: "vasadomena.sk/model.lox", // untranslated
     verify: "Verify", // untranslated
     checking: "Checking accessibility...", // untranslated
     accessible: "File is accessible", // untranslated

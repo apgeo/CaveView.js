@@ -300,7 +300,7 @@ export const en = {
     title: "Share model",
     intro: "Configure the model look in the sidebar, then click Share — all settings are saved into the link, just like Google Maps.",
     publicUrl: "Public Model URL",
-    urlPlaceholder: "https://vasadomena.sk/model.lox",
+    urlPlaceholderHost: "vasadomena.sk/model.lox",
     verify: "Verify",
     checking: "Checking accessibility...",
     accessible: "File is accessible",

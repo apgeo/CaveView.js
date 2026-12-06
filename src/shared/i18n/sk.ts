@@ -300,7 +300,7 @@ export const sk = {
     title: "Zdieľať model",
     intro: "Nastav si vzhľad modelu v sidebari, potom klikni Share — všetky nastavenia sa uložia do odkazu rovnako ako Google Maps.",
     publicUrl: "Verejná URL adresa modelu",
-    urlPlaceholder: "https://vasadomena.sk/model.lox",
+    urlPlaceholderHost: "vasadomena.sk/model.lox",
     verify: "Overiť",
     checking: "Kontrolujem dostupnosť...",
     accessible: "Súbor je dostupný",

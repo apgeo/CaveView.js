@@ -4226,7 +4226,8 @@ export default function App({ mounted }: AppProps = {}) {
               <input 
                 type="text" 
                 className="share-url-input"
-                placeholder={t('share.urlPlaceholder')}
+                // The scheme stays out of the catalogue: the library's files may name no address at all.
+                placeholder={__LV_LIBRARY__ ? '' : `https://${t('share.urlPlaceholderHost')}`}
                 value={customShareUrl}
                 onChange={e => {
                   setCustomShareUrl(e.target.value)
