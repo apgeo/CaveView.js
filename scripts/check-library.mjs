@@ -118,10 +118,21 @@ const required = [
   [/^assets\/MaterialSymbolsOutlined-subset-[\w-]+\.woff2$/, 'the icon font'],
   [/^assets\/cave_limestone\.png$/, 'the wall texture'],
   [/^licenses\/LICENSE-LochViewer\.txt$/, "the viewer's licence"],
+  [/^licenses\/THIRD-PARTY-NOTICES\.txt$/, 'the licence notices of the libraries compiled into it'],
 ]
 for (const [pattern, what] of required) {
   if (!names.some(name => pattern.test(name))) problems.push(`missing: ${what} (${pattern})`)
 }
+// The notices are written from the modules the bundler put into the build. A build that lost the
+// plugin writing them, or one that saw none of the libraries, would not name these.
+const noticesFile = path.join(folder, 'licenses', 'THIRD-PARTY-NOTICES.txt')
+if (fs.existsSync(noticesFile)) {
+  const notices = fs.readFileSync(noticesFile, 'utf8')
+  const named = new Set(Array.from(notices.matchAll(/^={80}\n(\S+) \S+\nLicense: \S/gm), match => match[1]))
+  const absent = ['react', 'react-dom', 'scheduler', 'three', '@react-three/fiber', '@react-three/drei'].filter(name => !named.has(name))
+  if (absent.length) problems.push(`licenses/THIRD-PARTY-NOTICES.txt does not name ${absent.join(', ')}`)
+}
+
 // A published build splits the libraries it is made of into chunks of their own; a build made
 // through a linked node_modules silently does not.
 const vendors = ['vendor-react', 'vendor-r3f', 'vendor-three', 'vendor-geo']

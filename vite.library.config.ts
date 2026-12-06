@@ -1,5 +1,6 @@
 import { defineConfig, mergeConfig, type Plugin } from 'vite'
 import base from './vite.config'
+import { thirdPartyNotices } from './scripts/third-party-notices.mjs'
 
 // The library build: the viewer as a module a host page imports (`mount`), beside the files it
 // fetches by itself (workers, fonts, lazily loaded parts). It differs from the application build in
@@ -34,14 +35,18 @@ function threeKeepsToItself(): Plugin {
     },
   }
 }
+// The licence notices of every library compiled into the folder, the workers' included, in
+// licenses/THIRD-PARTY-NOTICES.txt.
+const notices = thirdPartyNotices({ root: __dirname, title: 'LochViewer library: third-party notices' })
+
 const baseOutput = base.build?.rollupOptions?.output
 const vendorChunks = (Array.isArray(baseOutput) ? undefined : baseOutput?.manualChunks) as ManualChunks
 
 export default mergeConfig(base, defineConfig({
   base: './',
   publicDir: false,
-  plugins: [threeKeepsToItself()],
-  worker: { plugins: () => [threeKeepsToItself()] },
+  plugins: [threeKeepsToItself(), notices.main],
+  worker: { plugins: () => [threeKeepsToItself(), notices.worker] },
   define: {
     __LV_LIBRARY__: 'true',
   },
