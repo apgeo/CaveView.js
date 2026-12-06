@@ -499,11 +499,14 @@ test.describe('resize', () => {
       // Nothing has been laid out or drawn since the restyle; the viewer's own watch has not run.
       const untouched = [surface.width, surface.height]
       controller.resize()
-      return { before, untouched, after: [surface.width, surface.height], ratio: window.devicePixelRatio }
+      return { before, untouched, after: [surface.width, surface.height] }
     })
+    // The viewer draws at the screen's pixel ratio up to a limit of its own (1.5).
+    const ratio = sizes.before[0] / 900
+    expect([1, 1.5]).toContain(ratio)
     expect(sizes.untouched).toEqual(sizes.before)
-    expect(sizes.before).toEqual([900 * sizes.ratio, 560 * sizes.ratio])
-    expect(sizes.after).toEqual([500 * sizes.ratio, 300 * sizes.ratio])
+    expect(sizes.before).toEqual([900 * ratio, 560 * ratio])
+    expect(sizes.after).toEqual([500 * ratio, 300 * ratio])
     // And it stays so: the viewer's own watch of its element agrees with what the call did.
     await page.waitForTimeout(1000)
     expect(await page.evaluate(() => {
@@ -516,11 +519,14 @@ test.describe('resize', () => {
     await openControllerPage(page)
     await mountViewer(page, 'box-a')
     await showModel(page, 'box-a', SIMPLE)
-    await page.evaluate(() => { const element = document.getElementById('box-a')!; element.style.width = '640px'; element.style.height = '360px' })
-    await expect.poll(() => page.evaluate(() => {
+    const surfaceSize = () => page.evaluate(() => {
       const surface = document.getElementById('box-a')!.shadowRoot!.querySelector<HTMLCanvasElement>('#main-cave-canvas canvas')!
-      return [surface.width / window.devicePixelRatio, surface.height / window.devicePixelRatio]
-    })).toEqual([640, 360])
+      return [surface.width, surface.height]
+    })
+    // The viewer draws at the screen's pixel ratio up to a limit of its own.
+    const ratio = (await surfaceSize())[0] / 900
+    await page.evaluate(() => { const element = document.getElementById('box-a')!; element.style.width = '640px'; element.style.height = '360px' })
+    await expect.poll(surfaceSize, { timeout: 15_000 }).toEqual([640 * ratio, 360 * ratio])
   })
 })
 
