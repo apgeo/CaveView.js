@@ -173,11 +173,18 @@ test.describe('open, and the loaded event', () => {
     expect(outcomes[0]).toMatchObject({ failed: true, code: 'superseded' })
     expect(outcomes[1]).toMatchObject({ failed: false, value: { openId: 2, name: 'second.lox', stations: 5 } })
     expect(await eventKinds(page, 'box-a')).toEqual(['ready', 'loaded'])
+    // The reading of the first model ended when the second took its place: nothing is still at work on it.
+    expect((await kept(page)).workers).toEqual([])
     await waitForDrawing(page, 'box-a')
-    // The interface names the model on screen: the second, and it stays the second.
-    await expect(box(page, 'box-a').locator('.topbar')).toContainText('second.lox')
+    // The interface names the model on screen and counts what is in it: the second, and it stays the second.
+    const viewer = box(page, 'box-a')
+    await expect(viewer.locator('.topbar')).toContainText('second.lox')
+    await viewer.getByRole('navigation', { name: 'Control categories' }).getByRole('button', { name: 'Files & projects' }).click()
+    const counts = viewer.locator('.sidebar-dataset-banner')
+    await expect(counts).toContainText('153')
     await page.waitForTimeout(6000)
-    await expect(box(page, 'box-a').locator('.topbar')).toContainText('second.lox')
+    await expect(viewer.locator('.topbar')).toContainText('second.lox')
+    await expect(counts).toContainText('153')
     expect(await eventKinds(page, 'box-a')).toEqual(['ready', 'loaded'])
   })
 
