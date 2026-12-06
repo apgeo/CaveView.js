@@ -445,9 +445,14 @@ test.describe('chrome and setChrome', () => {
     expect(await sameCanvas()).toBe(true)
     expect((await kept(page)).contextsMade).toBe(contexts)
 
-    expect(failure(await call(page, 'box-a', 'setChrome', 'compact')).code).toBe('unsupported')
+    // The compact strip, on the same drawing surface too.
+    expect(await call(page, 'box-a', 'setChrome', 'compact')).toMatchObject({ failed: false })
+    await expect(viewer.locator(CHROME)).toHaveCount(0)
+    await expect(viewer.getByRole('toolbar', { name: 'View controls' })).toBeVisible()
+    expect(await sameCanvas()).toBe(true)
+    expect((await kept(page)).contextsMade).toBe(contexts)
     expect(failure(await call(page, 'box-a', 'setChrome', 'most')).code).toBe('invalid_argument')
-    await expect(viewer.locator('.topbar')).toBeVisible()
+    await expect(viewer.getByRole('toolbar', { name: 'View controls' })).toBeVisible()
   })
 
   test('a station card and an open panel go with the interface, and nothing is left over the 3D view', async ({ page }) => {
