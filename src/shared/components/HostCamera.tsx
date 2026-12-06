@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import type { ParsedCave, Vec3, ViewPreset } from '@shared/types'
 import { calculateFitParams } from './ProjectionController'
 import { easeOutCubic, tweenTo, type Tween } from '@shared/utils/tween'
-import { instanceEvents, SET_VIEW_EVENT } from '@shared/utils/instanceRoot'
+import { instanceEvents, SET_VIEW_EVENT, VIEW_ARRIVED_EVENT } from '@shared/utils/instanceRoot'
 
 // The camera as code that drives the viewer reaches it: where it looks from, set at once or moved
 // to over a short animation, and told when it has come to rest after a move.
@@ -35,8 +35,14 @@ export type ViewReason = 'user' | 'view' | 'focus'
 export interface CameraDriver {
   /** Null while the view has no size (its element is not displayed). */
   getPose(): ScenePose | null
-  /** At once, ending a move in flight; the projection is left to the viewer's options. */
-  setPose(pose: Partial<Omit<ScenePose, 'projection'>>): boolean
+  /**
+   * At once, ending a move in flight. The projection is the viewer's options' to switch; given the
+   * projection being switched to, the pose is held until the camera of that projection is in place
+   * (the next frame) and set on it, so that the switch does not lose it.
+   */
+  setPose(pose: Partial<Omit<ScenePose, 'projection'>>, projection?: ScenePose['projection']): boolean
+  /** Ends a move in flight where the camera is. */
+  stop(): void
   /** A named view of the whole model; 'reset' is the view a model opens in. */
   goToView(view: ViewPreset | 'reset', animate: boolean): Promise<void>
   /** Looks at a point from where the camera looks now, moving in until about `span` metres are in
@@ -61,9 +67,13 @@ const MOVE_SECONDS = 0.65
 // How long the camera has to stay still after a move for it to count as at rest, and what counts as
 // still: the slowing down after a drag goes on for hundreds of frames in ever smaller steps, which
 // on a slow device would keep the camera from ever being at rest. A step below a ten-thousandth of
-// the distance looked from is no movement.
+// the distance looked from is no movement. A view preset of the viewer's own is reported when its
+// move says it has arrived; only one that never says so is taken as at rest by stillness, and late.
 const REST_MS = 250
 const STILL = 1e-4
+const PRESET_FALLBACK_MS = 10_000
+// How many frames a pose set with a projection is held on the new camera before it is let go.
+const HELD_FRAMES = 3
 const FOV = 55
 
 interface Move {
@@ -76,7 +86,29 @@ export function HostCamera({ cave, link }: { cave: ParsedCave; link: CameraLink 
   const get = useThree(state => state.get)
   const controls = useThree(state => state.controls) as (THREE.EventDispatcher & { target: THREE.Vector3; update(): void }) | null
   const move = useRef<Move | null>(null)
-  const pending = useRef<{ reason: ViewReason; changed: number } | null>(null)
+  const pending = useRef<{ reason: ViewReason; changed: number; since: number } | null>(null)
+  // A pose waiting for the camera of another projection, and the call that sets it. A new camera
+  // comes with new controls a moment later, and the viewer frames the whole model again for each
+  // (an effect of a component before this one, run when the camera, the controls or the view's size
+  // change): the pose is set again after each of those, and let go once they have all been drawn
+  // with for a few frames.
+  const held = useRef<{
+    pose: Omit<ScenePose, 'projection'>
+    projection: ScenePose['projection']
+    on: { camera: THREE.Camera; controls: unknown; size: unknown } | null
+    frames: number
+  } | null>(null)
+  const placeHeld = useRef<((again: boolean) => boolean) | null>(null)
+  // What this component last rendered with: the viewer's framing has run for these.
+  const committed = useRef<{ camera: THREE.Camera; controls: unknown; size: unknown } | null>(null)
+  const camera = useThree(state => state.camera)
+  const viewSize = useThree(state => state.size)
+  // The camera is being placed by a call of a host's, whose end is not reported.
+  const placing = useRef(false)
+  // Between the controls' start and end: the reader may hold still mid-drag, which is no end.
+  const dragging = useRef(false)
+  // The last to move the camera was the reader: a change after its end was reported is still theirs.
+  const readerOwns = useRef(false)
   const drawnFor = useRef<ParsedCave | null>(null)
   const linkRef = useRef(link)
   linkRef.current = link
@@ -87,6 +119,20 @@ export function HostCamera({ cave, link }: { cave: ParsedCave; link: CameraLink 
     if (drawnFor.current === cave || state.size.width === 0 || state.size.height === 0) return
     drawnFor.current = cave
     queueMicrotask(() => linkRef.current.drawn())
+  })
+
+  // A pose set with a projection is set once the camera of that projection is the one drawn with,
+  // and again after each framing of the viewer's own.
+  useEffect(() => {
+    committed.current = { camera, controls, size: viewSize }
+    placeHeld.current?.(true)
+  }, [camera, controls, viewSize])
+  useFrame(state => {
+    const waiting = held.current
+    if (!placeHeld.current?.(false) || !waiting) return
+    const done = committed.current
+    if (done?.camera !== state.camera || done.controls !== state.controls || done.size !== state.size) return
+    if (++waiting.frames >= HELD_FRAMES) held.current = null
   })
 
   useEffect(() => {
@@ -131,7 +177,12 @@ export function HostCamera({ cave, link }: { cave: ParsedCave; link: CameraLink 
       const c = state.controls as unknown as { target?: THREE.Vector3; update?(): void } | null
       c?.target?.copy(target)
       camera.lookAt(target)
-      c?.update?.()
+      placing.current = true
+      try {
+        c?.update?.()
+      } finally {
+        placing.current = false
+      }
       state.invalidate()
     }
 
@@ -149,6 +200,8 @@ export function HostCamera({ cave, link }: { cave: ParsedCave; link: CameraLink 
     const fly = (position: THREE.Vector3, target: THREE.Vector3, up: THREE.Vector3, animate: boolean, reason: ViewReason) => {
       endMove(new MoveEnded('superseded'))
       pending.current = null
+      held.current = null
+      readerOwns.current = false
       return new Promise<void>((resolve, reject) => {
         const entry: Move = { resolve, reject, tween: null }
         move.current = entry
@@ -224,30 +277,66 @@ export function HostCamera({ cave, link }: { cave: ParsedCave; link: CameraLink 
       return d.lengthSq() < 1e-9 ? new THREE.Vector3(0.707, 0.577, 0.707).normalize() : d.normalize()
     }
 
+    /** Places the camera at a whole pose, at once. */
+    const placePose = (pose: Omit<ScenePose, 'projection'>) => {
+      const { azimuth, zoom } = pose
+      const polar = Math.max(0, Math.min(Math.PI, pose.polar))
+      const t = pose.target
+      const target = new THREE.Vector3(t.x, t.y, t.z)
+      const distance = planFit() / zoom
+      const position = target.clone()
+      const up = new THREE.Vector3(0, 1, 0)
+      if (polar < 1e-3 || Math.PI - polar < 1e-3) {
+        // Straight down (or up): the turn of the view is carried by the camera's up direction.
+        position.y += polar < 1e-3 ? distance : -distance
+        up.set(-Math.sin(azimuth), 0, -Math.cos(azimuth))
+      } else {
+        position.add(new THREE.Vector3(Math.sin(polar) * Math.sin(azimuth), Math.cos(polar), Math.sin(polar) * Math.cos(azimuth)).multiplyScalar(distance))
+      }
+      place(position, target, up)
+    }
+    // Sets the held pose on the camera of its projection, again for each new camera or controls;
+    // true while it stands on the camera drawn with.
+    placeHeld.current = again => {
+      const waiting = held.current
+      if (!waiting) return false
+      const state = get()
+      if ((waiting.projection === 'orthographic') !== isOrtho(state.camera)) return false
+      if (again || waiting.on?.camera !== state.camera || waiting.on.controls !== state.controls || waiting.on.size !== state.size) {
+        placePose(waiting.pose)
+        waiting.on = { camera: state.camera, controls: state.controls, size: state.size }
+        waiting.frames = 0
+      }
+      return true
+    }
+
     const driver: CameraDriver = {
       getPose,
-      setPose(pose) {
+      setPose(pose, projection) {
         const now = getPose()
         if (!now) return false
         endMove(new MoveEnded('superseded'))
         pending.current = null
-        const azimuth = pose.azimuth ?? now.azimuth
-        const polar = Math.max(0, Math.min(Math.PI, pose.polar ?? now.polar))
-        const zoom = pose.zoom ?? now.zoom
-        const t = pose.target ?? now.target
-        const target = new THREE.Vector3(t.x, t.y, t.z)
-        const distance = planFit() / zoom
-        const position = target.clone()
-        const up = new THREE.Vector3(0, 1, 0)
-        if (polar < 1e-3 || Math.PI - polar < 1e-3) {
-          // Straight down (or up): the turn of the view is carried by the camera's up direction.
-          position.y += polar < 1e-3 ? distance : -distance
-          up.set(-Math.sin(azimuth), 0, -Math.cos(azimuth))
-        } else {
-          position.add(new THREE.Vector3(Math.sin(polar) * Math.sin(azimuth), Math.cos(polar), Math.sin(polar) * Math.cos(azimuth)).multiplyScalar(distance))
+        readerOwns.current = false
+        // What the pose leaves out is taken from where the camera is now, before any switch.
+        const whole = {
+          azimuth: pose.azimuth ?? now.azimuth,
+          polar: pose.polar ?? now.polar,
+          zoom: pose.zoom ?? now.zoom,
+          target: pose.target ?? now.target,
         }
-        place(position, target, up)
+        if (projection !== undefined && projection !== now.projection) {
+          held.current = { pose: whole, projection, on: null, frames: 0 }
+          return true
+        }
+        held.current = null
+        placePose(whole)
         return true
+      },
+      stop() {
+        endMove(new MoveEnded('superseded'))
+        pending.current = null
+        held.current = null
       },
       goToView(view, animate) {
         const { position, target, up } = presetPlace(view)
@@ -282,24 +371,42 @@ export function HostCamera({ cave, link }: { cave: ParsedCave; link: CameraLink 
     // A preset the viewer's own controls asked for takes the place of a move in flight, and its end
     // is reported like the end of any other move.
     const events = instanceEvents(get().gl.domElement)
+    readerOwns.current = false
     const onPreset = () => {
       endMove(new MoveEnded('superseded'))
-      pending.current = { reason: 'view', changed: performance.now() }
+      held.current = null
+      readerOwns.current = false
+      const now = performance.now()
+      pending.current = { reason: 'view', changed: now, since: now }
     }
-    events.addEventListener(SET_VIEW_EVENT, onPreset)
-
-    const timer = setInterval(() => {
+    const settle = () => {
       const waiting = pending.current
-      if (!waiting || performance.now() - waiting.changed < REST_MS) return
+      if (!waiting) return
       pending.current = null
       const pose = getPose()
       if (pose) linkRef.current.rested(pose, waiting.reason)
+    }
+    const onArrived = () => { if (pending.current?.reason === 'view') settle() }
+    events.addEventListener(SET_VIEW_EVENT, onPreset)
+    events.addEventListener(VIEW_ARRIVED_EVENT, onArrived)
+
+    const timer = setInterval(() => {
+      const waiting = pending.current
+      // Never in the middle of the reader's gesture, however still the camera is held.
+      if (!waiting || dragging.current) return
+      const now = performance.now()
+      if (now - waiting.changed < REST_MS) return
+      if (waiting.reason === 'view' && now - waiting.since < PRESET_FALLBACK_MS) return
+      settle()
     }, 100)
 
     return () => {
       events.removeEventListener(SET_VIEW_EVENT, onPreset)
+      events.removeEventListener(VIEW_ARRIVED_EVENT, onArrived)
       clearInterval(timer)
       endMove(new MoveEnded('cancelled'))
+      held.current = null
+      placeHeld.current = null
       linkRef.current.register(null)
     }
   }, [cave, get])
@@ -315,25 +422,51 @@ export function HostCamera({ cave, link }: { cave: ParsedCave; link: CameraLink 
         current.tween?.kill()
         current.reject(new MoveEnded('cancelled'))
       }
-      pending.current = { reason: 'user', changed: performance.now() }
+      held.current = null
+      dragging.current = true
+      readerOwns.current = true
+      const now = performance.now()
+      pending.current = { reason: 'user', changed: now, since: now }
       linkRef.current.readerMoved()
+    }
+    const onEnd = () => {
+      dragging.current = false
+      if (pending.current) pending.current.changed = performance.now()
     }
     const lastPosition = new THREE.Vector3()
     const lastTarget = new THREE.Vector3()
+    // Where the camera was at the change before this one.
+    const previousPosition = new THREE.Vector3()
+    const previousTarget = new THREE.Vector3()
     const onChange = () => {
       const { camera } = get()
       const distance = Math.max(camera.position.distanceTo(controls.target), 1e-6)
+      // This change alone: a camera whose steps have all become too small to see is not moving again.
+      const stepNow = camera.position.distanceTo(previousPosition) + controls.target.distanceTo(previousTarget)
+      previousPosition.copy(camera.position)
+      previousTarget.copy(controls.target)
+      // Since the last change that counted: many small steps add up to one that counts.
       const step = camera.position.distanceTo(lastPosition) + controls.target.distanceTo(lastTarget)
       if (step <= distance * STILL) return
       lastPosition.copy(camera.position)
       lastTarget.copy(controls.target)
-      if (pending.current) pending.current.changed = performance.now()
+      if (placing.current) return
+      const now = performance.now()
+      if (pending.current) pending.current.changed = now
+      // The camera moving on after the reader's move was reported (its frames far apart on a slow
+      // device): the end is reported again once it stops.
+      else if (stepNow > distance * STILL && readerOwns.current && !move.current && !(controls as { autoRotate?: boolean }).autoRotate) {
+        pending.current = { reason: 'user', changed: now, since: now }
+      }
     }
     controls.addEventListener('start', onStart)
+    controls.addEventListener('end', onEnd)
     controls.addEventListener('change', onChange)
     return () => {
       controls.removeEventListener('start', onStart)
+      controls.removeEventListener('end', onEnd)
       controls.removeEventListener('change', onChange)
+      dragging.current = false
     }
   }, [controls, get])
 

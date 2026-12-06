@@ -162,6 +162,23 @@ export type HandedModel = { url: string; name?: string } | File
 export const SET_VIEW_EVENT = 'cave-set-view'
 export interface SetViewDetail { view: ViewPreset | 'fit' }
 
+/**
+ * Whether an element is in the whole screen: itself, or an element it lies in. Each tree names its
+ * own element in the whole screen (the document names only the outermost, which is a shadow root's
+ * host when the element lies inside one), so every element on the way out is asked of its own tree.
+ */
+export function inFullscreen(element: Element): boolean {
+  for (let node: Node | null = element; node; node = node instanceof ShadowRoot ? node.host : node.parentNode) {
+    if (!(node instanceof Element)) continue
+    const root = node.getRootNode() as Document | ShadowRoot
+    if (root.fullscreenElement === node) return true
+  }
+  return false
+}
+
+/** The event that says a view preset's move has reached its end. */
+export const VIEW_ARRIVED_EVENT = 'cave-view-arrived'
+
 /** Asks the instance the node belongs to for a view preset. */
 export function requestView(node: Node | null | undefined, view: ViewPreset | 'fit') {
   instanceEvents(node).dispatchEvent(new CustomEvent<SetViewDetail>(SET_VIEW_EVENT, { detail: { view } }))

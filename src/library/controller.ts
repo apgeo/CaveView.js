@@ -64,6 +64,13 @@ const VIEWS: Record<ViewName, ViewPreset> = {
 
 // How much a close-up takes in, in metres.
 const CLOSE_UP_SPAN = 15
+// The zoom a pose may have (1 is the whole plan in view) and the span a focus may take in, in
+// metres: beyond these the camera's distance stops being a number that can be drawn with.
+const ZOOM_RANGE: [number, number] = [1e-3, 1e5]
+const SPAN_RANGE: [number, number] = [0.01, 1e7]
+const clamp = (value: number, [low, high]: [number, number]) => Math.min(high, Math.max(low, value))
+// How long a request for the whole screen waits for the host's answer before it may be made again.
+const FULLSCREEN_ANSWER_MS = 1000
 
 /** The language a host's code stands for: its catalogue, or English where there is none. */
 export function readLanguage(code: unknown): Language {
@@ -133,11 +140,17 @@ export function createController(host: ControllerHost): Controller {
   let warnedOfHeight = false
   /** The options as a host last read them, for telling it what the reader changed. */
   let knownOptions: ViewOptions | null = null
+  /** The options as they were when the host's open under way started, the host's own changes since included. */
+  let optionsBeforeOpen: ViewOptions | null = null
+  /** A fullscreen request of the host's own calls not yet answered by a change, and when it was made. */
+  let fullscreenAsked: { on: boolean; at: number } | null = null
   /** Options set before the instance ran, handed to it when it does. */
   let earlyOptions: Partial<ViewerOptions> = {}
   let startingOptions: ViewOptions = host.startingOptions ?? STARTING_OPTIONS
-  /** The surveys a host hid, each named once (never one inside another), and the marked station. */
+  /** The surveys a host hid with everything inside them, each named once (never one inside another). */
   const hidden = new Set<number>()
+  /** Surveys whose own legs and stations stay hidden while a survey inside them was shown again. */
+  const ownHidden = new Set<number>()
   let indexedFor: ParsedCave | null = null
   /** Which camera move is the latest: an earlier one still waiting for the camera is superseded. */
   let moves = 0
@@ -486,7 +499,7 @@ export function createController(host: ControllerHost): Controller {
 
   const readAnimate = (options: unknown): boolean => {
     if (options === undefined) return true
-    if (options === null || typeof options !== 'object') throw new ControllerError('invalid_argument', 'the options are an object')
+    if (options === null || typeof options !== 'object' || Array.isArray(options)) throw new ControllerError('invalid_argument', 'the options are an object')
     const animate = (options as { animate?: unknown }).animate
     if (animate !== undefined && typeof animate !== 'boolean') throw new ControllerError('invalid_argument', 'animate is true or false')
     return animate !== false
@@ -663,7 +676,7 @@ export function createController(host: ControllerHost): Controller {
 
     setCamera(pose) {
       alive()
-      if (pose === null || typeof pose !== 'object') throw new ControllerError('invalid_argument', 'a camera pose is an object')
+      if (pose === null || typeof pose !== 'object' || Array.isArray(pose)) throw new ControllerError('invalid_argument', 'a camera pose is an object')
       const number = (key: string, value: unknown, check: (n: number) => boolean = () => true) => {
         if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value) || !check(value))) {
           throw new ControllerError('invalid_argument', `the pose's ${key} is not a usable number`)
@@ -673,7 +686,7 @@ export function createController(host: ControllerHost): Controller {
       number('polar', pose.polar, n => n >= 0 && n <= Math.PI)
       number('zoom', pose.zoom, n => n > 0)
       if (pose.target !== undefined) {
-        if (pose.target === null || typeof pose.target !== 'object') throw new ControllerError('invalid_argument', "the pose's target is { x, y, z }")
+        if (pose.target === null || typeof pose.target !== 'object' || Array.isArray(pose.target)) throw new ControllerError('invalid_argument', "the pose's target is { x, y, z }")
         for (const axis of ['x', 'y', 'z'] as const) number(`target.${axis}`, pose.target[axis])
         if ([pose.target.x, pose.target.y, pose.target.z].some(v => v === undefined)) throw new ControllerError('invalid_argument', "the pose's target is { x, y, z }")
       }
@@ -688,16 +701,18 @@ export function createController(host: ControllerHost): Controller {
       if (pose.projection !== undefined) {
         const patch = { cameraProjection: pose.projection }
         knownOptions = toViewOptions({ ...instance.options(), ...patch })
+        if (optionsBeforeOpen) optionsBeforeOpen = { ...optionsBeforeOpen, projection: pose.projection }
         instance.setOptions(patch)
       }
       const c = now.model.cave.centerOffset
       const target = pose.target && { x: pose.target.x - c.x, y: pose.target.z - c.z, z: -(pose.target.y - c.y) }
+      // A pose given with a projection is set on the camera of that projection, once it is there.
       return camera.setPose({
         ...(pose.azimuth !== undefined ? { azimuth: pose.azimuth } : {}),
         ...(pose.polar !== undefined ? { polar: pose.polar } : {}),
-        ...(pose.zoom !== undefined ? { zoom: pose.zoom } : {}),
+        ...(pose.zoom !== undefined ? { zoom: clamp(pose.zoom, ZOOM_RANGE) } : {}),
         ...(target ? { target } : {}),
-      })
+      }, pose.projection)
     },
 
     setFullscreen(on) {
@@ -742,6 +757,7 @@ export function createController(host: ControllerHost): Controller {
       return later(() => {
         const r = readRefArgument(ref)
         if (options !== undefined && (options === null || typeof options !== 'object')) throw new ControllerError('invalid_argument', 'the options are an object')
+        if (Array.isArray(options)) throw new ControllerError('invalid_argument', 'the options are an object')
         const { mark, closeUp, span, animate } = options ?? {}
         if (span !== undefined && !(typeof span === 'number' && Number.isFinite(span) && span > 0)) {
           throw new ControllerError('invalid_argument', 'span is a number of metres above 0')
@@ -756,7 +772,7 @@ export function createController(host: ControllerHost): Controller {
         if (mark !== false) instance.mark(found.index)
         const label = model.cave.stationLabels[found.index]
         const point = { x: label.pos.x, y: label.pos.z, z: -label.pos.y }
-        const reach = span ?? (closeUp ? CLOSE_UP_SPAN : null)
+        const reach = span !== undefined ? clamp(span, SPAN_RANGE) : (closeUp ? CLOSE_UP_SPAN : null)
         return quiet(moveCamera(model.cave, camera => camera.focusPoint(point, reach, animate !== false), () => found.info))
       })
     },
@@ -770,7 +786,12 @@ export function createController(host: ControllerHost): Controller {
         if (survey === null) throw new ControllerError('not_found')
         const node = cloneNode(index.surveyNode(survey))
         const box = index.sceneBounds(survey)
-        if (!box) return Promise.resolve(node)
+        if (!box) {
+          // Nothing to frame: the call still takes the place of a move in flight.
+          moves++
+          link.instance()?.camera()?.stop()
+          return Promise.resolve(node)
+        }
         return quiet(moveCamera(model.cave, camera => camera.frameBox(box.min, box.max, animate), () => node))
       })
     },

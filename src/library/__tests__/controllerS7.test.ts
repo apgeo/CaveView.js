@@ -28,18 +28,21 @@ const flush = () => new Promise<void>(resolve => queueMicrotask(resolve))
 function fakeCamera() {
   let pose: ScenePose = { azimuth: 0.5, polar: 1, zoom: 2, target: { x: 0, y: 0, z: 0 }, projection: 'perspective' }
   const moves: { kind: string; args: unknown[]; resolve(): void; reject(e: MoveEnded): void }[] = []
+  const projections: (string | undefined)[] = []
+  let stops = 0
   const move = (kind: string) => (...args: unknown[]) => new Promise<void>((resolve, reject) => {
     moves.at(-1)?.reject(new MoveEnded('superseded'))
     moves.push({ kind, args, resolve, reject })
   })
   const camera: CameraDriver = {
     getPose: () => pose,
-    setPose: change => { pose = { ...pose, ...change }; return true },
+    setPose: (change, projection) => { pose = { ...pose, ...change }; projections.push(projection); return true },
+    stop: () => { stops++; moves.at(-1)?.reject(new MoveEnded('superseded')) },
     goToView: move('view'),
     focusPoint: move('focus'),
     frameBox: move('frame'),
   }
-  return { camera, moves, pose: () => pose }
+  return { camera, moves, pose: () => pose, projections, stops: () => stops }
 }
 
 function setUp(settings: Partial<HostSettings> = {}) {
@@ -234,6 +237,37 @@ describe('stations and surveys', () => {
     expect(controller.getOptions().projection).toBe('orthographic')
     expect(events.filter(e => e.type === 'options')).toEqual([])
     expect(() => controller.setCamera({ zoom: 0 })).toThrowError(expect.objectContaining({ code: 'invalid_argument' }))
+  })
+
+  it('a pose given with a projection goes to the camera with that projection, to be set on the camera that takes over', async () => {
+    const { link, controller, instance, show, cam } = setUp()
+    link.attach(instance)
+    vi.runAllTimers()
+    await show()
+    controller.setCamera({ azimuth: 1 })
+    controller.setCamera({ projection: 'orthographic', azimuth: 1, polar: 0.5, zoom: 2 })
+    expect(cam.projections).toEqual([undefined, 'orthographic'])
+  })
+
+  it('a pose of no usable shape is refused, and a zoom or span far out of reason is brought within it', async () => {
+    const { link, controller, instance, show, cam } = setUp()
+    link.attach(instance)
+    vi.runAllTimers()
+    await show()
+    for (const bad of [[], [1, 2], { target: [1, 2, 3] }, { azimuth: Infinity }, { zoom: NaN }, { polar: -1 }]) {
+      expect(() => controller.setCamera(bad as never), JSON.stringify(bad)).toThrowError(expect.objectContaining({ code: 'invalid_argument' }))
+    }
+    expect(controller.setCamera({ zoom: 5e-324 })).toBe(true)
+    expect(cam.pose().zoom).toBe(1e-3)
+    expect(controller.setCamera({ zoom: 1e300 })).toBe(true)
+    expect(cam.pose().zoom).toBe(1e5)
+    for (const bad of [[], { span: Infinity }, { span: 0 }]) {
+      expect(await code(controller.focusStation('a.b.1', bad as never)), JSON.stringify(bad)).toBe('invalid_argument')
+    }
+    void controller.focusStation('a.b.1', { span: 5e-324 })
+    await flush()
+    expect(cam.moves.at(-1)?.args[1]).toBe(0.01)
+    expect(await code(controller.setView('plan', [] as never))).toBe('invalid_argument')
   })
 })
 

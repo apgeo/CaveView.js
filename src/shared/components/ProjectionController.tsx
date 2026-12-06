@@ -3,7 +3,7 @@ import { useThree, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { easeOutCubic, killTweensOf, tweenTo, type Tween } from '@shared/utils/tween'
 import type { ParsedCave, ViewPreset } from '@shared/types'
-import { instanceEvents, SET_VIEW_EVENT } from '@shared/utils/instanceRoot'
+import { instanceEvents, SET_VIEW_EVENT, VIEW_ARRIVED_EVENT } from '@shared/utils/instanceRoot'
 
 export interface ProjectionControllerProps {
   projection: 'perspective' | 'orthographic'
@@ -212,7 +212,12 @@ export function ProjectionController({ projection, cave, controlsRef }: Projecti
         duration: 0.65,
         ease: easeOutCubic,
         onUpdate: applyPosition,
-        onComplete: applyPosition
+        onComplete: () => {
+          applyPosition()
+          // Whoever reports the view's end waits for this rather than for the camera to stop: on a
+          // slow device the frames of the move come further apart than any pause it could wait for.
+          instanceEvents(get().gl.domElement).dispatchEvent(new Event(VIEW_ARRIVED_EVENT))
+        }
       })
     }
 
