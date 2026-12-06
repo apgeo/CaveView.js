@@ -56,7 +56,7 @@ describe('a host\'s change', () => {
 describe('a theme', () => {
   it('is dark, light, or either with colours replaced', () => {
     expect(readTheme('light')).toEqual({ base: 'light', colors: {} })
-    expect(readTheme({ base: 'dark', colors: { legs: '#ff0000', background: '#fff' } })).toEqual({ base: 'dark', colors: { legs: '#ff0000', background: '#fff' } })
+    expect(readTheme({ base: 'dark', colors: { legs: '#ff0000', background: '#fff' } })).toEqual({ base: 'dark', colors: { legs: '#ff0000', background: '#ffffff' } })
     for (const bad of ['blue', null, { base: 'grey' }, { base: 'dark', colors: { legs: 'not a colour' } }, { base: 'dark', colors: { sky: '#fff' } }]) {
       expect(code(() => readTheme(bad)), JSON.stringify(bad)).toBe('invalid_argument')
     }

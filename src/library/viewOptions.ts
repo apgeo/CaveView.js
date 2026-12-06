@@ -2,6 +2,7 @@ import type { HostTheme, StripControl } from '@shared/host/hostLink'
 import type { LegShading, ViewerOptions } from '@shared/types'
 import { legShadingOf } from '@shared/utils/legShading'
 export { themeColours } from '@shared/host/theme'
+import { readColour } from './colour'
 import { ControllerError, type CompactControl, type MountOptions, type Shading, type Theme, type ViewOptions } from './api'
 
 // The options a host reads and sets, put into the viewer's own terms and back. A host's names are
@@ -127,12 +128,6 @@ export function changedOptions(before: ViewOptions, after: ViewOptions): Partial
 
 const THEME_KEYS = ['background', 'legs', 'splays', 'stations', 'stationLabels', 'scraps', 'box'] as const
 
-function isColour(value: unknown): value is string {
-  if (typeof value !== 'string' || value.trim() === '') return false
-  if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function') return CSS.supports('color', value)
-  return /^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)
-}
-
 /** A host's theme, checked: 'dark', 'light' or either with colours replaced. */
 export function readTheme(theme: unknown): HostTheme {
   if (theme === 'dark' || theme === 'light') return { base: theme, colors: {} }
@@ -145,8 +140,11 @@ export function readTheme(theme: unknown): HostTheme {
     for (const [key, value] of Object.entries(colors as Record<string, unknown>)) {
       if (!(THEME_KEYS as readonly string[]).includes(key)) fail(`a theme has no colour '${key}'`)
       if (value === undefined) continue
-      if (!isColour(value)) fail(`the theme's ${key} is not a colour`)
-      out[key as typeof THEME_KEYS[number]] = value
+      // Only the plain forms, passed on as #rrggbb: what reaches a stylesheet or the 3D drawing
+      // can make neither fetch anything nor depend on the element it lands on.
+      const colour = readColour(value)
+      if (colour === null) fail(`the theme's ${key} is not a colour: #rgb, #rrggbb, rgb(), rgba(), hsl(), hsla() or a colour name`)
+      out[key as typeof THEME_KEYS[number]] = colour
     }
   }
   return { base: base as 'dark' | 'light', colors: out }

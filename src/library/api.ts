@@ -88,6 +88,11 @@ export interface MountOptions {
 
 export type Theme = 'dark' | 'light' | {
   base: 'dark' | 'light'
+  /**
+   * Each colour is `#rgb`, `#rrggbb`, a numeric `rgb()`/`rgba()`/`hsl()`/`hsla()` or a CSS colour
+   * name; an alpha is dropped. Anything else (`var()`, `currentColor`, `color-mix()`, `oklch()`…)
+   * fails with `invalid_argument`.
+   */
   colors?: Partial<Record<'background' | 'legs' | 'splays' | 'stations' | 'stationLabels' | 'scraps' | 'box', string>>
 }
 
