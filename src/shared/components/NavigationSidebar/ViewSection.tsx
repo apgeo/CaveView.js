@@ -83,14 +83,14 @@ export function ViewSection({ bindings }: { bindings: Pick<NavigationBindings, '
       <button type="button" className="btn-back" onClick={() => setOpts(p => ({ ...p, altitudeMode: p.altitudeMode === 'relative' ? 'absolute' : 'relative' }))}>{t('navigation.altitude')}: {opts.altitudeMode === 'relative' ? 'REL' : 'ASL'}</button>
       <SidebarAccordion navTarget="rotation" heading={<h3>{t('navigation.rotation')}</h3>} detailsLabel={t('navigation.details')}>
         <div className="toggle-row">
-                        <label className="toggle-label">{lang === 'sk' ? 'Auto-rotácia' : 'Auto-rotate'}</label>
+                        <label className="toggle-label">{t('viewPanel.autoRotate')}</label>
                         <button type="button" className={`switch${opts.autoRotate ? ' on' : ''}`}
                           onClick={() => toggleOpt('autoRotate')} role="switch"
-                          aria-checked={opts.autoRotate} aria-label={lang === 'sk' ? 'Auto-rotácia' : 'Auto-rotate'} />
+                          aria-checked={opts.autoRotate} aria-label={t('viewPanel.autoRotate')} />
                       </div>{opts.autoRotate && (
                         <div className="cad-subcard" style={{ marginTop: '6px' }}>
                           <div className="cad-control-row">
-                            <span className="cad-control-label">{lang === 'sk' ? 'Rýchlosť rotácie' : 'Rotate speed'}</span>
+                            <span className="cad-control-label">{t('viewPanel.rotateSpeed')}</span>
                             <span className="cad-control-value">{opts.autoRotateSpeed.toFixed(1)}x</span>
                           </div>
                           <input type="range" min={0.1} max={10} step={0.1}

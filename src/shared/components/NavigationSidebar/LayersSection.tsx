@@ -2,7 +2,7 @@
 
 import type { NavigationBindings } from './types';
 import { SidebarAccordion } from './SidebarAccordion';
-import { ColorPicker, POINT_CLOUD_SHAPE_ICONS, POINT_CLOUD_SHAPE_LABELS_SK, POINT_CLOUD_SHAPE_LABELS_EN } from './controls';
+import { ColorPicker, POINT_CLOUD_SHAPE_ICONS } from './controls';
 import { CheckCircle2 as CheckCircleIcon, Eraser as EraserIcon, MousePointer2 as MousePointerIcon, X as XIcon, Undo2 as UndoIcon, RotateCcw as RotateCcwIcon } from 'lucide-react';
 import { DEFAULT_POINT_CLOUD_SHAPE, POINT_CLOUD_SHAPE_OPTIONS } from '@v2/components/pointCloudShape';
 
@@ -94,7 +94,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                   <SidebarAccordion infoTopic="splay_walls" lang={lang} heading={<div className="cad-card-header">
                       <div className="cad-card-title">
                         <span className="material-symbols-outlined" aria-hidden="true">polyline</span>
-                        <span>{lang === 'sk' ? 'Splay SDF steny (2D/3D)' : 'Splay SDF Walls (2D/3D)'}</span>
+                        <span>{t('layers.sdfTitle')}</span>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         {appStatus?.type === 'progress' && appStatus.msg.includes('Splay SDF') && (
@@ -103,20 +103,20 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                           </span>
                         )}
                         <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: splayCount > 0 ? 'rgba(0,210,255,0.15)' : 'var(--cv-surface-high)', color: splayCount > 0 ? 'var(--cv-primary)' : 'var(--cv-text-muted)', fontFamily: 'var(--cv-font-mono)' }}>
-                          {splayCount > 0 ? `${splayCount} ${lang === 'sk' ? 'lúčov' : 'rays'}` : (lang === 'sk' ? 'bez splays' : 'no splays')}
+                          {splayCount > 0 ? `${splayCount} ${t('layers.rays')}` : (t('layers.noSplays'))}
                         </span>
                         <button type="button" className={`switch${opts.enableSplayWalls ? ' on' : ''}`}
                           onClick={() => {
                             if (!opts.enableSplayWalls && splayCount === 0) {
                               setAppStatus({
-                                msg: lang === 'sk' ? 'Tento model neobsahuje pomocné splay zámery (lúče na steny) pre 2D SDF rekonštrukciu.' : 'This model does not contain radial splay measurements for 2D SDF reconstruction.',
+                                msg: t('layers.noSplaysMsg'),
                                 type: 'info'
                               });
                               setTimeout(() => setAppStatus(null), 4000);
                             }
                             toggleOpt('enableSplayWalls');
                           }} role="switch"
-                          aria-checked={opts.enableSplayWalls} aria-label={lang === 'sk' ? 'Splay SDF steny' : 'Splay SDF walls'} />
+                          aria-checked={opts.enableSplayWalls} aria-label={t('layers.sdfAria')} />
                       </div>
                     </div>} detailsLabel={t('navigation.details')} enabled={opts.enableSplayWalls}
                     primary={
@@ -143,7 +143,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                       <div className="cad-control-row">
                         <span className="cad-control-label">
                           <span className="material-symbols-outlined" style={{ fontSize: '15px', color: 'var(--cv-primary)' }} aria-hidden="true">square_foot</span>
-                          {lang === 'sk' ? 'Hranatosť / Ostré steny' : 'Angular / Sharpness'}
+                          {t('layers.sharpness')}
                         </span>
                         <span className="cad-control-value">{opts.splaySmoothK ?? 0.06}</span>
                       </div>
@@ -158,17 +158,17 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                           setOpts(p => ({ ...p, splaySmoothK: val, enableSplayWalls: true }));
                         }}
                         className="cad-slider w-full"
-                        title={lang === 'sk' ? 'Nižšia hodnota = ostrejšie, hranatejšie steny podľa lúčov' : 'Lower value = sharper, more angular walls'}
+                        title={t('layers.sharpnessTitle')}
                       />
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '8.5px', color: 'var(--cv-text-muted)', marginTop: '4px' }}>
-                        <span>{lang === 'sk' ? 'Ostré hrany (0.02)' : 'Sharp facets (0.02)'}</span>
-                        <span>{lang === 'sk' ? 'Oblé steny (0.25)' : 'Smooth rounded (0.25)'}</span>
+                        <span>{t('layers.sharp')}</span>
+                        <span>{t('layers.smooth')}</span>
                       </div>
 
                       {opts.enableSplayWalls && (
                         <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid var(--cv-border)' }}>
                           <div className="cad-control-row">
-                            <span>{lang === 'sk' ? 'Rádius chodby' : 'Corridor radius'}</span>
+                            <span>{t('layers.radius')}</span>
                             <span className="cad-control-value">{(opts.splayCapsuleRadius ?? 0.10).toFixed(2)}m</span>
                           </div>
                           <input
@@ -179,11 +179,11 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                             value={opts.splayCapsuleRadius ?? 0.10}
                             onChange={e => setOpts(p => ({ ...p, splayCapsuleRadius: Number(e.target.value) }))}
                             className="cad-slider w-full"
-                            title={lang === 'sk' ? 'Hrúbka prechodového koridoru medzi meračskými bodmi' : 'Passage corridor thickness'}
+                            title={t('layers.radiusTitle')}
                           />
 
                           <div className="cad-control-row" style={{ marginTop: '8px' }}>
-                            <span>{lang === 'sk' ? 'Detail mriežky (Voxel)' : 'Voxel grid size'}</span>
+                            <span>{t('layers.voxel')}</span>
                             <span className="cad-control-value">{(opts.splayVoxelSize ?? 0.22).toFixed(2)}m</span>
                           </div>
                           <input
@@ -194,7 +194,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                             value={opts.splayVoxelSize ?? 0.22}
                             onChange={e => setOpts(p => ({ ...p, splayVoxelSize: Number(e.target.value) }))}
                             className="cad-slider w-full"
-                            title={lang === 'sk' ? 'Menší voxel = jemnejšie detaily a ostrejšie lomové hrany' : 'Smaller voxel = finer details and sharper fracture edges'}
+                            title={t('layers.voxelTitle')}
                           />
                         </div>
                       )}
@@ -260,7 +260,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                       <div className="toggle-row" style={{ background: 'rgba(0,210,255,0.08)', padding: '6px 8px', borderRadius: '6px', marginBottom: '10px', border: '1px solid rgba(0,210,255,0.2)' }}>
                         <label className="toggle-label" style={{ color: 'var(--cv-primary)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '6px' }}>
                           <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">blur_on</span>
-                          {lang === 'sk' ? 'LIDAR NEXTGEN' : 'LiDAR NEXTGEN'}
+                          {t('layers.nextgen')}
                         </label>
                         <button type="button" className={`switch${opts.engine === 'v2' ? ' on' : ''}`}
                           onClick={() => setOpts(p => ({ ...p, engine: p.engine === 'v2' ? 'v1' : 'v2' }))} role="switch"
@@ -273,7 +273,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                         <div className="lidar-edit-header">
                           <span className="lidar-edit-title">
                             <EraserIcon aria-hidden="true" />
-                            {lang === 'sk' ? 'LiDAR editácia' : 'LiDAR editing'}
+                            {t('layers.lidarEditing')}
                           </span>
                           <span className="lidar-edit-count">{cave.pointCount.toLocaleString()}</span>
                         </div>
@@ -284,25 +284,25 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                             className={`lidar-edit-btn danger${lidarEditMode === 'erase' ? ' active' : ''}`}
                             onClick={() => setLidarEditMode(mode => mode === 'erase' ? 'off' : 'erase')}
                             disabled={lidarEditBusy}
-                            title={lang === 'sk' ? 'Guma' : 'Eraser'}
+                            title={t('layers.eraser')}
                           >
                             <EraserIcon aria-hidden="true" />
-                            <span>{lang === 'sk' ? 'Guma' : 'Erase'}</span>
+                            <span>{t('layers.erase')}</span>
                           </button>
                           <button
                             type="button"
                             className={`lidar-edit-btn keep${lidarEditMode === 'keep' ? ' active' : ''}`}
                             onClick={() => setLidarEditMode(mode => mode === 'keep' ? 'off' : 'keep')}
                             disabled={lidarEditBusy}
-                            title={lang === 'sk' ? 'Ponechať označené body' : 'Keep marked points'}
+                            title={t('layers.keepMarked')}
                           >
                             <MousePointerIcon aria-hidden="true" />
-                            <span>{lang === 'sk' ? 'Ponechať' : 'Keep'}</span>
+                            <span>{t('layers.keep')}</span>
                           </button>
                         </div>
 
                         <div className="lidar-brush-row">
-                          <label>{lang === 'sk' ? 'Štetec' : 'Brush'}</label>
+                          <label>{t('layers.brush')}</label>
                           <input
                             type="range"
                             min={16}
@@ -324,18 +324,18 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                               className="lidar-edit-btn keep"
                               onClick={applyLidarKeepSelection}
                               disabled={lidarEditBusy || lidarKeepSelectionCount === 0}
-                              title={lang === 'sk' ? 'Použiť výber' : 'Apply selection'}
+                              title={t('layers.applySelection')}
                             >
                               <CheckCircleIcon aria-hidden="true" />
-                              <span>{lang === 'sk' ? 'Použiť' : 'Apply'}</span>
+                              <span>{t('layers.apply')}</span>
                             </button>
                             <button
                               type="button"
                               className="lidar-icon-btn"
                               onClick={clearLidarKeepSelection}
                               disabled={lidarEditBusy || lidarKeepSelectionCount === 0}
-                              title={lang === 'sk' ? 'Zrušiť výber' : 'Clear selection'}
-                              aria-label={lang === 'sk' ? 'Zrušiť výber' : 'Clear selection'}
+                              title={t('layers.clearSelection')}
+                              aria-label={t('layers.clearSelection')}
                             >
                               <XIcon aria-hidden="true" />
                             </button>
@@ -348,20 +348,20 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                             className="lidar-edit-btn"
                             onClick={undoLidarEdit}
                             disabled={lidarEditBusy || !lidarUndoCaveRef.current}
-                            title={lang === 'sk' ? 'Vrátiť poslednú úpravu' : 'Undo last edit'}
+                            title={t('layers.undoEdit')}
                           >
                             <UndoIcon aria-hidden="true" />
-                            <span>Undo</span>
+                            <span>{t('layers.undo')}</span>
                           </button>
                           <button
                             type="button"
                             className="lidar-edit-btn"
                             onClick={resetLidarEdits}
                             disabled={lidarEditBusy || !lidarOriginalCaveRef.current || lidarEditRemovedCount === 0}
-                            title={lang === 'sk' ? 'Obnoviť pôvodný LiDAR' : 'Restore original LiDAR'}
+                            title={t('layers.restoreLidar')}
                           >
                             <RotateCcwIcon aria-hidden="true" />
-                            <span>Reset</span>
+                            <span>{t('layers.reset')}</span>
                           </button>
                         </div>
                       </div>
@@ -372,7 +372,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                       <div className="cad-subcard">
                         <div style={{ marginBottom: 10 }}>
                           <div className="cad-control-row">
-                            <span>{lang === 'sk' ? 'Veľkosť bodov' : 'Point Size'}</span>
+                            <span>{t('layers.pointSize')}</span>
                             <span className="cad-control-value">{opts.pointCloudSize.toFixed(2)}</span>
                           </div>
                           <input type="range" min={0.0} max={2.0} step={0.05}
@@ -383,7 +383,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
 
                         <div style={{ marginBottom: 10 }}>
                           <div className="cad-control-row">
-                            <span>{lang === 'sk' ? 'Jas modelu' : 'Brightness'}</span>
+                            <span>{t('layers.brightness')}</span>
                             <span className="cad-control-value">{opts.pointCloudBrightness.toFixed(2)}</span>
                           </div>
                           <input type="range" min={0.1} max={3.0} step={0.1}
@@ -394,7 +394,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
 
                         <div style={{ marginBottom: 10 }}>
                           <div className="cad-control-row">
-                            <span>{lang === 'sk' ? 'Plasticita' : 'Plasticity'}</span>
+                            <span>{t('layers.plasticity')}</span>
                             <span className="cad-control-value">{opts.pointCloudPlasticity.toFixed(1)}</span>
                           </div>
                           <input type="range" min={0.5} max={2.5} step={0.1}
@@ -405,14 +405,14 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
 
                         <div style={{ marginBottom: 10 }}>
                           <label className="cad-control-label" style={{ marginBottom: 6 }}>
-                            {lang === 'sk' ? 'Tvar bodov' : 'Point Shape'}
+                            {t('layers.pointShape')}
                           </label>
                           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
                             {POINT_CLOUD_SHAPE_OPTIONS.map(option => {
                               const shape = option.id;
                               const ShapeIcon = POINT_CLOUD_SHAPE_ICONS[shape];
                               const active = (opts.pointCloudShape ?? DEFAULT_POINT_CLOUD_SHAPE) === shape;
-                              const label = lang === 'sk' ? POINT_CLOUD_SHAPE_LABELS_SK[shape] : POINT_CLOUD_SHAPE_LABELS_EN[shape];
+                              const label = t(`pointShape.${shape}`);
                               return (
                                 <button key={shape} onClick={() => setOpts(p => ({ ...p, pointCloudShape: shape }))}
                                   title={label}
@@ -427,13 +427,13 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
 
                         <div style={{ marginBottom: 10 }}>
                           <label className="cad-control-label" style={{ marginBottom: 6 }}>
-                            {lang === 'sk' ? 'Režim farieb' : 'Color Mode'}
+                            {t('layers.colorMode')}
                           </label>
                           <div style={{ display: 'flex', gap: '4px' }}>
                             {([
-                              { id: 'original',  label: lang === 'sk' ? 'PLY' : 'Original' },
-                              { id: 'elevation', label: lang === 'sk' ? 'Výška' : 'Elevation' },
-                              { id: 'natural',   label: lang === 'sk' ? 'Vlastná' : 'Custom' },
+                              { id: 'original',  label: t('layers.colorOriginal') },
+                              { id: 'elevation', label: t('layers.colorElevation') },
+                              { id: 'natural',   label: t('layers.colorCustom') },
                             ] as const).map(mode => (
                               <button key={mode.id} onClick={() => setOpts(p => ({ ...p, pointCloudColorMode: mode.id }))}
                                 className={`cad-tool-btn flex-1 ${opts.pointCloudColorMode === mode.id ? 'active' : ''}`}>
@@ -447,7 +447,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                           <div style={{ marginBottom: 10 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                               <div className="dot" style={{ backgroundColor: opts.pointCloudCustomColor, width: '12px', height: '12px' }} />
-                              <label className="cad-control-label">{lang === 'sk' ? 'Farba jaskyne' : 'Cave Color'}</label>
+                              <label className="cad-control-label">{t('layers.caveColor')}</label>
                               <div style={{ marginLeft: 'auto' }}>
                                 <ColorPicker t={t} value={opts.pointCloudCustomColor} onChange={(c) => setOpts(p => ({ ...p, pointCloudCustomColor: c }))} />
                               </div>
@@ -458,15 +458,15 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                         {/* Selektívne zobrazenie LiDAR Point Cloudu */}
                         <div style={{ marginBottom: 10 }}>
                           <label className="cad-control-label" style={{ marginBottom: 6 }}>
-                            {lang === 'sk' ? 'Selektívne zobrazenie' : 'Selective View'}
+                            {t('layers.selective')}
                           </label>
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '4px' }}>
                             {([
-                              { id: 'all',     label: lang === 'sk' ? 'Všetko' : 'All' },
-                              { id: 'floor',   label: lang === 'sk' ? 'Podlaha' : 'Floor' },
-                              { id: 'ceiling', label: lang === 'sk' ? 'Strop' : 'Ceiling' },
-                              { id: 'contour', label: lang === 'sk' ? 'Vrstevnice' : 'Contours' },
-                              { id: 'heatmap', label: lang === 'sk' ? 'Heatmapa' : 'Heatmap' },
+                              { id: 'all',     label: t('layers.all') },
+                              { id: 'floor',   label: t('layers.floor') },
+                              { id: 'ceiling', label: t('layers.ceiling') },
+                              { id: 'contour', label: t('layers.contours') },
+                              { id: 'heatmap', label: t('layers.heatmap') },
                             ] as const).map(mode => (
                               <button key={mode.id} onClick={() => setOpts(p => ({ ...p, pointCloudViewMode: mode.id }))}
                                 className={`cad-tool-btn ${opts.pointCloudViewMode === mode.id ? 'active' : ''}`}>
@@ -481,7 +481,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                           <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid var(--cv-border)' }}>
                             <div style={{ marginBottom: 8 }}>
                               <div className="cad-control-row">
-                                <span>{lang === 'sk' ? 'Hraničná výška rezu' : 'Height Threshold'}</span>
+                                <span>{t('layers.heightThreshold')}</span>
                                 <span className="cad-control-value">{(opts.pointCloudHeightThreshold ?? 0.1).toFixed(2)}</span>
                               </div>
                               <input type="range" min="-0.8" max="0.8" step="0.05"
@@ -492,7 +492,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
 
                             <div style={{ marginBottom: 8 }}>
                               <div className="cad-control-row">
-                                <span>{lang === 'sk' ? 'Uhol sklonu plochy' : 'Angle Threshold'}</span>
+                                <span>{t('layers.angleThreshold')}</span>
                                 <span className="cad-control-value">{(opts.pointCloudAngleThreshold ?? 0.3).toFixed(2)}</span>
                               </div>
                               <input type="range" min="0.0" max="0.9" step="0.05"
@@ -505,10 +505,10 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
 
                         {/* Eye-Dome Lighting (EDL) Toggle */}
                         <div className="toggle-row" style={{ borderBottom: 'none', paddingTop: '6px' }}>
-                          <label className="toggle-label">{lang === 'sk' ? 'Eye-Dome Lighting (EDL)' : 'Eye-Dome Lighting'}</label>
+                          <label className="toggle-label">{t('layers.edl')}</label>
                           <button type="button" className={`switch${opts.enableEDL !== false ? ' on' : ''}`}
                             onClick={() => toggleOpt('enableEDL')} role="switch"
-                            aria-checked={opts.enableEDL !== false} aria-label={lang === 'sk' ? 'Eye-Dome Lighting (EDL)' : 'Eye-Dome Lighting'} />
+                            aria-checked={opts.enableEDL !== false} aria-label={t('layers.edl')} />
                         </div>
                       </div>
                     ) : (
@@ -517,22 +517,22 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
 
                         {/* Zlúčenie stien (Scrap Batching) */}
                         <div className="toggle-row">
-                          <label className="toggle-label">{lang === 'sk' ? 'Zlúčenie stien (Batching)' : 'Merge Scraps'}</label>
+                          <label className="toggle-label">{t('layers.mergeScraps')}</label>
                           <button type="button" className={`switch${opts.enableScrapsBatching !== false ? ' on' : ''}`}
                             onClick={() => toggleOpt('enableScrapsBatching')} role="switch"
-                            aria-checked={opts.enableScrapsBatching !== false} aria-label={lang === 'sk' ? 'Zlúčenie stien (Batching)' : 'Merge Scraps'} />
+                            aria-checked={opts.enableScrapsBatching !== false} aria-label={t('layers.mergeScraps')} />
                         </div>
 
                         <div className="cad-subcard" style={{ marginTop: '8px' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', color: 'var(--cv-text-muted)', marginBottom: '6px' }}>
-                            <span>{lang === 'sk' ? 'Materiál stien' : 'Wall material'}</span>
-                            <span style={{ color: 'var(--cv-primary)' }}>{opts.showRenderCave ? (lang === 'sk' ? '3D aktívny' : '3D active') : (lang === 'sk' ? 'zapne 3D' : 'enables 3D')}</span>
+                            <span>{t('layers.wallMaterial')}</span>
+                            <span style={{ color: 'var(--cv-primary)' }}>{opts.showRenderCave ? (t('layers.active3d')) : (t('layers.enables3d'))}</span>
                           </div>
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '4px' }}>
                             {([
-                              { id: 'limestone', label: lang === 'sk' ? 'Vápenec' : 'Limestone', swatch: '#d8d2bf' },
+                              { id: 'limestone', label: t('layers.limestone'), swatch: '#d8d2bf' },
                               { id: 'dolomite', label: 'Dolomit', swatch: '#e8dccb' },
-                              { id: 'grey_limestone', label: lang === 'sk' ? 'Sivý' : 'Grey', swatch: '#dbeafe' },
+                              { id: 'grey_limestone', label: t('layers.grey'), swatch: '#dbeafe' },
                               { id: 'technical', label: lang === 'sk' ? 'Tech' : 'Tech', swatch: '#7dd3fc' },
                             ] as const).map(preset => (
                               <button
@@ -564,21 +564,21 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                             value={opts.scrapsOpacity}
                             onChange={(e) => setOpts(p => ({ ...p, scrapsOpacity: parseFloat(e.target.value) }))}
                             className="cad-slider w-full"
-                            title={lang === 'sk' ? 'Priehľadnosť stien jaskyne (0.1 – 1.0)' : 'Cave wall opacity (0.1 – 1.0)'}
+                            title={t('layers.wallOpacity')}
                           />
                         </div>
 
                         {loadedFile?.ext === '.stl' && (
                           <div className="cad-subcard" style={{ marginTop: '8px' }}>
                             <label className="cad-control-label" style={{ marginBottom: 6 }}>
-                              {lang === 'sk' ? 'Selektívne zobrazenie STL' : 'STL Selective View'}
+                              {t('layers.stlSelective')}
                             </label>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '4px' }}>
                               {([
-                                { id: 'all', label: lang === 'sk' ? 'Všetko' : 'All' },
-                                { id: 'floor', label: lang === 'sk' ? 'Podlaha' : 'Floor' },
-                                { id: 'ceiling', label: lang === 'sk' ? 'Strop' : 'Ceiling' },
-                                { id: 'section', label: lang === 'sk' ? 'Rez' : 'Cut' },
+                                { id: 'all', label: t('layers.all') },
+                                { id: 'floor', label: t('layers.floor') },
+                                { id: 'ceiling', label: t('layers.ceiling') },
+                                { id: 'section', label: t('layers.cut') },
                               ] as const).map(mode => (
                                 <button key={mode.id} onClick={() => setOpts(p => ({ ...p, scrapsViewMode: mode.id }))}
                                   className={`cad-tool-btn ${opts.scrapsViewMode === mode.id ? 'active' : ''}`}>
@@ -591,7 +591,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                               <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid var(--cv-border)' }}>
                                 <div style={{ marginBottom: 8 }}>
                                   <div className="cad-control-row">
-                                    <span>{lang === 'sk' ? 'Hranica rezu' : 'Cut threshold'}</span>
+                                    <span>{t('layers.cutThreshold')}</span>
                                     <span className="cad-control-value">{opts.scrapsHeightThreshold.toFixed(2)}</span>
                                   </div>
                                   <input type="range" min={-0.8} max={0.8} step={0.05}
@@ -603,7 +603,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                                 {opts.scrapsViewMode !== 'section' && (
                                   <div style={{ marginBottom: 8 }}>
                                     <div className="cad-control-row">
-                                      <span>{lang === 'sk' ? 'Rovinnosť plochy' : 'Surface flatness'}</span>
+                                      <span>{t('layers.flatness')}</span>
                                       <span className="cad-control-value">{opts.scrapsAngleThreshold.toFixed(2)}</span>
                                     </div>
                                     <input type="range" min={0} max={0.9} step={0.05}
@@ -616,7 +616,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                                 {opts.scrapsViewMode === 'section' && (
                                   <div style={{ marginBottom: 8 }}>
                                     <div className="cad-control-row">
-                                      <span>{lang === 'sk' ? 'Hrúbka rezu' : 'Cut thickness'}</span>
+                                      <span>{t('layers.cutThickness')}</span>
                                       <span className="cad-control-value">{opts.scrapsSectionWidth.toFixed(2)}</span>
                                     </div>
                                     <input type="range" min={0.02} max={0.3} step={0.01}
@@ -632,7 +632,7 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
 
                         <div className="cad-subcard" style={{ marginTop: '8px' }}>
                           <div className="cad-control-row">
-                            <span>{lang === 'sk' ? 'Plasticita stien' : 'Wall relief'}</span>
+                            <span>{t('layers.wallRelief')}</span>
                             <span className="cad-control-value">{opts.scrapsRelief.toFixed(2)}</span>
                           </div>
                           <input type="range" min={0} max={1} step={0.05}

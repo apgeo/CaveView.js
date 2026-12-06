@@ -2,11 +2,22 @@ import { sk } from './sk';
 import { en } from './en';
 import { fr } from './fr';
 import { de } from './de';
+import { ro } from './ro';
 
-export type Language = 'sk' | 'en' | 'fr' | 'de';
+export type Language = 'sk' | 'en' | 'fr' | 'de' | 'ro';
 export type Translations = typeof sk;
 
-const languages: Record<Language, Translations> = { sk, en, fr, de };
+const languages: Record<Language, Translations> = { sk, en, fr, de, ro };
+
+/** Each language's own name for itself, the same whatever language the interface is in. */
+export const LANGUAGE_NAMES: Record<Language, string> = {
+  sk: 'Slovenčina', en: 'English', fr: 'Français', de: 'Deutsch', ro: 'Română',
+};
+
+/** Puts the values in place of {0}, {1}, … in a catalogue text. */
+export function fmt(text: string, ...values: unknown[]): string {
+  return text.replace(/\{(\d+)\}/g, (whole, i) => (Number(i) < values.length ? String(values[Number(i)]) : whole));
+}
 
 /**
  * Získa preferovaný jazyk:

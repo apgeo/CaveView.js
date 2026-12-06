@@ -6,6 +6,7 @@ import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-
 import { elevColor, normZ } from '@shared/utils/colorUtils';
 import { getSplayCacheKey, getCachedSplayGeometry, setCachedSplayGeometry } from '../utils/splayCache';
 import { ClippingEdges } from '@shared/components/Scraps';
+import { fmt, getTranslation } from '@shared/i18n';
 import type {
   SplayCaveWallsProps,
   SplayWorkerInputMessage,
@@ -87,6 +88,7 @@ export const SplayCaveWalls: React.FC<SplayCaveWallsProps> = ({
   onGenerated,
   onError,
   onStatusChange,
+  lang = 'sk',
 }) => {
   const [geometry, setGeometry] = useState<THREE.BufferGeometry | null>(null);
   const [isComputing, setIsComputing] = useState<boolean>(false);
@@ -207,7 +209,7 @@ export const SplayCaveWalls: React.FC<SplayCaveWallsProps> = ({
       }
       if (onStatusChange) {
         onStatusChange({
-          msg: 'Tento model neobsahuje pomocné splay zámery (lúče na steny) pre 2D SDF rekonštrukciu.',
+          msg: getTranslation(lang, 'layers.noSplaysMsg'),
           type: 'info',
         });
         setTimeout(() => {
@@ -258,7 +260,7 @@ export const SplayCaveWalls: React.FC<SplayCaveWallsProps> = ({
     setIsComputing(true);
     if (onStatusChange) {
       onStatusChange({
-        msg: 'Generujem 3D steny jaskyne (Splay SDF)... Prosím čakajte.',
+        msg: getTranslation(lang, 'splayWalls.starting'),
         type: 'progress',
         progress: 5,
       });
@@ -274,7 +276,7 @@ export const SplayCaveWalls: React.FC<SplayCaveWallsProps> = ({
       if (data.status === 'progress') {
         if (onStatusChange) {
           onStatusChange({
-            msg: data.message || `Generujem 3D steny jaskyne (Splay SDF)... ${data.progress}%`,
+            msg: fmt(getTranslation(lang, 'splayWalls.progress'), data.progress),
             type: 'progress',
             progress: data.progress,
           });
@@ -298,7 +300,7 @@ export const SplayCaveWalls: React.FC<SplayCaveWallsProps> = ({
 
         if (onStatusChange) {
           onStatusChange({
-            msg: `Splay SDF steny vygenerované (${data.geometry.triangleCount.toLocaleString()} trojuholníkov za ${(data.durationMs / 1000).toFixed(1)}s)`,
+            msg: fmt(getTranslation(lang, 'splayWalls.done'), data.geometry.triangleCount.toLocaleString(), (data.durationMs / 1000).toFixed(1)),
             type: 'success',
           });
           setTimeout(() => {
@@ -317,7 +319,7 @@ export const SplayCaveWalls: React.FC<SplayCaveWallsProps> = ({
         setIsComputing(false);
         if (onStatusChange) {
           onStatusChange({
-            msg: `Chyba pri generovaní Splay SDF stien: ${data.error}`,
+            msg: fmt(getTranslation(lang, 'splayWalls.failed'), data.error),
             type: 'error',
           });
         }
@@ -330,7 +332,7 @@ export const SplayCaveWalls: React.FC<SplayCaveWallsProps> = ({
       const errMsg = err.message || 'Worker computation error';
       if (onStatusChange) {
         onStatusChange({
-          msg: `Chyba Splay SDF workera: ${errMsg}`,
+          msg: fmt(getTranslation(lang, 'splayWalls.workerFailed'), errMsg),
           type: 'error',
         });
       }

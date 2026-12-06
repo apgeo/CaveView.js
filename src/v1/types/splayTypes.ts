@@ -1,3 +1,4 @@
+import type { Language } from '@shared/i18n';
 import type { Vec3 } from '@shared/types';
 import * as THREE from 'three';
 
@@ -135,4 +136,6 @@ export interface SplayCaveWallsProps {
   readonly onGenerated?: (stats: { vertexCount: number; triangleCount: number; durationMs: number }) => void;
   readonly onError?: (errorMessage: string) => void;
   readonly onStatusChange?: (status: { msg: string; type: 'info' | 'error' | 'success' | 'progress'; progress?: number } | null) => void;
+  /** Language of the status texts. */
+  readonly lang?: Language;
 }

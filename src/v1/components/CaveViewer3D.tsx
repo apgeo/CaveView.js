@@ -36,6 +36,7 @@ import { drawingPixelRatio } from '@shared/utils/drawingPixelRatio'
 import type { EntranceClick } from '@shared/components/CaveSharedElements'
 import type { LegClick } from '@shared/components/SurveyPointPicker'
 import type { LegShading, ParsedCave, SectionMask, StationLabel, CaveSurface, Segment, ViewerCameraSnapshot, Vec3 } from '@shared/types'
+import { fmt, getTranslation, type Language } from '@shared/i18n'
 import type { SelStation } from '../../App'
 import type { ViewerOptions } from '@shared/types'
 
@@ -1258,7 +1259,8 @@ const TerrainTile = React.memo(({ surface, colStart, rowStart, colCount, rowCoun
   );
 });
 
-const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTextureDownloadInfo, ...props }: any) => {
+const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTextureDownloadInfo, lang = 'sk', ...props }: any) => {
+  const tr = (key: string) => getTranslation(lang as Language, key);
   const { samples, lines } = surface.dtm;
   const heightRange = useMemo(() => getTerrainHeightRange(surface), [surface]);
   const initialTerrainSubsample = useMemo(() => getMovingTerrainSubsample(samples, lines), [samples, lines]);
@@ -1327,19 +1329,19 @@ const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTe
 
     if (remoteSource) {
       if (!surface.sjtskBbox) {
-        onStatusChange?.({ msg: 'Chyba: Povrch nemá S-JTSK kalibráciu pre mapové podklady', type: 'error' });
+        onStatusChange?.({ msg: tr('mapTiles.noCalibration'), type: 'error' });
         return;
       }
 
       setWmsLoading(true);
       setWmsProgress(0);
-      onStatusChange?.({ msg: 'Sťahujem mapové podklady...', type: 'progress', progress: 0 });
+      onStatusChange?.({ msg: tr('mapTiles.downloading'), type: 'progress', progress: 0 });
 
       const updateProgress = (p: Progress) => {
         if (!isActive) return;
         const progress = Math.round((p.current / p.total) * 100);
         setWmsProgress(progress);
-        onStatusChange?.({ msg: `Sťahujem mapové podklady (${remoteSource.provider})...`, type: 'progress', progress });
+        onStatusChange?.({ msg: fmt(tr('mapTiles.downloadingFrom'), remoteSource.provider), type: 'progress', progress });
       };
 
       const downloadPromise = remoteSource.type === 'wms'
@@ -1400,7 +1402,7 @@ const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTe
               props.options.surfaceWmsResolution
             );
             onStatusChange?.({
-              msg: `Sťahujem mapové podklady... zoom ${zoomPlan.zoom}, ${zoomPlan.totalTiles} dlaždíc`,
+              msg: fmt(tr('mapTiles.downloadingZoom'), zoomPlan.zoom, zoomPlan.totalTiles),
               type: 'progress',
               progress: 0,
             });
@@ -1470,8 +1472,8 @@ const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTe
           }
           const failedCount = result.failedTiles?.length || 0;
           const successMsg = failedCount > 0
-            ? `Mapové podklady načítané (${result.successfulTiles}/${result.totalTiles}, ${failedCount} chýb)`
-            : 'Mapové podklady úspešne načítané';
+            ? fmt(tr('mapTiles.loadedWithErrors'), result.successfulTiles, result.totalTiles, failedCount)
+            : tr('mapTiles.loaded');
           onStatusChange?.({ msg: successMsg, type: 'success' });
           if (props.onTextureReady) props.onTextureReady(result.dataUrl, result.sjtskBbox);
           setTimeout(() => { if (isActive) onStatusChange?.(null); }, 3000);
@@ -1491,7 +1493,7 @@ const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTe
             durationMs: now - previousInfo.startedAt,
           });
         }
-        onStatusChange?.({ msg: `Chyba: Nepodarilo sa stiahnuť mapové podklady (${err.message})`, type: 'error' });
+        onStatusChange?.({ msg: fmt(tr('mapTiles.failed'), err.message), type: 'error' });
       });
     } else if (typeof url === 'string') {
       const loader = new THREE.TextureLoader()
@@ -2003,7 +2005,7 @@ const CaveViewer3D = ({
       {/* ── Terrain (Fixed in world space) ── */}
       {(o.showSurfaceMesh || o.showSurfaceMeshWire || o.showSurfaceTexture || o.showSurfaceNetwork || o.showContours) && cave.surfaces?.map((surf: CaveSurface, i: number) => (
         <TerrainMesh
-          key={i} surface={surf}
+          key={i} surface={surf} lang={lang}
           showMesh={o.showSurfaceMesh}
           showMeshWire={o.showSurfaceMeshWire}
           showTexture={o.showSurfaceTexture}
@@ -2051,7 +2053,7 @@ const CaveViewer3D = ({
         {/* ── Cave scraps ── */}
         {(o.showScraps || o.accurateScraps || o.scrapsWireframe) && scrapCave.scraps?.length > 0 && (
           <Scraps
-            cave={scrapCave} opacity={o.scrapsOpacity}
+            cave={scrapCave} opacity={o.scrapsOpacity} lang={lang as Language}
             // Ak beží Surface Nets, vypneme "Solid" v tomto komponente, aby sa neprekrývali
             showSolid={o.showScraps && o.scrapsSolid && !o.useSurfaceNet}
             showWire={o.scrapsWireframe}
@@ -2071,6 +2073,7 @@ const CaveViewer3D = ({
         {/* ── Splay SDF Cave Walls (2D) ── */}
         {o.enableSplayWalls && (
           <SplayCaveWalls 
+            lang={lang as Language}
             cave={cave} 
             options={o} 
             showAltitude={o.splayAltitude ?? true}

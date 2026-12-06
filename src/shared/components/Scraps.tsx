@@ -12,6 +12,7 @@ if (!(THREE.BufferGeometry.prototype as any).computeBoundsTree) {
 import { elevColor, normZ } from '@shared/utils/colorUtils'
 import { buildSplayWallGeometry } from '@shared/utils/surfaceReconstruction'
 import type { ParsedCave, ViewerOptions, Vec3 } from '@shared/types'
+import { getTranslation, type Language } from '@shared/i18n'
 import { createStationLabelMap } from '@shared/utils/stationLabelMap'
 import { publishedFileAddress } from '@shared/utils/instanceRoot'
 
@@ -599,8 +600,9 @@ export const Scraps = React.memo(({ cave, opacity, showSolid, showWire, showAlti
   onSurfaceClick?: (origX: number, origY: number, altitude: number, screenX: number, screenY: number) => void
   onProcessingStart?: (i: string) => void
   onProcessingEnd?: () => void
+  lang?: Language
 }) => {
-  const { onProcessingStart, onProcessingEnd, onSurfaceClick } = props as any;
+  const { onProcessingStart, onProcessingEnd, onSurfaceClick, lang = 'sk' } = props as any;
   const [scrapGeo, setScrapGeo] = useState<THREE.BufferGeometry | null>(null)
   const [floorTex, setFloorTex] = useState<THREE.Texture | null>(null)
   const [floorAffine, setFloorAffine] = useState<{a:number,b:number,c:number,d:number,e:number,f:number} | null>(null)
@@ -698,7 +700,7 @@ export const Scraps = React.memo(({ cave, opacity, showSolid, showWire, showAlti
   }, [floorTex])
 
   useEffect(() => {
-    if (onProcessingStart) onProcessingStart('Generujem steny jaskyne...')
+    if (onProcessingStart) onProcessingStart(getTranslation(lang, 'ui.generating_scraps'))
     
     let currentGeo: THREE.BufferGeometry | null = null
 

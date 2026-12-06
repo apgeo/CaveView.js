@@ -3,15 +3,15 @@ import type { ParsedCave, StationLabel, Vec3 } from '@shared/types';
 import { SJTSK_DEF } from './geoUtils';
 import { UTM34_DEF, wgs84ToUtm34 } from './dmrDownloader';
 import { isEntranceStation } from './stationAltitude';
+import { fmt, getTranslation, type Language } from '@shared/i18n';
 
 export type CaveCrsType = 'sjtsk' | 'utm' | 'wgs84' | 'local';
 
 export interface CaveCrsDetection {
   type: CaveCrsType;
-  labelSk: string;
-  labelEn: string;
-  descriptionSk: string;
-  descriptionEn: string;
+  /** The system's name and what follows from it for the surface, in the reader's language. */
+  label: string;
+  description: string;
   georeferenced: boolean;
   hasEntrance: boolean;
   hasFixedStation: boolean;
@@ -22,14 +22,13 @@ export interface CaveCrsDetection {
 /**
  * Zistí súradnicový systém jaskyne a spôsob zamerania vchodu z načítaného modelu (.lox, .3d, .plt).
  */
-export function detectCaveCoordinateSystem(cave?: ParsedCave | null): CaveCrsDetection {
+export function detectCaveCoordinateSystem(cave?: ParsedCave | null, lang: Language = 'sk'): CaveCrsDetection {
+  const t = (key: string) => getTranslation(lang, key);
   if (!cave) {
     return {
       type: 'local',
-      labelSk: 'Neznámy / žiadny model',
-      labelEn: 'Unknown / no model',
-      descriptionSk: 'Model nie je načítaný.',
-      descriptionEn: 'No model loaded.',
+      label: t('crs.unknown'),
+      description: t('crs.noModel'),
       georeferenced: false,
       hasEntrance: false,
       hasFixedStation: false,
@@ -73,10 +72,8 @@ export function detectCaveCoordinateSystem(cave?: ParsedCave | null): CaveCrsDet
 
     return {
       type: 'sjtsk',
-      labelSk: 'S-JTSK (Křovák)',
-      labelEn: 'S-JTSK (Krovak)',
-      descriptionSk: `Jaskyňa je zameraná v štátnom systéme S-JTSK (odklon od UTM severu: ${convergence.toFixed(1)}°). Povrch sa automaticky prepočíta do S-JTSK.`,
-      descriptionEn: `Cave is surveyed in national S-JTSK frame (grid convergence vs UTM: ${convergence.toFixed(1)}°). Surface will be reprojected to S-JTSK.`,
+      label: t('crs.sjtsk'),
+      description: fmt(t('crs.sjtskDesc'), convergence.toFixed(1)),
       georeferenced: true,
       hasEntrance,
       hasFixedStation,
@@ -91,10 +88,8 @@ export function detectCaveCoordinateSystem(cave?: ParsedCave | null): CaveCrsDet
   if (isUtm) {
     return {
       type: 'utm',
-      labelSk: 'GPS (ETRS89-TM34 / UTM)',
-      labelEn: 'GPS (ETRS89-TM34 / UTM)',
-      descriptionSk: 'Jaskyňa je zameraná cez GPS priamo v UTM 34N. DMR 5.0 povrch sedí 1:1 bez nutnosti rotácie.',
-      descriptionEn: 'Cave is surveyed via GPS in UTM 34N. DMR 5.0 surface matches 1:1 without rotation.',
+      label: t('crs.utm'),
+      description: t('crs.utmDesc'),
       georeferenced: true,
       hasEntrance,
       hasFixedStation,
@@ -108,10 +103,8 @@ export function detectCaveCoordinateSystem(cave?: ParsedCave | null): CaveCrsDet
   if (isWgs84) {
     return {
       type: 'wgs84',
-      labelSk: 'WGS84 (geografické stupne)',
-      labelEn: 'WGS84 (geographic degrees)',
-      descriptionSk: 'Súradnice sú v desatinných stupňoch WGS84.',
-      descriptionEn: 'Coordinates are in WGS84 decimal degrees.',
+      label: t('crs.wgs84'),
+      description: t('crs.wgs84Desc'),
       georeferenced: true,
       hasEntrance,
       hasFixedStation,
@@ -122,14 +115,8 @@ export function detectCaveCoordinateSystem(cave?: ParsedCave | null): CaveCrsDet
   // 4. Lokálny meračský systém (nezameraný vchod)
   return {
     type: 'local',
-    labelSk: 'Lokálny meračský systém',
-    labelEn: 'Local survey frame',
-    descriptionSk: hasEntrance
-      ? 'Vchod nemá geodetické GPS/S-JTSK súradnice. Povrch sa ukotví na vchod podľa zadaného GPS.'
-      : 'Model nemá geodetické súradnice ani označený vchod. Povrch sa vycentruje na stred modelu.',
-    descriptionEn: hasEntrance
-      ? 'Entrance lacks absolute GPS/S-JTSK coordinates. Terrain will be anchored to entrance using entered GPS.'
-      : 'Model lacks absolute georeferencing and entrance tag. Terrain will be centered on model midpoint.',
+    label: t('crs.local'),
+    description: t(hasEntrance ? 'crsNote.localEntrance' : 'crsNote.localNoEntrance'),
     georeferenced: false,
     hasEntrance,
     hasFixedStation,

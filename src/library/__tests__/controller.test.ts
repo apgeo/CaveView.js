@@ -56,7 +56,7 @@ describe('ready', () => {
     expect(info.formats['.3d']).toEqual({ stations: true, stationRefs: true, surveyTree: true })
     expect(info.formats['.plt']).toEqual({ stations: true, stationRefs: false, surveyTree: false })
     expect(info.formats['.stl'].stations).toBe(false)
-    expect(info.languages).toEqual(['sk', 'en', 'fr', 'de'])
+    expect(info.languages).toEqual(['sk', 'en', 'fr', 'de', 'ro'])
     expect(controller.getCapabilities()).toBe(info)
     await expect(controller.whenReady()).resolves.toBe(info)
     // One host cannot change what another is told.
@@ -322,7 +322,8 @@ describe('chrome and language', () => {
   })
 
   it('a language without a catalogue is English; a regional code is its language', () => {
-    expect(readLanguage('ro')).toBe('en')
+    expect(readLanguage('hu')).toBe('en')
+    expect(readLanguage('ro-RO')).toBe('ro')
     expect(readLanguage('SK')).toBe('sk')
     expect(readLanguage('fr-CA')).toBe('fr')
     expect(readLanguage('')).toBe('en')

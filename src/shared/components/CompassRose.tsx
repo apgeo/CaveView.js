@@ -1,16 +1,15 @@
 import React, { useMemo } from 'react'
 import type { ViewerCameraSnapshot } from '@shared/types'
 import { requestView } from '@shared/utils/instanceRoot'
+import { fmt, getTranslation, type Language } from '@shared/i18n'
 
 export interface CompassRoseProps {
   cameraData: ViewerCameraSnapshot | null
   onResetNorth?: () => void
-  lang?: 'sk' | 'en' | 'fr' | 'de'
+  lang?: Language
   size?: number
 }
 
-const CARDINALS_SK = ['S', 'SV', 'V', 'JV', 'J', 'JZ', 'Z', 'SZ']
-const CARDINALS_EN = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
 
 export const CompassRose: React.FC<CompassRoseProps> = ({
   cameraData,
@@ -18,6 +17,7 @@ export const CompassRose: React.FC<CompassRoseProps> = ({
   lang = 'sk',
   size = 54
 }) => {
+  const t = (key: string) => getTranslation(lang, key)
   // Compute horizontal azimuth / heading (0° = North, 90° = East, 180° = South, 270° = West)
   const headingDeg = useMemo(() => {
     if (!cameraData) return 0
@@ -45,7 +45,8 @@ export const CompassRose: React.FC<CompassRoseProps> = ({
   }, [cameraData])
 
   const cardinalLabel = useMemo(() => {
-    const cardinals = lang === 'sk' ? CARDINALS_SK : CARDINALS_EN
+    // The catalogue lists sixteen points of the compass; the rose names every second one.
+    const cardinals = getTranslation(lang, 'cardinal.points16').split(' ').filter((_, i) => i % 2 === 0)
     const index = Math.round(headingDeg / 45) % 8
     return cardinals[index]
   }, [headingDeg, lang])
@@ -64,7 +65,7 @@ export const CompassRose: React.FC<CompassRoseProps> = ({
   return (
     <div
       onClick={handleClick}
-      title={lang === 'sk' ? `Azimut: ${Math.round(headingDeg)}° (${cardinalLabel}) • Kliknutím vyrovnať na Sever` : `Heading: ${Math.round(headingDeg)}° (${cardinalLabel}) • Click to reset North`}
+      title={fmt(t('compass.heading'), Math.round(headingDeg), cardinalLabel)}
       style={{
         width: `${size}px`,
         height: `${size}px`,
@@ -139,7 +140,7 @@ export const CompassRose: React.FC<CompassRoseProps> = ({
           textAnchor="middle"
           dominantBaseline="central"
         >
-          {lang === 'sk' ? 'S' : 'N'}
+          {t('compass.north')}
         </text>
 
         {/* Center Pivot */}

@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import type { ParsedCave, StationLabel } from '@shared/types';
 import { instanceOffset } from '@shared/utils/instanceRoot';
 import { tellReader } from '@shared/utils/pageDialogs';
+import { fmt, getTranslation, type Language } from '@shared/i18n';
 
 interface CalibrationPoint {
   svg: { x: number; y: number };
@@ -13,9 +14,11 @@ interface Props {
   cave: ParsedCave;
   onCalibrate: (matches: { src: { x: number; y: number }; dst: { x: number; y: number } }[]) => void;
   onClose: () => void;
+  lang?: Language;
 }
 
-export const CalibrationModal: React.FC<Props> = ({ svgText, cave, onCalibrate, onClose }) => {
+export const CalibrationModal: React.FC<Props> = ({ svgText, cave, onCalibrate, onClose, lang = 'sk' }) => {
+  const t = (key: string) => getTranslation(lang, key);
   const [points, setPoints] = useState<CalibrationPoint[]>([]);
   const [selectedStation, setSelectedStation] = useState<string>('');
   // Where the pointer is in the viewport, and where the viewer's own box starts in it: the loupe
@@ -64,12 +67,12 @@ export const CalibrationModal: React.FC<Props> = ({ svgText, cave, onCalibrate, 
       setPoints(prev => [...prev, { svg: { x: svgX, y: svgY }, stationName: selectedStation }]);
       setSelectedStation('');
     } else {
-      tellReader(imgRef.current, 'Najskôr vyberte stanicu zo zoznamu.');
+      tellReader(imgRef.current, t('floorCalibration.pickFirst'));
     }
   };
 
   const submit = () => {
-    if (points.length < 2) { tellReader(imgRef.current, 'Potrebujete aspoň 2 body.'); return; }
+    if (points.length < 2) { tellReader(imgRef.current, t('floorCalibration.needTwo')); return; }
     const matches = points.map(p => {
       const caveS = cave.stationLabels.find((l: StationLabel) => l.name === p.stationName);
       return { src: { x: caveS!.pos.x, y: -caveS!.pos.z }, dst: p.svg };
@@ -94,14 +97,14 @@ export const CalibrationModal: React.FC<Props> = ({ svgText, cave, onCalibrate, 
     <div className="calibration-overlay">
       <div className="calibration-content">
         <header>
-          <h3>Manuálna kalibrácia mapy</h3>
+          <h3>{t('floorCalibration.title')}</h3>
           <button className="btn-close" onClick={onClose}>×</button>
         </header>
         <div className="calibration-body">
           <div className="svg-container" onMouseMove={(e) => { const box = instanceOffset(e.currentTarget); setMousePos({ x: e.clientX, y: e.clientY, boxLeft: box.left, boxTop: box.top }); setShowLoupe(true); }} onMouseLeave={() => setShowLoupe(false)}>
-            <p className="instruction">1. Vyberte stanicu. 2. Kliknite na mapu. Lupa (10x) pomáha zacieliť.</p>
+            <p className="instruction">{t('floorCalibration.instruction')}</p>
             <div style={{ position: 'relative', flex: 1, overflow: 'auto' }}>
-              <img ref={imgRef} src={svgUrl} alt="Map" onClick={handleImageClick} style={{ cursor: 'crosshair', border: '1px solid #444', display: 'block' }} />
+              <img ref={imgRef} src={svgUrl} alt={t('floorCalibration.mapAlt')} onClick={handleImageClick} style={{ cursor: 'crosshair', border: '1px solid #444', display: 'block' }} />
               {showLoupe && (
                 <canvas ref={loupeCanvasRef} style={{ position: 'fixed', left: mousePos.x - mousePos.boxLeft + 20, top: mousePos.y - mousePos.boxTop - 160, border: '3px solid #2196f3', borderRadius: '50%', pointerEvents: 'none', zIndex: 10001, background: 'white', boxShadow: '0 0 20px rgba(0,0,0,0.5)' }} />
               )}
@@ -109,17 +112,17 @@ export const CalibrationModal: React.FC<Props> = ({ svgText, cave, onCalibrate, 
           </div>
           <div className="controls">
             <div className="station-picker">
-              <label>Vybrať stanicu:</label>
+              <label>{t('floorCalibration.pickStation')}</label>
               <select value={selectedStation} onChange={e => setSelectedStation(e.target.value)}>
-                <option value="">-- vyberte stanicu --</option>
+                <option value="">{t('floorCalibration.choose')}</option>
                 {stationNames.map(name => <option key={name} value={name}>{name}</option>)}
               </select>
             </div>
             <div className="points-list">
-              <h4>Vybrané body ({points.length}):</h4>
+              <h4>{fmt(t('floorCalibration.pickedPoints'), points.length)}</h4>
               <ul>{points.map((p, i) => (<li key={i}>{p.stationName} <button onClick={() => setPoints(prev => prev.filter((_, idx) => idx !== i))}>×</button></li>))}</ul>
             </div>
-            <button className="btn-primary" onClick={submit} disabled={points.length < 2}>Použiť kalibráciu</button>
+            <button className="btn-primary" onClick={submit} disabled={points.length < 2}>{t('floorCalibration.apply')}</button>
           </div>
         </div>
       </div>

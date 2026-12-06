@@ -8,6 +8,7 @@ import type { NavigationBindings } from './NavigationSidebar/types'
 import type { ViewPreset } from '@shared/types'
 import { revealInSidebar, type NavCategory } from './NavigationSidebar/reveal'
 import { isHosted } from '@shared/utils/hosted'
+import { LANGUAGE_NAMES } from '@shared/i18n'
 import { isInShadowRoot, requestView } from '@shared/utils/instanceRoot'
 
 type Bindings = Pick<NavigationBindings,
@@ -138,7 +139,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
       {b.toggleFullscreen && <Tool icon={Maximize} label={t('navigation.fullscreen')} action={b.toggleFullscreen} />}
     </div>
     <div className="viewer-tool-group viewer-language-bar" style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '3px', paddingLeft: '8px' }}>
-      {(['sk', 'en', 'de', 'fr'] as const).map(l => (
+      {(['sk', 'en', 'de', 'fr', 'ro'] as const).map(l => (
         <button
           key={l}
           type="button"
@@ -159,7 +160,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
             cursor: 'pointer',
             transition: 'all 0.15s ease',
           }}
-          title={l === 'sk' ? 'Slovenčina' : l === 'en' ? 'English' : l === 'de' ? 'Deutsch' : 'Français'}
+          title={LANGUAGE_NAMES[l]}
           aria-pressed={b.lang === l}
         >
           {l.toUpperCase()}

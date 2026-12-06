@@ -113,7 +113,7 @@ test.describe('whenReady, getCapabilities and the ready event', () => {
     expect(Object.keys(info.formats).sort()).toEqual(['.3d', '.lox', '.plt', '.ply', '.stl'])
     expect(info.formats['.lox']).toEqual({ stations: true, stationRefs: true, surveyTree: true })
     expect(info.formats['.plt']).toEqual({ stations: true, stationRefs: false, surveyTree: false })
-    expect(info.languages).toEqual(['sk', 'en', 'fr', 'de'])
+    expect(info.languages).toEqual(['sk', 'en', 'fr', 'de', 'ro'])
     expect(await events(page, 'box-a', 'ready')).toEqual([info])
     expect((await call(page, 'box-a', 'getCapabilities') as { value: ReadyInfo }).value).toEqual(info)
     // Asked again later, by a host that subscribed too late for the event.
@@ -489,8 +489,10 @@ test.describe('language and setLanguage', () => {
     await expect(a.locator('.lv-root')).toHaveAttribute('lang', 'fr')
     await expect(b.locator('.lv-root')).toHaveAttribute('lang', 'en')
     // A language with no catalogue falls back to English; a regional code is its language.
-    await call(page, 'box-a', 'setLanguage', 'ro')
+    await call(page, 'box-a', 'setLanguage', 'hu')
     await expect(a.locator('.lv-root')).toHaveAttribute('lang', 'en')
+    await call(page, 'box-a', 'setLanguage', 'ro-RO')
+    await expect(a.locator('.lv-root')).toHaveAttribute('lang', 'ro')
     await call(page, 'box-a', 'setLanguage', 'de-AT')
     await expect(a.locator('.lv-root')).toHaveAttribute('lang', 'de')
     expect(failure(await call(page, 'box-a', 'setLanguage', 7)).code).toBe('invalid_argument')

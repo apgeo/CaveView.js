@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { Line, Html } from '@react-three/drei'
 import type { SelStation } from '../../App'
 import { isHosted } from '@shared/utils/hosted'
+import { getTranslation, type Language } from '@shared/i18n'
 
 export interface SurfaceDepthVisualProps {
   station: SelStation
@@ -54,10 +55,11 @@ export const SurfaceDepthVisual: React.FC<SurfaceDepthVisualProps> = React.memo(
   const closestDist = closestSurfDist !== null && closestSurfDist !== undefined ? closestSurfDist : Math.abs(distToSurf)
   const closestText = `${closestDist.toFixed(1)} m`
 
-  const subVert = lang === 'sk' ? 'kolmo hore' : lang === 'de' ? 'senkrecht' : lang === 'fr' ? 'à l\'aplomb' : 'vertical'
-  const subClosest = lang === 'sk' ? 'najbližší povrch (3D)' : lang === 'de' ? 'nächste Oberfläche (3D)' : lang === 'fr' ? 'surface la plus proche (3D)' : 'closest surface (3D)'
-  const subCombined = lang === 'sk' ? 'kolmo / min. k povrchu' : lang === 'de' ? 'senkrecht / nächste Oberfläche' : lang === 'fr' ? 'à l\'aplomb / plus proche' : 'vertical / closest surface'
-  const surfLabel = lang === 'sk' ? 'Povrch' : lang === 'de' ? 'Oberfläche' : lang === 'fr' ? 'Surface' : 'Surface'
+  const t = (key: string) => getTranslation(lang as Language, key)
+  const subVert = t('depthVisual.vertical')
+  const subClosest = t('depthVisual.closest')
+  const subCombined = t('depthVisual.combined')
+  const surfLabel = t('depthVisual.surface')
 
   return (
     <group>
@@ -221,7 +223,7 @@ export const SurfaceDepthVisual: React.FC<SurfaceDepthVisualProps> = React.memo(
                 pointerEvents: 'none',
                 userSelect: 'none'
               }}>
-                {surfLabel} (kolmo): <span style={{ color: '#38bdf8', fontWeight: 600 }}>{surfaceZ.toFixed(1)} m n.m.</span>
+                {surfLabel} {t('depthVisual.verticalSuffix')} <span style={{ color: '#38bdf8', fontWeight: 600 }}>{surfaceZ.toFixed(1)} m n.m.</span>
               </div>
             </Html>
           )}

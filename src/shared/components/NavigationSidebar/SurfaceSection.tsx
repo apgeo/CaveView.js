@@ -20,7 +20,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                         </div>
                         {!cave.hasSurface && (
                           <span style={{ fontSize: '9px', color: 'var(--cv-text-muted)', fontFamily: 'var(--cv-font-mono)' }}>
-                            ({lang === 'sk' ? 'žiadny' : 'none'})
+                            ({t('surfacePanel.none')})
                           </span>
                         )}
                       </div>} detailsLabel={t('navigation.details')} primary={cave.hasSurface ? <><div className="toggle-row">
@@ -71,22 +71,22 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                               </span>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }} title={`${t('terrain.contourBase')} (${lang === 'sk' ? 'tenké čiary' : 'thin lines'})`}>
-                                <span style={{ fontSize: '9px', color: 'var(--cv-text-muted)' }}>{lang === 'sk' ? 'Tenké' : 'Thin'}</span>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }} title={`${t('terrain.contourBase')} (${t('surfacePanel.thinLines')})`}>
+                                <span style={{ fontSize: '9px', color: 'var(--cv-text-muted)' }}>{t('surfacePanel.thin')}</span>
                                 <ColorPicker
                                   t={t}
                                   style={{ marginLeft: 2 }}
-                                  label={`${t('terrain.contourBase')} (${lang === 'sk' ? 'tenké' : 'thin'})`}
+                                  label={`${t('terrain.contourBase')} (${t('surfacePanel.thinShort')})`}
                                   value={opts.contourColor}
                                   onChange={(c) => setOpts(p => ({ ...p, contourColor: c }))}
                                 />
                               </div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }} title={`${t('terrain.contourMajor')} (${lang === 'sk' ? 'hrubé čiary' : 'thick lines'})`}>
-                                <span style={{ fontSize: '9px', color: 'var(--cv-text-muted)' }}>{lang === 'sk' ? 'Hrubé' : 'Thick'}</span>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }} title={`${t('terrain.contourMajor')} (${t('surfacePanel.thickLines')})`}>
+                                <span style={{ fontSize: '9px', color: 'var(--cv-text-muted)' }}>{t('surfacePanel.thick')}</span>
                                 <ColorPicker
                                   t={t}
                                   style={{ marginLeft: 2 }}
-                                  label={`${t('terrain.contourMajor')} (${lang === 'sk' ? 'hrubé' : 'thick'})`}
+                                  label={`${t('terrain.contourMajor')} (${t('surfacePanel.thickShort')})`}
                                   value={opts.contourColor10}
                                   onChange={(c) => setOpts(p => ({ ...p, contourColor10: c }))}
                                 />
@@ -127,7 +127,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                                 }}
                                 className="btn-mini"
                               >
-                                {lang === 'sk' ? 'Nahrať' : 'Upload'}
+                                {t('surfacePanel.upload')}
                               </button>
                               {opts.surfaceTextureUrl && (
                                 <button
@@ -160,7 +160,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                               <div className="cad-control-row">
                                 <span className="cad-control-label">
                                   <span className="material-symbols-outlined" style={{ fontSize: '14px', color: 'var(--cv-primary)' }} aria-hidden="true">opacity</span>
-                                  <span>{lang === 'sk' ? 'Priehľadnosť povrchu' : 'Surface opacity'}</span>
+                                  <span>{t('surfacePanel.opacity')}</span>
                                 </span>
                                 <span className="cad-control-value">{Math.round(opts.surfaceOpacity * 100)}%</span>
                               </div>
@@ -169,7 +169,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                                 value={opts.surfaceOpacity}
                                 onChange={(e) => setOpts(p => ({ ...p, surfaceOpacity: parseFloat(e.target.value) }))}
                                 className="cad-slider w-full"
-                                title={lang === 'sk' ? 'Priehľadnosť tieňovaného povrchu alebo siete (0.05 – 1.0)' : 'Surface opacity (0.05 – 1.0)'}
+                                title={t('surfacePanel.opacityTitle')}
                               />
                             </div>
                           )}
@@ -178,11 +178,11 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                             <div className="toggle-row" style={{ paddingLeft: '16px', borderTop: 'none', opacity: 0.85 }}>
                               <label className="toggle-label" style={{ fontSize: '10px', color: 'var(--cv-text-muted)' }}>
                                 <span className="material-symbols-outlined" style={{ fontSize: '14px' }} aria-hidden="true">label</span>
-                                {lang === 'sk' ? 'Zobraziť výšky' : 'Show altitudes'}
+                                {t('surfacePanel.showAltitudes')}
                               </label>
                               <button type="button" className={`switch${opts.showContourLabels ? ' on' : ''}`}
                                 onClick={() => toggleOpt('showContourLabels')} role="switch"
-                                aria-checked={opts.showContourLabels} aria-label={lang === 'sk' ? 'Zobraziť výšky' : 'Show altitudes'} />
+                                aria-checked={opts.showContourLabels} aria-label={t('surfacePanel.showAltitudes')} />
                             </div>
                           )}
 
@@ -192,7 +192,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                   <div className="cad-control-label">
                                     <span className="material-symbols-outlined" style={{ fontSize: '14px', color: 'var(--cv-primary)' }} aria-hidden="true">map</span>
-                                    <span>{lang === 'sk' ? 'Zdroj textúry' : 'Texture source'}</span>
+                                    <span>{t('surfacePanel.textureSource')}</span>
                                   </div>
                                   <select
                                     value={opts.surfaceTextureSource}
@@ -200,19 +200,19 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                                     className="cad-select"
                                     style={{ maxWidth: '175px' }}
                                   >
-                                    <option value="custom">{lang === 'sk' ? 'Súbor (JPG/PNG/Lox)' : 'Custom File (JPG/PNG/Lox)'}</option>
+                                    <option value="custom">{t('surfacePanel.customFile')}</option>
                                     {!hosted && <>
-                                    <option value="wms-orto">WMS: Ortofotomapa (ZBGIS GKÚ)</option>
-                                    <option value="wms-orto-freemap">XYZ: Ortofotomapa (Freemap)</option>
-                                    <option value="wms-shadow">WMS: DMR5 Tieňovaný reliéf (ZBGIS GKÚ)</option>
-                                    <option value="wms-geology">WMS: Geologická mapa (ŠGÚDŠ)</option>
+                                    <option value="wms-orto">{t('surfacePanel.srcZbgisOrtho')}</option>
+                                    <option value="wms-orto-freemap">{t('surfacePanel.srcFreemapOrtho')}</option>
+                                    <option value="wms-shadow">{t('surfacePanel.srcZbgisShade')}</option>
+                                    <option value="wms-geology">{t('surfacePanel.srcGeology')}</option>
                                     </>}
-                                    <option value="none">{lang === 'sk' ? 'Vypnutá' : 'None'}</option>
+                                    <option value="none">{t('surfacePanel.sourceOff')}</option>
                                   </select>
                                 </div>
 
                                 <div className="cad-control-row">
-                                  <span>{lang === 'sk' ? 'Priehľadnosť' : 'Opacity'}</span>
+                                  <span>{t('surfacePanel.textureOpacity')}</span>
                                   <span className="cad-control-value">{Math.round(opts.surfaceTextureOpacity * 100)}%</span>
                                 </div>
                                 <input
@@ -224,16 +224,16 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
 
                                 {isRemoteTextureSource(opts.surfaceTextureSource) && (
                                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                    <span style={{ fontSize: '10px', color: 'var(--cv-text-muted)' }}>{lang === 'sk' ? 'Rozlíšenie / zoom' : 'Resolution / zoom'}</span>
+                                    <span style={{ fontSize: '10px', color: 'var(--cv-text-muted)' }}>{t('surfacePanel.resolution')}</span>
                                     <select
                                       value={opts.surfaceWmsResolution}
                                       onChange={(e) => setOpts(p => ({ ...p, surfaceWmsResolution: parseInt(e.target.value) }))}
                                       className="cad-select"
                                     >
-                                      <option value="512">{lang === 'sk' ? 'Auto nízka' : 'Auto low'}</option>
-                                      <option value="1024">{lang === 'sk' ? 'Auto stredná' : 'Auto medium'}</option>
-                                      <option value="2048">{lang === 'sk' ? 'Auto vysoká' : 'Auto high'}</option>
-                                      <option value="4096">{lang === 'sk' ? 'Auto maximum' : 'Auto maximum'}</option>
+                                      <option value="512">{t('surfacePanel.autoLow')}</option>
+                                      <option value="1024">{t('surfacePanel.autoMedium')}</option>
+                                      <option value="2048">{t('surfacePanel.autoHigh')}</option>
+                                      <option value="4096">{t('surfacePanel.autoMax')}</option>
                                     </select>
                                   </div>
                                 )}
@@ -254,7 +254,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                                       style={{ flex: 1 }}
                                     >
                                       <span className="material-symbols-outlined" style={{ fontSize: '12px' }} aria-hidden="true">upload</span>
-                                      <span>{lang === 'sk' ? 'Nahrať JPG/PNG' : 'Upload JPG/PNG'}</span>
+                                      <span>{t('surfacePanel.uploadImage')}</span>
                                     </button>
                                     {opts.surfaceTextureUrl && (
                                       <button
@@ -272,17 +272,17 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                               <div style={{ paddingTop: '8px', borderTop: '1px solid var(--cv-border)' }}>
                                 <div className="cad-control-label" style={{ marginBottom: '6px' }}>
                                   <span className="material-symbols-outlined" style={{ fontSize: '14px', color: 'var(--cv-primary)' }} aria-hidden="true">tune</span>
-                                  <span>{lang === 'sk' ? 'Kalibrácia textúry' : 'Texture calibration'}</span>
+                                  <span>{t('surfacePanel.textureCalibration')}</span>
                                 </div>
 
                                 <div style={{ display: 'flex', gap: '4px', marginBottom: '8px', alignItems: 'center' }}>
-                                  <button onClick={() => shiftTexture(-0.5, 0)} className="btn-mini" title="Vľavo">←</button>
+                                  <button onClick={() => shiftTexture(-0.5, 0)} className="btn-mini" title={t('surfacePanel.left')}>←</button>
                                   <div style={{ flex: 1, textAlign: 'center', fontSize: '10.5px', color: 'var(--cv-primary)', fontFamily: 'var(--cv-font-mono)', fontWeight: 700 }}>
                                     {opts.surfaceTextureOffset.x > 0 ? '+' : ''}{opts.surfaceTextureOffset.x.toFixed(1)} / {opts.surfaceTextureOffset.y > 0 ? '+' : ''}{opts.surfaceTextureOffset.y.toFixed(1)}m
                                   </div>
-                                  <button onClick={() => shiftTexture(0.5, 0)} className="btn-mini" title="Vpravo">→</button>
-                                  <button onClick={() => shiftTexture(0, 0.5)} className="btn-mini" title="Hore">↑</button>
-                                  <button onClick={() => shiftTexture(0, -0.5)} className="btn-mini" title="Dole">↓</button>
+                                  <button onClick={() => shiftTexture(0.5, 0)} className="btn-mini" title={t('surfacePanel.right')}>→</button>
+                                  <button onClick={() => shiftTexture(0, 0.5)} className="btn-mini" title={t('surfacePanel.up')}>↑</button>
+                                  <button onClick={() => shiftTexture(0, -0.5)} className="btn-mini" title={t('surfacePanel.down')}>↓</button>
                                 </div>
 
                                 <button
@@ -290,24 +290,24 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                                   className="btn-mini"
                                   style={{ width: '100%', marginBottom: '8px' }}
                                 >
-                                  {lang === 'sk' ? 'Reset posunu textúry' : 'Reset texture offset'}
+                                  {t('surfacePanel.resetTextureOffset')}
                                 </button>
 
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                  <span style={{ fontSize: '10px', color: 'var(--cv-text-muted)' }}>{lang === 'sk' ? 'Súbor .txt (Therion/S-JTSK)' : 'Therion/S-JTSK .txt calib'}</span>
+                                  <span style={{ fontSize: '10px', color: 'var(--cv-text-muted)' }}>{t('surfacePanel.calibTxt')}</span>
                                   <button onClick={() => calibFileInputRef.current?.click()} className="btn-mini" style={{ color: '#fbbf24', borderColor: 'rgba(251,191,36,0.3)' }}>
-                                    {lang === 'sk' ? 'Nahrať' : 'Load'}
+                                    {t('surfacePanel.load')}
                                   </button>
                                 </div>
                                 {opts.surfaceTextureCalibration && (
                                   <div style={{ fontSize: '9px', color: '#10b981', marginTop: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                                     <span className="material-symbols-outlined" style={{ fontSize: '12px' }} aria-hidden="true">check_circle</span>
-                                    {lang === 'sk' ? 'Kalibrácia aktívna' : 'Calibration active'}
+                                    {t('surfacePanel.calibrationActive')}
                                     <button onClick={() => setOpts(p => ({ ...p, surfaceTextureCalibration: null }))} style={{ marginLeft: 'auto', background: 'none', border: 'none', color: '#f87171', padding: 0, cursor: 'pointer' }}>✕</button>
                                   </div>
                                 )}
-                                <input type="file" ref={calibFileInputRef} onChange={handleCalibFile} accept=".txt" style={{ display: 'none' }} aria-label={lang === 'sk' ? 'Kalibračný súbor' : 'Calibration file'} />
-                                <input type="file" ref={textureFileInputRef} onChange={handleTextureFile} accept="image/*" style={{ display: 'none' }} aria-label={lang === 'sk' ? 'Textúra povrchu' : 'Surface texture image'} />
+                                <input type="file" ref={calibFileInputRef} onChange={handleCalibFile} accept=".txt" style={{ display: 'none' }} aria-label={t('surfacePanel.calibrationFile')} />
+                                <input type="file" ref={textureFileInputRef} onChange={handleTextureFile} accept="image/*" style={{ display: 'none' }} aria-label={t('surfacePanel.surfaceTexture')} />
                               </div>
                             </div>
                           )}
@@ -328,7 +328,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
 </SidebarAccordion><SidebarAccordion infoTopic="calibration" lang={lang} heading={<div className="cad-card-header">
                           <div className="cad-card-title">
                             <span className="material-symbols-outlined" aria-hidden="true">location_on</span>
-                            <span>{lang === 'sk' ? 'Kalibrácia modelu (X, Y, Z)' : 'Cave calibration (X, Y, Z)'}</span>
+                            <span>{t('surfacePanel.caveCalibration')}</span>
                           </div>
                         </div>} detailsLabel={t('navigation.details')}>
 
@@ -368,14 +368,14 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                             className="btn-mini"
                             style={{ width: '100%', marginTop: '8px' }}
                           >
-                            {lang === 'sk' ? 'Resetovať polohu' : 'Reset position'}
+                            {t('surfacePanel.resetPosition')}
                           </button>
                         </div>
 
 </SidebarAccordion><SidebarAccordion infoTopic="calibration" lang={lang} heading={<div className="cad-card-header">
                           <div className="cad-card-title">
                             <span className="material-symbols-outlined" aria-hidden="true">terrain</span>
-                            <span>{lang === 'sk' ? 'Kalibrácia povrchu (X, Y, Z)' : 'Surface calibration (X, Y, Z)'}</span>
+                            <span>{t('surfacePanel.surfaceCalibration')}</span>
                           </div>
                         </div>} detailsLabel={t('navigation.details')}>
 
@@ -413,29 +413,29 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                             className="btn-mini"
                             style={{ width: '100%', marginTop: '8px' }}
                           >
-                            {lang === 'sk' ? 'Reset kalibrácie povrchu' : 'Reset surface calibration'}
+                            {t('surfacePanel.resetSurfaceCalibration')}
                           </button>
                         </div>
 
 </SidebarAccordion><SidebarAccordion infoTopic="calibration" lang={lang} heading={<div className="cad-card-header">
                         <div className="cad-card-title">
                           <span className="material-symbols-outlined" aria-hidden="true">open_with</span>
-                          {lang === 'sk' ? '3D kalibračné gizmo terénu' : '3D Terrain Gizmo'}
+                          {t('surfacePanel.terrainGizmo')}
                         </div>
                         <button type="button" className={`switch${opts.terrainCalibrationMode ? ' on' : ''}`}
                           onClick={() => setOpts(p => ({ ...p, terrainCalibrationMode: !p.terrainCalibrationMode }))}
                           role="switch"
                           aria-checked={opts.terrainCalibrationMode}
-                          aria-label={lang === 'sk' ? '3D kalibračné gizmo terénu' : '3D Terrain Gizmo'}
+                          aria-label={t('surfacePanel.terrainGizmo')}
                         />
                       </div>} detailsLabel={t('navigation.details')}>
 
                       <p style={{ fontSize: '9px', color: 'var(--cv-text-muted)', margin: '0 0 8px 0', lineHeight: '1.3' }}>
-                        {lang === 'sk' ? 'Aktivuje 3D manipulačné šípky priamo nad terénom v scéne pre real-time doladenie pozície.' : 'Activates 3D transformation arrows directly above the terrain in the scene for real-time alignment.'}
+                        {t('surfacePanel.terrainGizmoHint')}
                       </p>
                       {opts.surfaceOffset && (
                         <div className="cad-subcard" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '9px', color: 'var(--cv-text-muted)', fontFamily: 'var(--cv-font-mono)' }}>
-                          <span>Offset:</span>
+                          <span>{t('surfacePanel.offset')}</span>
                           <span style={{ color: 'var(--cv-text)', fontWeight: 600 }}>X: {opts.surfaceOffset.x} | Y: {opts.surfaceOffset.y} | Z: {opts.surfaceOffset.z}m</span>
                         </div>
                       )}
@@ -443,13 +443,13 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
 </SidebarAccordion><SidebarAccordion infoTopic="surface" lang={lang} heading={<div className="cad-card-header">
                         <div className="cad-card-title">
                           <span className="material-symbols-outlined" aria-hidden="true">upload_file</span>
-                          <span>{lang === 'sk' ? 'Pridať TIFF povrch' : 'Add TIFF surface'}</span>
+                          <span>{t('surfacePanel.addTiff')}</span>
                         </div>
                         <button
                           onClick={() => tiffFileInputRef.current?.click()}
                           className="btn-mini"
                         >
-                          {lang === 'sk' ? 'Vybrať .tif' : 'Select .tif'}
+                          {t('surfacePanel.selectTif')}
                         </button>
                         <input
                           type="file" ref={tiffFileInputRef} accept=".tif,.tiff" style={{ display: 'none' }}
@@ -461,22 +461,20 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                       </div>} detailsLabel={t('navigation.details')}>
 
                       <div className="cad-subcard" style={{ fontSize: '9px', color: 'var(--cv-text-muted)', lineHeight: '1.4' }}>
-                        {lang === 'sk'
-                          ? 'Tip: Ak máš aj .tfw (World file), načítaj ho pre presné umiestnenie.'
-                          : 'Tip: If you have a .tfw file, load it for precise positioning.'}
+                        {t('surfacePanel.tfwTip')}
                         <button
                           onClick={() => tfwFileInputRef.current?.click()}
                           className="btn-mini"
                           style={{ display: 'block', marginTop: '6px', color: 'var(--cv-primary)' }}
                         >
-                          {lang === 'sk' ? 'Načítať .tfw' : 'Load .tfw'}
+                          {t('surfacePanel.loadTfw')}
                         </button>
                         <input
                           type="file" ref={tfwFileInputRef} accept=".tfw" style={{ display: 'none' }}
                           onChange={async (e) => {
                             const file = e.target.files?.[0];
                             if (file && cave) {
-                              tellReader(e.target, lang === 'sk' ? 'Najlepšie je pretiahnuť oba súbory (tif+tfw) naraz do okna.' : 'Best results: drag and drop both tif and tfw together.');
+                              tellReader(e.target, t('surfacePanel.dropBoth'));
                             }
                           }}
                         />
@@ -485,7 +483,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
 </SidebarAccordion>{!hosted && <SidebarAccordion navTarget="dmr5" infoTopic="dmr5" lang={lang} heading={<div className="cad-card-header">
                         <div className="cad-card-title">
                           <span className="material-symbols-outlined" style={{ color: '#f59e0b' }} aria-hidden="true">cloud_download</span>
-                          <span>{lang === 'sk' ? 'Stiahnuť DMR 5.0 (GKÚ LiDAR SR)' : 'Download DMR 5.0 (GKÚ LiDAR)'}</span>
+                          <span>{t('surfacePanel.downloadDmr5')}</span>
                         </div>
                       </div>} detailsLabel={t('navigation.details')}>
                         <Dmr5DownloadPanel
@@ -506,9 +504,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
           <button type="button" className={`switch${opts.showMapboxTerrain ? ' on' : ''}`} role="switch" aria-label={t('navigation.mapbox')} aria-checked={opts.showMapboxTerrain} onClick={() => toggleOpt('showMapboxTerrain')} />
         </div>} detailsLabel={t('navigation.details')}>
           <div className="cad-subcard" style={{ fontSize: '9px', color: 'var(--cv-text-muted)', lineHeight: '1.4' }}>
-            {lang === 'sk'
-              ? 'Dynamický 3D terén a satelitné snímky generované zo služby Mapbox pre Engine v2.'
-              : 'Dynamic 3D surface mesh and satellite imagery streamed from Mapbox for Engine v2.'}
+            {t('surfacePanel.mapboxHint')}
           </div>
         </SidebarAccordion>
       )}

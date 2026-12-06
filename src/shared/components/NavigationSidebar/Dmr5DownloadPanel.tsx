@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { ParsedCave } from '@shared/types';
-import type { Language } from '@shared/i18n';
+import { fmt, getTranslation, type Language } from '@shared/i18n';
 import { guessCaveCoordinates } from '@shared/utils/dmrDownloader';
 import { detectCaveCoordinateSystem } from '@shared/utils/caveCoordinateSystem';
 
@@ -31,11 +31,11 @@ export function Dmr5DownloadPanel({
   lastDownloadedDmr,
   onSaveFiles,
 }: Dmr5DownloadPanelProps) {
-  const isSk = lang === 'sk';
+  const t = (key: string) => getTranslation(lang, key);
 
   // Inicializácia zo známych GPS súradníc jaskyne
   const initialGps = guessCaveCoordinates(cave);
-  const crsInfo = detectCaveCoordinateSystem(cave);
+  const crsInfo = detectCaveCoordinateSystem(cave, lang);
   const [latStr, setLatStr] = useState<string>(initialGps ? initialGps.lat.toFixed(6) : '48.665276');
   const [lonStr, setLonStr] = useState<string>(initialGps ? initialGps.lon.toFixed(6) : '20.817054');
   const [extent, setExtent] = useState<number>(500);
@@ -60,14 +60,14 @@ export function Dmr5DownloadPanel({
   };
 
   const getSourceLabel = () => {
-    if (!initialGps) return isSk ? '📍 Ručne zadané GPS' : '📍 Manual GPS';
+    if (!initialGps) return t('dmr5.manualGps');
     if (initialGps.source === 'entrance_gps') {
-      return isSk ? `📍 Vchod (${initialGps.stationName || 'GPS'})` : `📍 Entrance (${initialGps.stationName || 'GPS'})`;
+      return fmt(t('dmr5.entrance'), initialGps.stationName || 'GPS');
     }
     if (initialGps.source === 'station_gps') {
-      return isSk ? `📍 Stanica (${initialGps.stationName || 'GPS'})` : `📍 Station (${initialGps.stationName || 'GPS'})`;
+      return fmt(t('dmr5.station'), initialGps.stationName || 'GPS');
     }
-    return isSk ? '📍 Model (prepočítané z jaskyne)' : '📍 Model (reprojected)';
+    return t('dmr5.model');
   };
 
   return (
@@ -78,7 +78,7 @@ export function Dmr5DownloadPanel({
             cloud_download
           </span>
           <span style={{ fontSize: '11px', fontWeight: 700, color: '#f59e0b' }}>
-            {isSk ? 'DMR 5.0 (GKÚ LiDAR SR)' : 'DMR 5.0 (GKÚ LiDAR)'}
+            {t('dmr5.title')}
           </span>
         </div>
         <span style={{ fontSize: '8.5px', color: 'var(--cv-text-muted)', fontFamily: 'var(--cv-font-mono)' }}>
@@ -87,9 +87,7 @@ export function Dmr5DownloadPanel({
       </div>
 
       <p style={{ fontSize: '9px', color: 'var(--cv-text-muted)', margin: '0 0 8px 0', lineHeight: 1.35 }}>
-        {isSk
-          ? 'Stiahnutie oficiálneho digitálneho modelu reliéfu SR (DMR 5.0) zo štátnej služby INSPIRE OGC WCS (1 m raster).'
-          : 'Download official Slovak digital terrain model (DMR 5.0) from state INSPIRE OGC WCS service (1 m raster).'}
+        {t('dmr5.desc')}
       </p>
 
       {/* Detekcia súradnicového systému jaskyne */}
@@ -105,15 +103,15 @@ export function Dmr5DownloadPanel({
           gap: '2px',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '9px' }}>
-            <span style={{ color: 'var(--cv-text-muted)' }}>{isSk ? 'Súradnice jaskyne:' : 'Cave CRS:'}</span>
+            <span style={{ color: 'var(--cv-text-muted)' }}>{t('dmr5.caveCrs')}</span>
             <span style={{ color: crsInfo.georeferenced ? '#10b981' : '#f59e0b', fontWeight: 600 }}>
-              {isSk ? crsInfo.labelSk : crsInfo.labelEn}
+              {crsInfo.label}
             </span>
           </div>
           {crsInfo.entranceStation && (
             <div style={{ fontSize: '8.5px', color: 'var(--cv-text-muted)' }}>
-              {isSk ? 'Vchod:' : 'Entrance:'} <strong style={{ color: 'var(--cv-text)' }}>{crsInfo.entranceStation.name}</strong>
-              {crsInfo.entranceStation.altitude ? ` (${crsInfo.entranceStation.altitude.toFixed(1)} m n.m.)` : ''}
+              {t('dmr5.entranceLabel')} <strong style={{ color: 'var(--cv-text)' }}>{crsInfo.entranceStation.name}</strong>
+              {crsInfo.entranceStation.altitude ? fmt(t('dmr5Extra.entranceAltitude'), crsInfo.entranceStation.altitude.toFixed(1)) : ''}
             </div>
           )}
         </div>
@@ -176,7 +174,7 @@ export function Dmr5DownloadPanel({
       <div style={{ marginBottom: '8px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
           <span style={{ fontSize: '9px', color: 'var(--cv-text-muted)' }}>
-            {isSk ? 'Rozsah výseku' : 'Tile extent'}
+            {t('dmr5.extent')}
           </span>
           <span style={{ fontSize: '9px', fontFamily: 'var(--cv-font-mono)', color: 'var(--cv-primary)', fontWeight: 600 }}>
             {extent >= 1000 ? `${(extent / 1000).toFixed(extent % 1000 === 0 ? 0 : 1)} km` : `${extent} m`} ({extent} × {extent} m · {((extent * extent) / 10000).toFixed(0)} ha)
@@ -222,7 +220,7 @@ export function Dmr5DownloadPanel({
             }}
             disabled={isDownloading}
           >
-            {isSk ? 'Vlastný' : 'Custom'}
+            {t('dmr5.custom')}
           </button>
         </div>
 
@@ -234,7 +232,7 @@ export function Dmr5DownloadPanel({
             onClick={() => setExtent((prev) => Math.max(500, (Math.round(prev / 500) - 1) * 500))}
             disabled={isDownloading || extent <= 500}
             style={{ padding: '2px 5px', fontSize: '9px', fontFamily: 'var(--cv-font-mono)', minWidth: '46px' }}
-            title={isSk ? 'Zmenšiť rozsah o 500 m' : 'Decrease extent by 500 m'}
+            title={t('dmr5.decrease')}
           >
             -500 m
           </button>
@@ -249,7 +247,7 @@ export function Dmr5DownloadPanel({
             disabled={isDownloading}
             className="cad-slider"
             style={{ flex: 1, margin: 0 }}
-            title={isSk ? `Rozsah výseku: ${extent} m` : `Tile extent: ${extent} m`}
+            title={fmt(t('dmr5.extentValue'), extent)}
           />
 
           <button
@@ -258,7 +256,7 @@ export function Dmr5DownloadPanel({
             onClick={() => setExtent((prev) => Math.min(10000, (Math.round(prev / 500) + 1) * 500))}
             disabled={isDownloading || extent >= 10000}
             style={{ padding: '2px 5px', fontSize: '9px', fontFamily: 'var(--cv-font-mono)', minWidth: '46px' }}
-            title={isSk ? 'Zväčšiť rozsah o 500 m' : 'Increase extent by 500 m'}
+            title={t('dmr5.increase')}
           >
             +500 m
           </button>
@@ -266,7 +264,7 @@ export function Dmr5DownloadPanel({
 
         {/* Priame zadanie vlastnej hodnoty */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '8.5px', color: 'var(--cv-text-muted)' }}>
-          <span>{isSk ? 'Vlastná hodnota (krok 500 m):' : 'Custom size (500 m step):'}</span>
+          <span>{t('dmr5.customSize')}</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
             <input
               type="number"
@@ -303,12 +301,12 @@ export function Dmr5DownloadPanel({
       <div style={{ marginBottom: '8px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
           <span style={{ fontSize: '9px', color: 'var(--cv-text-muted)' }}>
-            {isSk ? 'Výškový systém' : 'Vertical datum'}
+            {t('dmr5.datum')}
           </span>
           <span style={{ fontSize: '8.5px', color: heightSystem === 'bpv' ? '#10b981' : '#f59e0b', fontWeight: 600 }}>
             {heightSystem === 'bpv'
-              ? (isSk ? 'Bpv (-41.6 m kvázigeoid)' : 'Bpv (-41.6 m geoid)')
-              : (isSk ? 'ETRS89 elipsoid' : 'ETRS89 ellipsoid')}
+              ? (t('dmr5.bpvGeoid'))
+              : (t('dmr5.etrsEllipsoid'))}
           </span>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
@@ -325,9 +323,9 @@ export function Dmr5DownloadPanel({
               color: heightSystem === 'bpv' ? '#10b981' : undefined,
               fontWeight: heightSystem === 'bpv' ? 700 : undefined,
             }}
-            title={isSk ? 'Nadmorská výška Balt po vyrovnaní (Bpv) - zhodná s meraním jaskýň' : 'Baltic sea level altitude (Bpv) matching cave survey'}
+            title={t('dmr5.bpvTitle')}
           >
-            {isSk ? 'Bpv (nadmorská)' : 'Bpv (sea level)'}
+            {t('dmr5.bpv')}
           </button>
           <button
             type="button"
@@ -342,15 +340,15 @@ export function Dmr5DownloadPanel({
               color: heightSystem === 'etrs89' ? '#f59e0b' : undefined,
               fontWeight: heightSystem === 'etrs89' ? 700 : undefined,
             }}
-            title={isSk ? 'Pôvodné neskorigované elipsoidické výšky GRS80 zo satelitného skenovania GKÚ' : 'Original uncorrected GRS80 ellipsoidal heights from GKÚ LiDAR'}
+            title={t('dmr5.etrsTitle')}
           >
-            {isSk ? 'ETRS89 (elipsoid)' : 'ETRS89 (ellipsoid)'}
+            {t('dmr5.etrs')}
           </button>
         </div>
         <div style={{ fontSize: '8px', color: 'var(--cv-text-muted)', marginTop: '2px', lineHeight: 1.25 }}>
           {heightSystem === 'bpv'
-            ? (isSk ? '✓ Zhodná s výškami jaskynných staníc a vchodov v Bpv.' : '✓ Matches cave survey stations and entrance altitudes in Bpv.')
-            : (isSk ? '⚠ Surový raster o ~41.6 m vyššie než nadmorská výška.' : '⚠ Raw raster ~41.6 m higher than sea level.')}
+            ? (t('dmr5.bpvNote'))
+            : (t('dmr5.etrsNote'))}
         </div>
       </div>
 
@@ -379,8 +377,8 @@ export function Dmr5DownloadPanel({
         </span>
         <span>
           {isDownloading
-            ? (isSk ? 'Sťahujem DMR 5.0 (WCS)...' : 'Downloading DMR 5.0...')
-            : (isSk ? 'Stiahnuť a zobraziť povrch' : 'Download & View Terrain')}
+            ? (t('dmr5.downloading'))
+            : (t('dmr5.download'))}
         </span>
       </button>
 
@@ -388,15 +386,15 @@ export function Dmr5DownloadPanel({
       {lastDownloadedDmr && (
         <div style={{ marginTop: '8px', paddingTop: '6px', borderTop: '1px dashed rgba(245, 158, 11, 0.25)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '9px', marginBottom: '2px' }}>
-            <span style={{ color: 'var(--cv-text-muted)' }}>{isSk ? 'Systém:' : 'System:'}</span>
+            <span style={{ color: 'var(--cv-text-muted)' }}>{t('dmr5.system')}</span>
             <span style={{ fontFamily: 'var(--cv-font-mono)', color: lastDownloadedDmr.heightSystem === 'etrs89' ? '#f59e0b' : '#10b981', fontWeight: 600 }}>
               {lastDownloadedDmr.heightSystem === 'etrs89'
                 ? 'ETRS89 (elipsoid)'
-                : `Bpv (m n.m., -${(lastDownloadedDmr.quasigeoidUndulation || 41.6).toFixed(1)} m)`}
+                : fmt(t('dmr5Extra.systemBpv'), (lastDownloadedDmr.quasigeoidUndulation || 41.6).toFixed(1))}
             </span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '9px', marginBottom: '4px' }}>
-            <span style={{ color: 'var(--cv-text-muted)' }}>{isSk ? 'Prevýšenie:' : 'Elevation range:'}</span>
+            <span style={{ color: 'var(--cv-text-muted)' }}>{t('dmr5.range')}</span>
             <span style={{ fontFamily: 'var(--cv-font-mono)', color: '#38bdf8', fontWeight: 600 }}>
               {lastDownloadedDmr.minZ.toFixed(1)} – {lastDownloadedDmr.maxZ.toFixed(1)} m
             </span>
@@ -416,10 +414,10 @@ export function Dmr5DownloadPanel({
               justifyContent: 'center',
               gap: '4px',
             }}
-            title={isSk ? 'Uložiť stiahnutý GeoTIFF a World File do počítača' : 'Save downloaded GeoTIFF and World File to PC'}
+            title={t('dmr5.saveTitle')}
           >
             <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>save_alt</span>
-            <span>{isSk ? 'Uložiť .tif + .tfw do PC' : 'Save .tif + .tfw to PC'}</span>
+            <span>{t('dmr5.save')}</span>
           </button>
         </div>
       )}

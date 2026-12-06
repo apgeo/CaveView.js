@@ -29,6 +29,7 @@ import { drawingPixelRatio } from '@shared/utils/drawingPixelRatio'
 import { ViewGizmo } from '@shared/components/ViewGizmo'
 import type { ParsedCave, ViewerOptions, StationLabel, CaveViewerNextGenProps, Vec3, ViewerCameraSnapshot } from '@shared/types'
 import type { LiDARAnomaly } from '@shared/utils/speleoAnalysis'
+import type { Language } from '@shared/i18n'
 import { instanceEvents, keyboardEvents } from '@shared/utils/instanceRoot'
 import { DrawingSurfaceBridge } from '@shared/components/DrawingSurfaceBridge'
 
@@ -551,6 +552,7 @@ const CaveViewerNextGen = ({
         {/* ── Splay SDF Cave Walls (2D) ── */}
         {o.enableSplayWalls && (
           <SplayCaveWalls 
+            lang={lang as Language}
             cave={cave} 
             options={o} 
             showAltitude={o.splayAltitude ?? true}
@@ -562,6 +564,7 @@ const CaveViewerNextGen = ({
 
         {(o.showScraps || o.accurateScraps || o.scrapsWireframe) && cave.scraps?.length > 0 && (
           <Scraps 
+            lang={lang as Language}
             cave={cave} 
             options={o}
             opacity={o.scrapsOpacity}

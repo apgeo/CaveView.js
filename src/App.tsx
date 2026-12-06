@@ -173,7 +173,7 @@ async function parseGeoTiffLazy(
   return parseGeoTiff(buffer, tfwText, centerOffset)
 }
 
-import { getBrowserLanguage, getTranslation, Language } from '@shared/i18n';
+import { fmt, getBrowserLanguage, getTranslation, Language } from '@shared/i18n';
 
 // ── Google Drive Config (Vymeň za tvoje reálne kľúče v .env súbore) ──
 const GOOGLE_CLIENT_ID = __LV_LIBRARY__ ? '' : import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
@@ -507,7 +507,7 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
                   ? `${st.denivEntrance >= 0 ? '+' : ''}${st.denivEntrance.toFixed(2)} m`
                   : (baseAltitude !== undefined ? `${(st.altitude - baseAltitude) >= 0 ? '+' : ''}${(st.altitude - baseAltitude).toFixed(2)} m` : t('measuring.unavailable'))}
                 sub={st.refStationName ? (
-                  `${st.refStationType === 'entrance_gps' ? 'vchod s GPS' : st.refStationType === 'entrance' ? 'vchod' : 'ref. bod'} ${st.refStationName}${st.entranceAlt !== null && st.entranceAlt !== undefined ? ` (${st.entranceAlt.toFixed(1)} m)` : ''}`
+                  `${t(st.refStationType === 'entrance_gps' ? 'stationCard.refEntranceGps' : st.refStationType === 'entrance' ? 'stationCard.refEntrance' : 'stationCard.refPoint')} ${st.refStationName}${st.entranceAlt !== null && st.entranceAlt !== undefined ? ` (${st.entranceAlt.toFixed(1)} m)` : ''}`
                 ) : undefined}
               />
             )}
@@ -597,10 +597,10 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
                           alignSelf: 'flex-start',
                           marginTop: '2px',
                         }}
-                        title={lang === 'sk' ? "Stiahnuť terén DMR 5.0 (GKÚ SR LiDAR) pre okolie tohto bodu" : "Download DMR 5.0 terrain around this point"}
+                        title={t('main.dmr5AroundPointTitle')}
                       >
                         <span className="material-symbols-outlined" style={{ fontSize: '12px' }}>cloud_download</span>
-                        <span>{lang === 'sk' ? 'Stiahnuť DMR 5.0 (500m)' : 'Download DMR 5.0 (500m)'}</span>
+                        <span>{t('main.dmr5AroundPoint')}</span>
                       </button>
                     )}
                   </div>
@@ -639,8 +639,8 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
                 {!editGps ? (
                   st.gps ? (
                     <>
-                      <Row label="Latitude" value={`${st.gps.lat.toFixed(6)}°`} />
-                      <Row label="Longitude" value={`${st.gps.lon.toFixed(6)}°`} />
+                      <Row label={t('main.latitude')} value={`${st.gps.lat.toFixed(6)}°`} />
+                      <Row label={t('main.longitude')} value={`${st.gps.lon.toFixed(6)}°`} />
                       <div style={{ marginTop: 6, display: 'flex', gap: 14, alignItems: 'center' }}>
                         <a
                           href={`https://maps.google.com/?q=${st.gps.lat.toFixed(6)},${st.gps.lon.toFixed(6)}`}
@@ -880,6 +880,7 @@ const ColorScaleLegend = ({ caveLegend, surfLegend, shadingLegend = null, lang, 
   altitudeMode?: 'absolute' | 'relative'
   bottom?: number
 }) => {
+  const t = (key: string) => getTranslation(lang as Language, key)
   if (!caveLegend && !surfLegend && !shadingLegend) return null
   
   const gradient = 'linear-gradient(to top, #142ea6 0%, #197ad9 18%, #1fc7b8 35%, #2ede61 50%, #ccf01a 65%, #f7990d 80%, #e01a1a 100%)'
@@ -920,7 +921,7 @@ const ColorScaleLegend = ({ caveLegend, surfLegend, shadingLegend = null, lang, 
              {formatAlt(caveLegend.minAlt)}
           </div>
           <div style={{ fontSize: 8, color: '#fff', textShadow: '0 1px 2px #000', marginTop: 2, fontWeight: 700, letterSpacing: '0.02em' }}>
-            {lang === 'sk' ? 'Jaskyňa' : 'Cave'}{isRel ? ' (rel)' : ''}
+            {t('scaleLegend.cave')}{isRel ? ' (rel)' : ''}
           </div>
         </div>
       )}
@@ -933,7 +934,7 @@ const ColorScaleLegend = ({ caveLegend, surfLegend, shadingLegend = null, lang, 
           <div style={{ fontSize: 9, color: '#fff', textShadow: '0 1px 2px #000', marginTop: 4, fontWeight: 600 }}>
              {Math.round(surfLegend.minAlt)} m
           </div>
-          <div style={{ fontSize: 8, color: '#fff', textShadow: '0 1px 2px #000', marginTop: 2, fontWeight: 700, letterSpacing: '0.02em' }}>{lang === 'sk' ? 'Povrch' : 'Surface'}</div>
+          <div style={{ fontSize: 8, color: '#fff', textShadow: '0 1px 2px #000', marginTop: 2, fontWeight: 700, letterSpacing: '0.02em' }}>{t('scaleLegend.surface')}</div>
         </div>
       )}
       <div style={{ alignSelf: 'flex-end', fontSize: '8px', color: 'rgba(255,255,255,0.4)', fontWeight: 600, paddingBottom: '2px', letterSpacing: '0.02em' }}>
@@ -946,6 +947,7 @@ const ColorScaleLegend = ({ caveLegend, surfLegend, shadingLegend = null, lang, 
 // ─── Processing Overlay (Zobrazí sa len ak operácia trvá > 0.5s) ────────────────
 const ProcessingOverlay = ({ info, lang }: { info: string | null, lang: string }) => {
   if (!info) return null
+  const t = (key: string) => getTranslation(lang as Language, key)
 
   return (
     <div style={{
@@ -964,7 +966,7 @@ const ProcessingOverlay = ({ info, lang }: { info: string | null, lang: string }
           borderTopColor: '#4fc3f7', borderRadius: '50%', animation: 'spin 0.8s linear infinite'
         }} />
         <div style={{ color: '#e2e8f0', fontSize: 14, fontWeight: 600, letterSpacing: '0.02em' }}>{info}</div>
-        <div style={{ color: '#64748b', fontSize: 11 }}>{lang === 'sk' ? 'Toto môže trvať chvíľu pri veľkých modeloch...' : 'This may take a while for large models...'}</div>
+        <div style={{ color: '#64748b', fontSize: 11 }}>{t('main.mayTakeAWhile')}</div>
       </div>
     </div>
   )
@@ -1376,7 +1378,7 @@ export default function App({ mounted }: AppProps = {}) {
     await clearBrowserTileCache();
     setTextureDownloadInfo(null);
     setAppStatus({
-      msg: lang === 'sk' ? 'Cache mapových dlaždíc vyčistená' : 'Map tile cache cleared',
+      msg: t('status.tileCacheCleared'),
       type: 'success',
     });
     setTimeout(() => setAppStatus(null), 2500);
@@ -1399,7 +1401,7 @@ export default function App({ mounted }: AppProps = {}) {
     lidarWorkerRef.current = null;
     setIsLiDARAnalyzing(false);
     setAppStatus({
-      msg: lang === 'sk' ? 'LiDAR analýza zrušená' : 'LiDAR analysis cancelled',
+      msg: t('status.lidarAnalysisCancelled'),
       type: 'info',
     });
     setTimeout(() => setAppStatus(null), 1800);
@@ -1419,7 +1421,7 @@ export default function App({ mounted }: AppProps = {}) {
     setIsLiDARAnalyzing(true);
     setActiveAnomalyId(null);
     setAppStatus({
-      msg: lang === 'sk' ? 'Pripravujem LiDAR dáta...' : 'Preparing LiDAR data...',
+      msg: t('status.lidarPreparing'),
       type: 'progress',
     });
 
@@ -1453,9 +1455,7 @@ export default function App({ mounted }: AppProps = {}) {
         if (message.type === 'done') {
           setAnomalies(message.anomalies);
           setAppStatus({
-            msg: lang === 'sk'
-              ? `LiDAR analýza hotová: ${message.anomalies.length} nálezov`
-              : `LiDAR analysis finished: ${message.anomalies.length} findings`,
+            msg: fmt(t('status.lidarAnalysisDone'), message.anomalies.length),
             type: 'success',
           });
           setTimeout(() => {
@@ -1463,7 +1463,7 @@ export default function App({ mounted }: AppProps = {}) {
           }, 2500);
         } else {
           setAppStatus({
-            msg: lang === 'sk' ? `LiDAR analýza zlyhala: ${message.error}` : `LiDAR analysis failed: ${message.error}`,
+            msg: fmt(t('status.lidarAnalysisFailed'), message.error),
             type: 'error',
           });
         }
@@ -1474,9 +1474,7 @@ export default function App({ mounted }: AppProps = {}) {
         finishRequest();
         setIsLiDARAnalyzing(false);
         setAppStatus({
-          msg: lang === 'sk'
-            ? `LiDAR worker zlyhal: ${event.message}`
-            : `LiDAR worker failed: ${event.message}`,
+          msg: fmt(t('status.lidarWorkerFailed'), event.message),
           type: 'error',
         });
       };
@@ -1496,9 +1494,7 @@ export default function App({ mounted }: AppProps = {}) {
       lidarWorkerRef.current = null;
       setIsLiDARAnalyzing(false);
       setAppStatus({
-        msg: lang === 'sk'
-          ? `LiDAR analýza sa nepodarila spustiť: ${error instanceof Error ? error.message : String(error)}`
-          : `Unable to start LiDAR analysis: ${error instanceof Error ? error.message : String(error)}`,
+        msg: fmt(t('status.lidarAnalysisNoStart'), error instanceof Error ? error.message : String(error)),
         type: 'error',
       });
     }
@@ -1510,7 +1506,7 @@ export default function App({ mounted }: AppProps = {}) {
     lidarMapWorkerRef.current = null;
     setIsLidarMapGenerating(false);
     setAppStatus({
-      msg: lang === 'sk' ? 'Generovanie 2D mapy zrušené' : '2D map generation cancelled',
+      msg: t('status.planMapCancelled'),
       type: 'info',
     });
     setTimeout(() => setAppStatus(null), 1800);
@@ -1524,7 +1520,7 @@ export default function App({ mounted }: AppProps = {}) {
     lidarMapRequestId.current = requestId;
     setIsLidarMapGenerating(true);
     setAppStatus({
-      msg: lang === 'sk' ? 'Skladám 2D pôdorys z LiDAR bodov...' : 'Building 2D plan map from LiDAR points...',
+      msg: t('status.planMapBuilding'),
       type: 'progress',
     });
 
@@ -1563,7 +1559,7 @@ export default function App({ mounted }: AppProps = {}) {
             cellSize: message.data.cellSize,
           });
           setAppStatus({
-            msg: lang === 'sk' ? '2D mapa z LiDAR modelu je hotová' : 'LiDAR 2D plan map is ready',
+            msg: t('status.planMapReady'),
             type: 'success',
           });
           setTimeout(() => {
@@ -1571,7 +1567,7 @@ export default function App({ mounted }: AppProps = {}) {
           }, 2200);
         } else {
           setAppStatus({
-            msg: lang === 'sk' ? `Generovanie mapy zlyhalo: ${message.error}` : `Map generation failed: ${message.error}`,
+            msg: fmt(t('status.planMapFailed'), message.error),
             type: 'error',
           });
         }
@@ -1582,9 +1578,7 @@ export default function App({ mounted }: AppProps = {}) {
         finishRequest();
         setIsLidarMapGenerating(false);
         setAppStatus({
-          msg: lang === 'sk'
-            ? `Worker mapy zlyhal: ${event.message}`
-            : `Map worker failed: ${event.message}`,
+          msg: fmt(t('status.planMapWorkerFailed'), event.message),
           type: 'error',
         });
       };
@@ -1604,9 +1598,7 @@ export default function App({ mounted }: AppProps = {}) {
       lidarMapWorkerRef.current = null;
       setIsLidarMapGenerating(false);
       setAppStatus({
-        msg: lang === 'sk'
-          ? `Generovanie mapy sa nepodarilo spustiť: ${error instanceof Error ? error.message : String(error)}`
-          : `Unable to start map generation: ${error instanceof Error ? error.message : String(error)}`,
+        msg: fmt(t('status.planMapNoStart'), error instanceof Error ? error.message : String(error)),
         type: 'error',
       });
     }
@@ -1751,7 +1743,7 @@ export default function App({ mounted }: AppProps = {}) {
     if (result.removedCount <= 0) return 0;
     if (result.keptCount < 8) {
       setAppStatus({
-        msg: lang === 'sk' ? 'Úprava by zmazala takmer celý LiDAR model' : 'Edit would remove almost the whole LiDAR model',
+        msg: t('status.lidarEditTooMuch'),
         type: 'error',
       });
       return 0;
@@ -1783,7 +1775,7 @@ export default function App({ mounted }: AppProps = {}) {
     if (mode === 'off' || stroke.length === 0 || lidarEditBusy) return;
     if (!cameraData) {
       setAppStatus({
-        msg: lang === 'sk' ? 'Kamera ešte nie je pripravená na LiDAR editáciu' : 'Camera is not ready for LiDAR editing yet',
+        msg: t('status.lidarCameraNotReady'),
         type: 'error',
       });
       return;
@@ -1795,7 +1787,7 @@ export default function App({ mounted }: AppProps = {}) {
         const selection = selectLidarStrokePoints(stroke, mode === 'keep' ? lidarKeepMaskRef.current : null);
         if (!selection || selection.newlySelectedCount === 0) {
           setAppStatus({
-            msg: lang === 'sk' ? 'Ťah neoznačil žiadne LiDAR body' : 'Brush stroke did not select any LiDAR points',
+            msg: t('status.lidarBrushEmpty'),
             type: 'info',
           });
           return;
@@ -1805,9 +1797,7 @@ export default function App({ mounted }: AppProps = {}) {
           lidarKeepMaskRef.current = selection.mask;
           setLidarKeepSelectionCount(selection.selectedCount);
           setAppStatus({
-            msg: lang === 'sk'
-              ? `Označené na ponechanie: ${selection.selectedCount.toLocaleString()} bodov`
-              : `Marked to keep: ${selection.selectedCount.toLocaleString()} points`,
+            msg: fmt(t('status.lidarMarkedToKeep'), selection.selectedCount.toLocaleString()),
             type: 'info',
           });
           return;
@@ -1816,9 +1806,7 @@ export default function App({ mounted }: AppProps = {}) {
         const removed = applyLidarMaskEdit(selection.mask, false);
         if (removed > 0) {
           setAppStatus({
-            msg: lang === 'sk'
-              ? `Guma zmazala ${removed.toLocaleString()} bodov`
-              : `Eraser removed ${removed.toLocaleString()} points`,
+            msg: fmt(t('status.lidarEraserRemoved'), removed.toLocaleString()),
             type: 'success',
           });
         }
@@ -1832,7 +1820,7 @@ export default function App({ mounted }: AppProps = {}) {
     const mask = lidarKeepMaskRef.current;
     if (!mask || lidarKeepSelectionCount === 0) {
       setAppStatus({
-        msg: lang === 'sk' ? 'Najprv označ body, ktoré chceš ponechať' : 'Mark points to keep first',
+        msg: t('status.lidarMarkFirst'),
         type: 'info',
       });
       return;
@@ -1843,9 +1831,7 @@ export default function App({ mounted }: AppProps = {}) {
       clearLidarKeepSelection();
       setLidarEditMode('off');
       setAppStatus({
-        msg: lang === 'sk'
-          ? `Ponechané označené body, zmazané ${removed.toLocaleString()} bodov`
-          : `Kept marked points, removed ${removed.toLocaleString()} points`,
+        msg: fmt(t('status.lidarKeptRemoved'), removed.toLocaleString()),
         type: 'success',
       });
     }
@@ -1862,7 +1848,7 @@ export default function App({ mounted }: AppProps = {}) {
     setActiveAnomalyId(null);
     setLidarPlanMapPreview(null);
     setAppStatus({
-      msg: lang === 'sk' ? 'LiDAR úprava vrátená späť' : 'LiDAR edit undone',
+      msg: t('status.lidarEditUndone'),
       type: 'success',
     });
   }, [cave, clearLidarKeepSelection, lang]);
@@ -1878,7 +1864,7 @@ export default function App({ mounted }: AppProps = {}) {
     setActiveAnomalyId(null);
     setLidarPlanMapPreview(null);
     setAppStatus({
-      msg: lang === 'sk' ? 'LiDAR body obnovené z pôvodného modelu' : 'LiDAR points restored from original model',
+      msg: t('status.lidarRestored'),
       type: 'success',
     });
   }, [cave, clearLidarKeepSelection, lang, pushLidarUndoSnapshot]);
@@ -2485,7 +2471,7 @@ export default function App({ mounted }: AppProps = {}) {
     const s1 = findStationByName(man1.trim())
     const s2 = findStationByName(man2.trim())
     if (!s1 || !s2) {
-      setErrorMsg('Jeden alebo oba body zadané v meraní neboli nájdené!')
+      setErrorMsg(t('errors.pointsNotFound'))
       setTimeout(() => setErrorMsg(null), 3500)
     } else {
       setSelectedStations([s1, s2])
@@ -2661,7 +2647,7 @@ export default function App({ mounted }: AppProps = {}) {
   const handleFile = useCallback(async (file: File, openId?: number) => {
     const ext = getExt(file.name)
     if (!['.lox', '.3d', '.plt', '.ply', '.stl', '.tif', '.tiff'].includes(ext)) {
-      setErrorMsg(`Nepodporovaný formát: ${ext}. Použite .lox, .3d, .plt, .ply, .stl alebo .tif`)
+      setErrorMsg(fmt(t('errors.unsupportedFormat'), ext))
       return
     }
 
@@ -2751,7 +2737,7 @@ export default function App({ mounted }: AppProps = {}) {
       setProgress(95)
 
       if (parsed.segments.length === 0 && parsed.stations.length === 0 && parsed.pointCount === 0) {
-        throw new LoadFailure('empty_model', 'Súbor neobsahuje žiadne merania, stanice ani mračno bodov.', 'the file holds no leg, station or point')
+        throw new LoadFailure('empty_model', t('errors.emptyModel'), 'the file holds no leg, station or point')
       }
 
       processCaveData(parsed, buf)
@@ -2765,7 +2751,7 @@ export default function App({ mounted }: AppProps = {}) {
     } catch (e: any) {
       if (!latest()) return
       console.error(e)
-      setErrorMsg('Chyba pri načítaní: ' + (e?.message || String(e)))
+      setErrorMsg(fmt(t('errors.loadFailed'), e?.message || String(e)))
       setAppState('error')
       const hostOpen = hostOpenRef.current
       if (hostOpen?.seq === seq) {
@@ -3030,7 +3016,7 @@ export default function App({ mounted }: AppProps = {}) {
       if (!latest()) return
 
       if (parsed.segments.length === 0 && parsed.stations.length === 0 && parsed.pointCount === 0)
-        throw new Error('Súbor neobsahuje žiadne dáta.')
+        throw new Error(t('errors.noData'))
       
       processCaveData(parsed, buf)
       setLoadingStatus('done')
@@ -3039,7 +3025,7 @@ export default function App({ mounted }: AppProps = {}) {
     } catch (e: any) {
       if (!latest()) return
       console.error(e)
-      setErrorMsg('Chyba pri načítaní demo modelu: ' + (e?.message || String(e)))
+      setErrorMsg(fmt(t('errors.demoFailed'), e?.message || String(e)))
       setAppState('error')
     }
   }, [])
@@ -3166,7 +3152,7 @@ export default function App({ mounted }: AppProps = {}) {
 
     } catch (e: any) {
       console.error(e);
-      setErrorMsg('Chyba pri načítaní TIFF: ' + String(e));
+      setErrorMsg(fmt(t('errors.tiffFailed'), String(e)));
       setAppState('error');
     }
   };
@@ -3178,11 +3164,11 @@ export default function App({ mounted }: AppProps = {}) {
     try {
       setIsDmrDownloading(true);
       const bounds = calculateDmr5Bounds(lat, lon, extentMeters);
-      setAppStatus({ msg: `Sťahujem výškový model DMR 5.0 (${bounds.width}×${bounds.height} m)...`, type: 'progress' });
+      setAppStatus({ msg: fmt(t('status.dmr5Downloading'), bounds.width, bounds.height), type: 'progress' });
 
       const tifBuffer = await fetchDmr5GeoTiff(bounds.minE, bounds.maxE, bounds.minN, bounds.maxN, download.signal);
 
-      setAppStatus({ msg: 'Spracovávam DMR 5.0 GeoTIFF a generujem 3D povrch...', type: 'progress' });
+      setAppStatus({ msg: t('status.dmr5Processing'), type: 'progress' });
       const { surface, tfwText, quasigeoidUndulation } = await createDmr5Surface(tifBuffer, bounds.minE, bounds.maxN, cave, { heightSystem });
       // Stopped meanwhile (another model, or the viewer became hosted): the terrain is not added.
       if (download.signal.aborted) return;
@@ -3217,10 +3203,10 @@ export default function App({ mounted }: AppProps = {}) {
       });
 
       const sysText = heightSystem === 'bpv'
-        ? `Bpv m n.m. (-${quasigeoidUndulation.toFixed(1)} m kvázigeoid)`
-        : 'ETRS89 elipsoidické';
+        ? fmt(t('status.dmr5Bpv'), quasigeoidUndulation.toFixed(1))
+        : t('status.dmr5Etrs');
       setAppStatus({
-        msg: `DMR 5.0 úspešne načítaný (${bounds.width}×${bounds.height} m, ${(surface.bounds?.minZ || 0).toFixed(1)} – ${(surface.bounds?.maxZ || 0).toFixed(1)} m n.m., ${sysText})`,
+        msg: fmt(t('status.dmr5Loaded'), bounds.width, bounds.height, (surface.bounds?.minZ || 0).toFixed(1), (surface.bounds?.maxZ || 0).toFixed(1), sysText),
         type: 'success',
       });
     } catch (err: any) {
@@ -3230,7 +3216,7 @@ export default function App({ mounted }: AppProps = {}) {
       }
       console.error('[DMR5] Download error:', err);
       setAppStatus({
-        msg: `Chyba pri sťahovaní DMR 5.0: ${err?.message || String(err)}`,
+        msg: fmt(t('status.dmr5Failed'), err?.message || String(err)),
         type: 'error',
       });
     } finally {
@@ -3506,13 +3492,11 @@ export default function App({ mounted }: AppProps = {}) {
         setUrlValidationStatus('valid')
       } else {
         setUrlValidationStatus('invalid')
-        setUrlValidationError(`Chyba: Server vrátil status ${resp.status}`)
+        setUrlValidationError(fmt(t('share.serverStatus'), resp.status))
       }
     } catch (err: any) {
       setUrlValidationStatus('invalid')
-      setUrlValidationError(lang === 'sk' 
-        ? 'Súbor nie je prístupný. Skontroluj adresu alebo CORS nastavenia servera.' 
-        : 'File not accessible. Check URL or CORS settings.')
+      setUrlValidationError(t('share.notAccessible'))
     }
   }
 
@@ -3540,9 +3524,7 @@ export default function App({ mounted }: AppProps = {}) {
 
   const handleCopyShare = () => {
     if (urlValidationStatus === 'invalid') {
-      if (!askReader(anchorRef.current, lang === 'sk' 
-        ? 'Varovanie: URL adresa modelu nebola overená alebo je chybná. Chceš napriek tomu skopírovať kód?' 
-        : 'Warning: Model URL was not verified or is invalid. Copy anyway?')) {
+      if (!askReader(anchorRef.current, t('share.unverifiedCopyAnyway'))) {
         return
       }
     }
@@ -3811,7 +3793,7 @@ export default function App({ mounted }: AppProps = {}) {
                 <div className="logo-icon">🏔️</div>
                 <h1 className="logo-title" style={{ marginBottom: '3.2px' }}>LochViewer v{APP_VERSION}</h1>
                 <div style={{ fontSize: '11.2px', color: '#94a3b8', marginBottom: '8px', fontWeight: 600, letterSpacing: '0.05em' }}>by DankeZ</div>
-                <div className="welcome-version">aktuálna verzia v{APP_VERSION}{GIT_COMMIT ? ` (${GIT_COMMIT})` : ''}</div>
+                <div className="welcome-version">{t('welcomeScreen.currentVersion')}{APP_VERSION}{GIT_COMMIT ? ` (${GIT_COMMIT})` : ''}</div>
                 <p className="logo-sub" style={{ marginTop: '19.2px' }}>{t('welcome.sub')}</p>
               </div>
 
@@ -3827,7 +3809,7 @@ export default function App({ mounted }: AppProps = {}) {
                 <span className="dz-icon">📂</span>
                 <p className="dz-title">{t('welcome.dzTitle')}</p>
                 <p className="dz-sub">{t('welcome.dzSub')}</p>
-                <div className="dz-or">— alebo —</div>
+                <div className="dz-or">{t('welcomeScreen.or')}</div>
                 <button
                   className="btn-open"
                   onClick={e => { e.stopPropagation(); fileInputRef.current?.click() }}
@@ -3895,7 +3877,7 @@ export default function App({ mounted }: AppProps = {}) {
                     type="button"
                   >
                     <span>📖</span>
-                    <span>{lang === 'sk' ? 'Otvoriť používateľskú príručku (Návod)' : 'Open User Guide & Documentation'}</span>
+                    <span>{t('welcomeScreen.openGuide')}</span>
                   </button>
                 </div>
               </div>}
@@ -3905,7 +3887,7 @@ export default function App({ mounted }: AppProps = {}) {
             <div className="welcome-sidebar">
               <div className="changelog-title">
                 <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>history</span>
-                História verzií
+                {t('welcomeScreen.history')}
               </div>
 
               {WELCOME_CHANGELOG.map(entry => (
@@ -4022,7 +4004,7 @@ export default function App({ mounted }: AppProps = {}) {
                 <div className="recording-status hide-mobile" style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'rgba(239, 68, 68, 0.15)', padding: '4px 12px', borderRadius: '20px', border: '1px solid rgba(239, 68, 68, 0.3)', marginRight: '8px' }}>
                   <div className="record-dot" />
                   <span style={{ fontSize: '11px', fontWeight: 600, color: '#fca5a5' }}>
-                    {lang === 'sk' ? 'NAHRÁVA SA...' : 'RECORDING...'}
+                    {t('main.recording')}
                   </span>
                   <button 
                     onClick={event => activeRecorders.get(instanceRoot(event.currentTarget))?.stop()}
@@ -4046,7 +4028,7 @@ export default function App({ mounted }: AppProps = {}) {
                     <span className="loading-3d">{t('ui.init3d')}</span>
                   </div>
                 }>
-                  <ErrorBoundary onError={reportDrawingError}>
+                  <ErrorBoundary onError={reportDrawingError} lang={lang}>
                     {opts.engine === 'v1' || !isPlyLidar ? (
                       <CaveViewer3D
                         cave={cave}
@@ -4133,8 +4115,8 @@ export default function App({ mounted }: AppProps = {}) {
                     </svg>
                     <div className="lidar-edit-floating">
                       {lidarEditMode === 'erase'
-                        ? (lang === 'sk' ? 'Guma' : 'Erase')
-                        : (lang === 'sk' ? 'Ponechať' : 'Keep')}
+                        ? (t('layers.erase'))
+                        : (t('layers.keep'))}
                       {lidarEditMode === 'keep' && lidarKeepSelectionCount > 0 && (
                         <span>{lidarKeepSelectionCount.toLocaleString()}</span>
                       )}
@@ -4254,20 +4236,20 @@ export default function App({ mounted }: AppProps = {}) {
         <div className="share-overlay" onClick={() => setLidarPlanMapPreview(null)}>
           <div className="plan-map-dialog" onClick={e => e.stopPropagation()}>
             <div className="plan-map-title">
-              <span>{lang === 'sk' ? '2D mapa z LiDAR modelu' : '2D map from LiDAR model'}</span>
+              <span>{t('planMap.title')}</span>
               <button className="share-close-btn" onClick={() => setLidarPlanMapPreview(null)}>✕</button>
             </div>
             <div className="plan-map-image-wrap">
               <img
                 src={lidarPlanMapPreview.dataUrl}
                 className="plan-map-image"
-                alt={lang === 'sk' ? 'Pôdorys jaskyne z LiDAR modelu' : 'Cave plan map from LiDAR model'}
+                alt={t('planMap.subtitle')}
               />
             </div>
             <div className="plan-map-meta">
               <span>{lidarPlanMapPreview.width} × {lidarPlanMapPreview.height}px</span>
-              <span>{lidarPlanMapPreview.usedPoints.toLocaleString()} {lang === 'sk' ? 'bodov' : 'points'}</span>
-              <span>{lidarPlanMapPreview.occupiedCells.toLocaleString()} {lang === 'sk' ? 'buniek' : 'cells'}</span>
+              <span>{lidarPlanMapPreview.usedPoints.toLocaleString()} {t('planMap.points')}</span>
+              <span>{lidarPlanMapPreview.occupiedCells.toLocaleString()} {t('planMap.cells')}</span>
               <span>{lidarPlanMapPreview.cellSize.toFixed(2)} m/px</span>
             </div>
             <div className="plan-map-actions">
@@ -4290,7 +4272,7 @@ export default function App({ mounted }: AppProps = {}) {
                   document.body.removeChild(link);
                 }}
               >
-                {lang === 'sk' ? 'Uložiť PNG' : 'Save PNG'}
+                {t('planMap.savePng')}
               </button>
             </div>
           </div>
@@ -4302,18 +4284,16 @@ export default function App({ mounted }: AppProps = {}) {
       {shareDialogOpen && !__LV_LIBRARY__ && !isHosted() && (
         <div className="share-overlay" onClick={() => setShareDialogOpen(false)}>
           <div className="share-dialog" onClick={e => e.stopPropagation()}>
-            <div className="share-title">🔗 {lang === 'sk' ? 'Zdieľať model' : 'Share model'}</div>
+            <div className="share-title">🔗 {t('share.title')}</div>
             <div className="share-sub">
-              {lang === 'sk'
-                ? 'Nastav si vzhľad modelu v sidebari, potom klikni Share — všetky nastavenia sa uložia do odkazu rovnako ako Google Maps.'
-                : 'Configure the model look in the sidebar, then click Share — all settings are saved into the link, just like Google Maps.'}
+              {t('share.intro')}
             </div>
-            <div className="share-preview-label">🌐 {lang === 'sk' ? 'Verejná URL adresa modelu' : 'Public Model URL'}</div>
+            <div className="share-preview-label">🌐 {t('share.publicUrl')}</div>
             <div className="share-input-row">
               <input 
                 type="text" 
                 className="share-url-input"
-                placeholder="https://vasadomena.sk/model.lox"
+                placeholder={t('share.urlPlaceholder')}
                 value={customShareUrl}
                 onChange={e => {
                   setCustomShareUrl(e.target.value)
@@ -4326,11 +4306,11 @@ export default function App({ mounted }: AppProps = {}) {
                 onClick={() => validateUrl(customShareUrl)}
                 disabled={urlValidationStatus === 'checking' || !customShareUrl}
               >
-                {urlValidationStatus === 'checking' ? '...' : (lang === 'sk' ? 'Overiť' : 'Verify')}
+                {urlValidationStatus === 'checking' ? '...' : (t('share.verify'))}
               </button>
             </div>
-            {urlValidationStatus === 'checking' && <div className="validation-msg checking">⌛ {lang === 'sk' ? 'Kontrolujem dostupnosť...' : 'Checking accessibility...'}</div>}
-            {urlValidationStatus === 'valid' && <div className="validation-msg valid">✅ {lang === 'sk' ? 'Súbor je dostupný' : 'File is accessible'}</div>}
+            {urlValidationStatus === 'checking' && <div className="validation-msg checking">⌛ {t('share.checking')}</div>}
+            {urlValidationStatus === 'valid' && <div className="validation-msg valid">✅ {t('share.accessible')}</div>}
             {urlValidationStatus === 'invalid' && <div className="validation-msg invalid">❌ {urlValidationError}</div>}
 
             {/* ── GDrive Upload ── */}
@@ -4339,14 +4319,12 @@ export default function App({ mounted }: AppProps = {}) {
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
                   <div style={{ fontSize: '11px', fontWeight: 600, color: '#60a5fa', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>add_to_drive</span>
-                    {lang === 'sk' ? 'Automatický upload na tvoj Disk' : 'Auto upload to your Drive'}
+                    {t('share.driveUpload')}
                   </div>
-                  {gdriveStatus === 'success' && <span style={{ fontSize: '10px', color: '#10b981', fontWeight: 'bold' }}>HOTOVO! ✅</span>}
+                  {gdriveStatus === 'success' && <span style={{ fontSize: '10px', color: '#10b981', fontWeight: 'bold' }}>{t('share.done')}</span>}
                 </div>
                 <div style={{ fontSize: '10px', color: '#94a3b8', marginBottom: '12.8px' }}>
-                  {lang === 'sk' 
-                    ? 'Súbor sa nahrá na tvoj Google Disk a nastaví sa ako verejný. Získaš odkaz, ktorý funguje všade.' 
-                    : 'File will be uploaded to your Google Drive and set to public. You get a link that works everywhere.'}
+                  {t('share.driveIntro')}
                 </div>
                 <button 
                   onClick={handleGDriveUpload}
@@ -4367,18 +4345,18 @@ export default function App({ mounted }: AppProps = {}) {
                     gap: '8px'
                   }}
                 >
-                  {gdriveStatus === 'uploading' ? '...' : (lang === 'sk' ? 'Nahrať a vygenerovať odkaz' : 'Upload and generate link')}
+                  {gdriveStatus === 'uploading' ? '...' : (t('share.uploadAndLink'))}
                 </button>
                 {gdriveStatus === 'error' && (
                   <div style={{ fontSize: '10px', color: '#ef4444', marginTop: '6px', textAlign: 'center' }}>
-                    {lang === 'sk' ? 'Chyba pri nahrávaní. Skús to znova.' : 'Upload error. Try again.'}
+                    {t('share.uploadError')}
                   </div>
                 )}
               </div>
             )}
 
             {/* ── Rozmery iframu ── */}
-            <div className="share-preview-label">📐 {lang === 'sk' ? 'Veľkosť okna' : 'Window size'}</div>
+            <div className="share-preview-label">📐 {t('share.windowSize')}</div>
             <div className="share-size-row">
               {([{w:400,h:300},{w:600,h:400},{w:800,h:500},{w:1200,h:700}] as const).map(({w,h}) => (
                 <button key={w}
@@ -4388,47 +4366,45 @@ export default function App({ mounted }: AppProps = {}) {
               ))}
               <span style={{ color: '#475569', fontSize: 10, margin: '0 4px' }}>|</span>
               <input type="number" className="share-size-input" value={iframeWidth} min={200} max={3840}
-                onChange={e => setIframeWidth(+e.target.value)} title="width" />
+                onChange={e => setIframeWidth(+e.target.value)} title={t('share.width')} />
               <span style={{ color: '#475569', fontSize: 11 }}>×</span>
               <input type="number" className="share-size-input" value={iframeHeight} min={150} max={2160}
-                onChange={e => setIframeHeight(+e.target.value)} title="height" />
+                onChange={e => setIframeHeight(+e.target.value)} title={t('share.height')} />
               <span style={{ color: '#475569', fontSize: 10 }}>px</span>
             </div>
 
             {/* ── Sidebar povolenie pre návštevníkov ── */}
             <div className="share-toggle-row">
               <div className="share-toggle-label">
-                {lang === 'sk' ? 'Zobraziť sidebar návštevníkom' : 'Show sidebar to visitors'}
-                <small>{lang === 'sk' ? 'Návštevník bude môcť meniť nastavenia modelu' : 'Visitor can change model settings'}</small>
+                {t('share.showSidebar')}
+                <small>{t('share.showSidebarHint')}</small>
               </div>
               <button type="button" className={`switch${allowSidebarInEmbed ? ' on' : ''}`}
                 onClick={() => setAllowSidebarInEmbed(p => !p)} role="switch"
-                aria-checked={allowSidebarInEmbed} aria-label={lang === 'sk' ? 'Zobraziť sidebar návštevníkom' : 'Show sidebar to visitors'} />
+                aria-checked={allowSidebarInEmbed} aria-label={t('share.showSidebar')} />
             </div>
 
-            <div className="share-preview-label">📋 iframe kód (s aktuálnymi nastaveniami)</div>
+            <div className="share-preview-label">{t('share.iframeCode')}</div>
             <div className="share-code">{getIframeCode()}</div>
             
             <div style={{ fontSize: '10px', color: '#475569', marginBottom: '12.8px', lineHeight: 1.5 }}>
-              💡 {lang === 'sk'
-                ? 'Tip: Ak model hostuješ na vlastnom serveri, nezabudni povoliť CORS.'
-                : 'Tip: If hosting the model on your own server, remember to enable CORS.'}
+              💡 {t('share.corsTip')}
             </div>
             <button className="share-close-btn" onClick={() => setShareDialogOpen(false)}>✕</button>
 
             <div className="share-actions">
               <button className="share-copy-btn" onClick={handleCopyShare}>
-                {shareCopied ? '✓ Skopírované!' : '📋 Kopírovať iframe kód'}
+                {shareCopied ? t('share.codeCopied') : t('share.copyCode')}
               </button>
               <button
                 className="share-copy-btn"
                 style={{ background: '#334155', flex: 0, padding: '9.6px 12.8px' }}
                 onClick={() => navigator.clipboard.writeText(getShareUrl(true)).then(() => { setShareCopied(true); setTimeout(() => setShareCopied(false), 2500) })}
-                title={lang === 'sk' ? 'Kopírovať priamy odkaz' : 'Copy direct link'}
+                title={t('share.copyLink')}
               >🔗</button>
             </div>
             <a href={getShareUrl(true)} target="_blank" rel="noopener noreferrer" className="share-open-link">
-              ↗ {lang === 'sk' ? 'Otvoriť v novom okne (embed náhľad)' : 'Open in new window (embed preview)'}
+              ↗ {t('share.openPreview')}
             </a>
           </div>
         </div>
@@ -4456,7 +4432,7 @@ export default function App({ mounted }: AppProps = {}) {
             {/* Fullscreen — otvoriť v novom okne */}
             <a href={fullUrl} target="_blank" rel="noopener noreferrer"
               className="embed-fullscreen-btn"
-              title={lang === 'sk' ? 'Otvoriť na celej obrazovke' : 'Open fullscreen'}
+              title={t('share.openFullscreen')}
             >
               <span className="material-symbols-outlined" style={{ fontSize: 18, display: 'block' }}>open_in_full</span>
             </a>
@@ -4469,7 +4445,7 @@ export default function App({ mounted }: AppProps = {}) {
       {/* A mounted viewer has no privacy page of its own to link to: the host page has its own. */}
       {!__LV_LIBRARY__ && !isEmbedMode && !mounted && (
         <div style={{ position: 'fixed', bottom: '10px', right: '12px', fontSize: '10px', opacity: 0.75, zIndex: 1000, pointerEvents: 'auto' }}>
-          <a href={`${import.meta.env.BASE_URL}privacy.html${window.location.search}`} style={{ color: '#e2e8f0', textDecoration: 'none' }}>Privacy Policy</a>
+          <a href={`${import.meta.env.BASE_URL}privacy.html${window.location.search}`} style={{ color: '#e2e8f0', textDecoration: 'none' }}>{t('welcomeScreen.privacy')}</a>
         </div>
       )}
     </>

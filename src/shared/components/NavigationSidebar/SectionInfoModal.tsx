@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { keyboardEvents } from '@shared/utils/instanceRoot';
 import type { SectionDoc } from './sectionDocRegistry';
-import type { Language } from '@shared/i18n';
+import { getTranslation, type Language } from '@shared/i18n';
 
 interface SectionInfoModalProps {
   doc: SectionDoc;
@@ -11,7 +11,7 @@ interface SectionInfoModalProps {
 }
 
 export function SectionInfoModal({ doc, lang, onClose, onOpenHelp }: SectionInfoModalProps) {
-  const isSk = lang === 'sk';
+  const t = (key: string) => getTranslation(lang, key);
 
   const overlayRef = useRef<HTMLDivElement>(null);
 
@@ -124,7 +124,7 @@ export function SectionInfoModal({ doc, lang, onClose, onOpenHelp }: SectionInfo
                 alignItems: 'center',
                 lineHeight: 1,
               }}
-              title={isSk ? 'Zavrieť' : 'Close'}
+              title={t('sectionInfo.close')}
             >
               ✕
             </button>
@@ -154,7 +154,7 @@ export function SectionInfoModal({ doc, lang, onClose, onOpenHelp }: SectionInfo
               marginBottom: '8px',
             }}
           >
-            {isSk ? 'Dostupné funkcie a nástroje:' : 'Key functions & options:'}
+            {t('sectionInfo.features')}
           </div>
 
           <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -207,7 +207,7 @@ export function SectionInfoModal({ doc, lang, onClose, onOpenHelp }: SectionInfo
               <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
                 menu_book
               </span>
-              <span>{isSk ? 'Kompletný návod' : 'Full User Guide'}</span>
+              <span>{t('sectionInfo.fullGuide')}</span>
             </button>
           ) : (
             <div />
@@ -226,7 +226,7 @@ export function SectionInfoModal({ doc, lang, onClose, onOpenHelp }: SectionInfo
               color: '#f59e0b',
             }}
           >
-            {isSk ? 'Rozumiem' : 'Close'}
+            {t('sectionInfo.understood')}
           </button>
         </div>
       </div>

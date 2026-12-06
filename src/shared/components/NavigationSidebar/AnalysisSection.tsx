@@ -4,6 +4,7 @@ import type { NavigationBindings } from './types';
 import { SidebarAccordion } from './SidebarAccordion';
 
 import { calculateTectonics } from '@shared/utils/tectonics';
+import { fmt } from '@shared/i18n';
 
 export function AnalysisSection({ bindings }: { bindings: Pick<NavigationBindings, 't' | 'opts' | 'toggleOpt' | 'setOpts' | 'cave' | 'activeProfilePoints' | 'profilePicking' | 'startProfilePick' | 'setProfileClipping' | 'lang' | 'measurementMode' | 'cycleMeasurementMode' | 'selectedStations' | 'setSelectedStations' | 'isPlyLidar' | 'isLiDARAnalyzing' | 'cancelLiDARAnalysis' | 'runLiDARAnalysis' | 'isLidarMapGenerating' | 'cancelLidarPlanMap' | 'generateLidarPlanMap' | 'anomalies' | 'setActiveAnomalyId' | 'activeAnomalyId' | 'selectedSegmentProfile'> }) {
   const { t, opts, toggleOpt, setOpts, cave, activeProfilePoints, profilePicking, startProfilePick, setProfileClipping, lang, measurementMode, cycleMeasurementMode, selectedStations, setSelectedStations, isPlyLidar, isLiDARAnalyzing, cancelLiDARAnalysis, runLiDARAnalysis, isLidarMapGenerating, cancelLidarPlanMap, generateLidarPlanMap, anomalies, setActiveAnomalyId, activeAnomalyId, selectedSegmentProfile } = bindings
@@ -89,7 +90,7 @@ export function AnalysisSection({ bindings }: { bindings: Pick<NavigationBinding
                       <div className="toggle-row" style={{ marginBottom: '6px' }}>
                         <label className="toggle-label" style={{ fontSize: '10px' }}>
                           <span className="material-symbols-outlined" style={{ fontSize: '14px' }} aria-hidden="true">border_outer</span>
-                          {lang === 'sk' ? 'Hrana rezu jaskyne' : 'Cave clipping edge'}
+                          {t('analysis.caveEdge')}
                         </label>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <input type="color" value={opts.colorClippingEdges}
@@ -97,14 +98,14 @@ export function AnalysisSection({ bindings }: { bindings: Pick<NavigationBinding
                             style={{ width: '20px', height: '20px', padding: 0, border: 'none', background: 'none', cursor: 'pointer' }} />
                           <button type="button" className={`switch${opts.showClippingEdges ? ' on' : ''}`}
                             onClick={() => toggleOpt('showClippingEdges')} role="switch"
-                            aria-checked={opts.showClippingEdges} aria-label={lang === 'sk' ? 'Hrana rezu jaskyne' : 'Cave clipping edge'} />
+                            aria-checked={opts.showClippingEdges} aria-label={t('analysis.caveEdge')} />
                         </div>
                       </div>
 
                       <div className="toggle-row" style={{ marginBottom: '6px' }}>
                         <label className="toggle-label" style={{ fontSize: '10px' }}>
                           <span className="material-symbols-outlined" style={{ fontSize: '14px' }} aria-hidden="true">landscape</span>
-                          {lang === 'sk' ? 'Hrana rezu povrchu' : 'Surface clipping edge'}
+                          {t('analysis.surfaceEdge')}
                         </label>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <input type="color" value={opts.colorSurfaceClippingEdges}
@@ -112,18 +113,18 @@ export function AnalysisSection({ bindings }: { bindings: Pick<NavigationBinding
                             style={{ width: '20px', height: '20px', padding: 0, border: 'none', background: 'none', cursor: 'pointer' }} />
                           <button type="button" className={`switch${opts.showSurfaceClippingEdges ? ' on' : ''}`}
                             onClick={() => toggleOpt('showSurfaceClippingEdges')} role="switch"
-                            aria-checked={opts.showSurfaceClippingEdges} aria-label={lang === 'sk' ? 'Hrana rezu povrchu' : 'Surface clipping edge'} />
+                            aria-checked={opts.showSurfaceClippingEdges} aria-label={t('analysis.surfaceEdge')} />
                         </div>
                       </div>
 
                       <div className="toggle-row">
                         <label className="toggle-label" style={{ fontSize: '10px' }}>
                           <span className="material-symbols-outlined" style={{ fontSize: '14px' }} aria-hidden="true">visibility_off</span>
-                          {lang === 'sk' ? 'Vynechať jaskyňu z rezu' : 'Exclude cave from clip'}
+                          {t('analysis.excludeCave')}
                         </label>
                         <button type="button" className={`switch${opts.excludeModelFromClipping ? ' on' : ''}`}
                           onClick={() => toggleOpt('excludeModelFromClipping')} role="switch"
-                          aria-checked={opts.excludeModelFromClipping} aria-label={lang === 'sk' ? 'Vynechať jaskyňu z rezu' : 'Exclude cave from clip'} />
+                          aria-checked={opts.excludeModelFromClipping} aria-label={t('analysis.excludeCave')} />
                       </div>
                     </div>
                   )}
@@ -131,14 +132,12 @@ export function AnalysisSection({ bindings }: { bindings: Pick<NavigationBinding
 </SidebarAccordion><SidebarAccordion infoTopic="tectonics" lang={lang} heading={<div className="cad-card-header">
                         <div className="cad-card-title">
                           <span className="material-symbols-outlined" aria-hidden="true">architecture</span>
-                          {lang === 'sk' ? 'Tektonické meranie (3 body: Sklon & Spádnica)' : 'Tectonic Plane (Dip & Dip Direction)'}
+                          {t('analysis.tectTitle')}
                         </div>
                       </div>} detailsLabel={t('navigation.details')}>
 
                       <p style={{ fontSize: '9px', color: 'var(--cv-text-muted)', margin: '0 0 8px 0', lineHeight: '1.35' }}>
-                        {lang === 'sk'
-                          ? 'Vyberte 3 body na stene jaskyne, vrstve alebo v teréne. Systém automaticky vypočíta normálu, sklon po spádnici a azimut.'
-                          : 'Pick 3 points on cave wall, bedding plane or terrain to calculate dip, dip direction and strike.'}
+                        {t('analysis.tectHint')}
                       </p>
 
                       <div style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}>
@@ -152,10 +151,10 @@ export function AnalysisSection({ bindings }: { bindings: Pick<NavigationBinding
                           </span>
                           <span>
                             {measurementMode === 'off'
-                              ? (lang === 'sk' ? 'Aktivovať meranie' : 'Enable measurement')
+                              ? (t('analysis.enable'))
                               : measurementMode === 'distance'
-                              ? (lang === 'sk' ? 'Vzdialenosť (2 body)' : 'Distance mode')
-                              : (lang === 'sk' ? 'Plocha / Polygón (3+ bodov)' : 'Area / Polygon mode')}
+                              ? (t('analysis.modeDistance'))
+                              : (t('analysis.modeArea'))}
                           </span>
                         </button>
 
@@ -164,7 +163,7 @@ export function AnalysisSection({ bindings }: { bindings: Pick<NavigationBinding
                             onClick={() => setSelectedStations([])}
                             className="btn-mini"
                             style={{ color: '#f87171', padding: '6px 8px' }}
-                            title={lang === 'sk' ? 'Resetovať vybrané body' : 'Reset points'}
+                            title={t('analysis.reset')}
                           >
                             <span className="material-symbols-outlined" style={{ fontSize: '15px' }} aria-hidden="true">restart_alt</span>
                           </button>
@@ -184,10 +183,10 @@ export function AnalysisSection({ bindings }: { bindings: Pick<NavigationBinding
                         marginTop: '4px'
                       }}>
                         <span>
-                          {selectedStations.length === 0 && (lang === 'sk' ? 'Kliknite na 1. bod v 3D scéne' : 'Click 1st point in 3D scene')}
-                          {selectedStations.length === 1 && (lang === 'sk' ? 'Vybraný 1. bod. Kliknite na 2. bod' : 'Point 1 selected. Click 2nd point')}
-                          {selectedStations.length === 2 && (lang === 'sk' ? 'Vybrané 2 body. Kliknite na 3. bod' : 'Points 1 & 2 selected. Click 3rd point')}
-                          {selectedStations.length === 3 && (lang === 'sk' ? 'Rovina kompletne zameraná' : 'Plane fully measured')}
+                          {selectedStations.length === 0 && (t('analysis.step1'))}
+                          {selectedStations.length === 1 && (t('analysis.step2'))}
+                          {selectedStations.length === 2 && (t('analysis.step3'))}
+                          {selectedStations.length === 3 && (t('analysis.stepDone'))}
                         </span>
                         <span style={{ fontWeight: 'bold', fontFamily: 'var(--cv-font-mono)' }}>
                           {selectedStations.length}/3
@@ -202,13 +201,13 @@ export function AnalysisSection({ bindings }: { bindings: Pick<NavigationBinding
                           <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
                               <div className="sidebar-stat-card">
-                                <span className="sidebar-stat-label">{t('tectonics.dip')}</span>
+                                <span className="sidebar-stat-label">{t('measuring.dip')}</span>
                                 <span className="sidebar-stat-val accent">
                                   {tect.dipAngle.toFixed(1)}°
                                 </span>
                               </div>
                               <div className="sidebar-stat-card">
-                                <span className="sidebar-stat-label">{t('tectonics.dipDirection')}</span>
+                                <span className="sidebar-stat-label">{t('measuring.dipDirection')}</span>
                                 <span className="sidebar-stat-val" style={{ color: '#10b981' }}>
                                   {tect.dipDirection.toFixed(1)}° <span style={{ fontSize: '9px', opacity: 0.8 }}>({tect.cardinalDirection})</span>
                                 </span>
@@ -217,15 +216,15 @@ export function AnalysisSection({ bindings }: { bindings: Pick<NavigationBinding
 
                             <div className="cad-subcard" style={{ fontSize: '9px', color: 'var(--cv-text-muted)', display: 'flex', flexDirection: 'column', gap: '3px', marginTop: '2px' }}>
                               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                <span>{t('tectonics.strike')}:</span>
+                                <span>{t('measuring.strike')}:</span>
                                 <strong style={{ color: 'var(--cv-text)', fontFamily: 'var(--cv-font-mono)' }}>{`${tect.strike[0].toFixed(0)}° - ${tect.strike[1].toFixed(0)}°`}</strong>
                               </div>
                               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                <span>{t('tectonics.triangleArea')}:</span>
+                                <span>{t('measuring.triangleArea')}:</span>
                                 <strong style={{ color: 'var(--cv-text)', fontFamily: 'var(--cv-font-mono)' }}>{tect.area.toFixed(2)} m²</strong>
                               </div>
                               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                <span>Geol. zápis:</span>
+                                <span>{t('analysis.notation')}</span>
                                 <strong style={{ color: 'var(--cv-primary)', fontFamily: 'var(--cv-font-mono)' }}>{tect.notation}</strong>
                               </div>
                             </div>
@@ -249,7 +248,7 @@ export function AnalysisSection({ bindings }: { bindings: Pick<NavigationBinding
                               }}
                             >
                               <span className="material-symbols-outlined" style={{ fontSize: '14px' }} aria-hidden="true">content_copy</span>
-                              <span>{t('tectonics.copyData')}</span>
+                              <span>{t('measuring.copyData')}</span>
                             </button>
                           </div>
                         );
@@ -259,7 +258,7 @@ export function AnalysisSection({ bindings }: { bindings: Pick<NavigationBinding
                       <SidebarAccordion infoTopic="lidar" lang={lang} heading={<div className="cad-card-header">
                           <div className="cad-card-title">
                             <span className="material-symbols-outlined" aria-hidden="true">analytics</span>
-                            {lang === 'sk' ? 'LiDAR detektor komínov' : 'LiDAR Anomaly Detector'}
+                            {t('analysis.detector')}
                           </div>
                         </div>} detailsLabel={t('navigation.details')}>
 
@@ -269,7 +268,7 @@ export function AnalysisSection({ bindings }: { bindings: Pick<NavigationBinding
                           style={{ width: '100%', marginBottom: '6px', padding: '6px', color: 'var(--cv-primary)' }}
                         >
                           <span className="material-symbols-outlined" style={{ fontSize: '15px' }} aria-hidden="true">youtube_searched_for</span>
-                          <span>{isLiDARAnalyzing ? (lang === 'sk' ? 'Zrušiť LiDAR analýzu' : 'Cancel LiDAR analysis') : (lang === 'sk' ? 'Detegovať komíny a okná' : 'Detect Chimneys & Windows')}</span>
+                          <span>{isLiDARAnalyzing ? (t('analysis.cancelScan')) : (t('analysis.scan'))}</span>
                         </button>
 
                         <button
@@ -285,7 +284,7 @@ export function AnalysisSection({ bindings }: { bindings: Pick<NavigationBinding
                           }}
                         >
                           <span className="material-symbols-outlined" style={{ fontSize: '15px' }} aria-hidden="true">map</span>
-                          <span>{isLidarMapGenerating ? (lang === 'sk' ? 'Zrušiť kreslenie mapy' : 'Cancel map drawing') : (lang === 'sk' ? 'Nakresliť 2D mapu z LiDARu' : 'Draw 2D LiDAR map')}</span>
+                          <span>{isLidarMapGenerating ? (t('analysis.cancelMap')) : (t('analysis.drawMap'))}</span>
                         </button>
 
                         {anomalies.length > 0 ? (
@@ -314,19 +313,19 @@ export function AnalysisSection({ bindings }: { bindings: Pick<NavigationBinding
                                     <span className="material-symbols-outlined" style={{ fontSize: '12px' }} aria-hidden="true">
                                       {a.type === 'chimney' ? 'vertical_align_top' : a.type === 'window' ? 'open_in_new' : 'splitscreen'}
                                     </span>
-                                    {a.type === 'chimney' ? (lang === 'sk' ? 'Komín / Dóm' : 'Chimney') : a.type === 'window' ? (lang === 'sk' ? 'Okno / Puklina' : 'Window') : (lang === 'sk' ? 'Geologická anomália' : 'Anomaly')}
+                                    {a.type === 'chimney' ? (t('analysis.chimney')) : a.type === 'window' ? (t('analysis.window')) : (t('analysis.anomaly'))}
                                   </span>
-                                  <span style={{ color: '#10b981', fontWeight: 'bold' }}>{a.confidence.toFixed(0)}% spoľ.</span>
+                                  <span style={{ color: '#10b981', fontWeight: 'bold' }}>{a.confidence.toFixed(0)}{t('analysis.confidence')}</span>
                                 </div>
                                 <div style={{ fontSize: '8px', color: 'var(--cv-text-muted)', lineHeight: '1.2' }}>
-                                  {a.description} (Veľkosť: {a.size.toFixed(1)}m)
+                                  {a.description} {fmt(t('analysis.size'), a.size.toFixed(1))}
                                 </div>
                               </div>
                             ))}
                           </div>
                         ) : (
                           <div style={{ fontSize: '9px', color: 'var(--cv-text-muted)', textAlign: 'center', padding: '6px 0' }}>
-                            {lang === 'sk' ? 'Žiadne zistené anomálie. Spusťte analýzu.' : 'No anomalies detected yet. Click scan.'}
+                            {t('analysis.noAnomalies')}
                           </div>
                         )}
 
@@ -334,7 +333,7 @@ export function AnalysisSection({ bindings }: { bindings: Pick<NavigationBinding
                     )}<SidebarAccordion infoTopic="speleo_analysis" lang={lang} heading={<div className="cad-card-header">
                         <div className="cad-card-title">
                           <span className="material-symbols-outlined" aria-hidden="true">layers</span>
-                          {lang === 'sk' ? '2D rez chodbou a objem' : '2D Cross-section & Volume'}
+                          {t('analysis.crossTitle')}
                         </div>
                       </div>} detailsLabel={t('navigation.details')}>
 
@@ -342,37 +341,37 @@ export function AnalysisSection({ bindings }: { bindings: Pick<NavigationBinding
                         <div>
                           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', marginBottom: '6px' }}>
                             <div className="sidebar-stat-card">
-                              <span className="sidebar-stat-label">{lang === 'sk' ? 'Prierezová plocha' : 'Cross-section area'}</span>
+                              <span className="sidebar-stat-label">{t('analysis.crossArea')}</span>
                               <span className="sidebar-stat-val accent">{(selectedSegmentProfile.area ?? 0).toFixed(1)} m²</span>
                             </div>
                             <div className="sidebar-stat-card">
-                              <span className="sidebar-stat-label">{lang === 'sk' ? 'Odhadovaný objem' : 'Cave segment volume'}</span>
+                              <span className="sidebar-stat-label">{t('analysis.volume')}</span>
                               <span className="sidebar-stat-val" style={{ color: '#10b981' }}>{(selectedSegmentProfile.volume ?? 0).toFixed(1)} m³</span>
                             </div>
                           </div>
 
                           <div className="cad-subcard" style={{ marginBottom: '6px', fontSize: '9px', color: 'var(--cv-text-muted)', display: 'flex', justifyContent: 'space-between' }}>
-                            <span>Dĺžka úseku: <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.length ?? 0).toFixed(1)} m</strong></span>
-                            <span>LRUD: <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.lrud?.l ?? 0).toFixed(1)}/{(selectedSegmentProfile.lrud?.r ?? 0).toFixed(1)}/{(selectedSegmentProfile.lrud?.u ?? 0).toFixed(1)}/{(selectedSegmentProfile.lrud?.d ?? 0).toFixed(1)}</strong></span>
+                            <span>{t('analysis.segLength')} <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.length ?? 0).toFixed(1)} m</strong></span>
+                            <span>{t('analysis.lrud')} <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.lrud?.l ?? 0).toFixed(1)}/{(selectedSegmentProfile.lrud?.r ?? 0).toFixed(1)}/{(selectedSegmentProfile.lrud?.u ?? 0).toFixed(1)}/{(selectedSegmentProfile.lrud?.d ?? 0).toFixed(1)}</strong></span>
                           </div>
 
                           {/* Textový výpis profilu chodby */}
                           <div className="cad-subcard" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                             <div style={{ fontSize: '8.5px', color: 'var(--cv-primary)', fontWeight: 'bold' }}>
-                              {lang === 'sk' ? 'Tvar profilu chodby' : 'Passage shape'}
+                              {t('analysis.shape')}
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px', fontSize: '9px', color: 'var(--cv-text-muted)' }}>
-                              <div>Strop: <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.lrud?.u ?? 0).toFixed(1)}m</strong></div>
-                              <div>Dno: <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.lrud?.d ?? 0).toFixed(1)}m</strong></div>
-                              <div>Ľavá: <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.lrud?.l ?? 0).toFixed(1)}m</strong></div>
-                              <div>Pravá: <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.lrud?.r ?? 0).toFixed(1)}m</strong></div>
+                              <div>{t('analysis.ceiling')} <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.lrud?.u ?? 0).toFixed(1)}m</strong></div>
+                              <div>{t('analysis.floor')} <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.lrud?.d ?? 0).toFixed(1)}m</strong></div>
+                              <div>{t('analysis.leftWall')} <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.lrud?.l ?? 0).toFixed(1)}m</strong></div>
+                              <div>{t('analysis.rightWall')} <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.lrud?.r ?? 0).toFixed(1)}m</strong></div>
                             </div>
                           </div>
                         </div>
                       ) : (
                         <div style={{ fontSize: '9px', color: 'var(--cv-text-muted)', textAlign: 'center', padding: '8px 0', lineHeight: '1.4' }}>
                           <span className="material-symbols-outlined" style={{ fontSize: '18px', display: 'block', marginBottom: '4px', opacity: 0.6 }} aria-hidden="true">query_stats</span>
-                          {lang === 'sk' ? 'Pre výpočet objemu a 2D prierezu chodby zapnite režim merania a kliknite na 2 po sebe nasledujúce stanice.' : 'To compute volume & 2D cross-section, turn on measurement tool and select two connected stations.'}
+                          {t('analysis.crossHint')}
                         </div>
                       )}
 

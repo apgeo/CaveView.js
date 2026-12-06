@@ -58,6 +58,18 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
       ],
       helpTab: 'basics',
     },
+    ro: {
+      title: 'Rețeaua topografică și poligonația',
+      badge: 'CAD · 3D',
+      desc: 'Scheletul modelului peșterii, format din vizele poligonației dintre stații. Arată liniile topografice 3D, vizele radiale, tuburile de volum și o grilă de referință.',
+      bullets: [
+        'Poligonația: linia topografică principală care leagă stațiile subterane.',
+        'Vize radiale: vize de la fiecare stație spre pereți și tavan.',
+        'Tuburi topografice: aproximarea 3D a volumului galeriilor din dimensiunile LRUD.',
+        'Grila de referință: rețea metrică pentru estimarea vizuală a scării în scena 3D.',
+      ],
+      helpTab: 'basics',
+    },
   },
 
   stations: {
@@ -106,6 +118,18 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
         'Stations fixes : repères géodésiques avec coordonnées GPS.',
         'Cycle d\'étiquettes : Numéro → Nom complet → Altitude Z → GPS → Désactivé.',
         'Fiche de station : clic pour afficher dénivellation et épaisseur de roche.',
+      ],
+      helpTab: 'basics',
+    },
+    ro: {
+      title: 'Stații topografice și etichete',
+      badge: 'GPS · INFO',
+      desc: 'Identificarea și etichetarea stațiilor topografice din peșteră. Numere, nume complete, altitudini Z, coordonate GPS și evidențierea intrărilor.',
+      bullets: [
+        'Intrări: stațiile de la intrarea în peșteră, evidențiate cu marcaje distincte.',
+        'Stații fixe: puncte de referință ridicate geodezic, cu coordonate GPS.',
+        'Etichete ciclice: numărul stației → nume complet → altitudine Z → GPS → oprit.',
+        'Fișa stației: clic pe orice stație pentru denivelare, adâncimea sub suprafață și grosimea rocii, cu linkuri spre Google Maps și ZBGIS LiDAR.',
       ],
       helpTab: 'basics',
     },
@@ -160,6 +184,18 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
       ],
       helpTab: 'basics',
     },
+    ro: {
+      title: 'Pereții peșterii (scraps / rețea 3D)',
+      badge: 'MESH · 3D',
+      desc: 'Rețea poligonală 3D a pereților, reconstruită din desenele de teren (scraps, format LOX/Therion). Desenare umbrită, model din sârmă, hipsometrie după altitudine și netezire Taubin.',
+      bullets: [
+        'Model 3D plin: suprafața pereților desenată realist, cu umbre.',
+        'Model din sârmă: reprezentarea axonometrică clasică din topografia speologică.',
+        'Colorare după altitudine: scară de culori hipsometrică pe axa Z.',
+        'Netezire Taubin: netezire laplaciană care păstrează volumul și elimină zgomotul topografic.',
+      ],
+      helpTab: 'basics',
+    },
   },
 
   splay_walls: {
@@ -204,6 +240,17 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
         'Reconstruction SDF : enveloppe 3D continue issue des visées.',
         'Coupes horizontales 2D et isosurfaces 3D.',
         'Lissage et résolution de grille réglables.',
+      ],
+      helpTab: 'splays',
+    },
+    ro: {
+      title: 'Pereți SDF din vize radiale (reconstrucție din vize)',
+      badge: 'SDF · VOXEL',
+      desc: 'Reconstrucția matematică a pereților din vizele radiale, prin volume Signed Distance Field (SDF). Potrivită pentru topografii fără pereți desenați.',
+      bullets: [
+        'Reconstrucție SDF: galerii generate automat între grupurile de vize radiale.',
+        'Secțiuni orizontale 2D și izosuprafețe 3D.',
+        'Raza de netezire și densitatea voxelilor sunt reglabile.',
       ],
       helpTab: 'splays',
     },
@@ -258,6 +305,18 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
       ],
       helpTab: 'lidar',
     },
+    ro: {
+      title: 'Nor de puncte LiDAR și pensula de editare',
+      badge: 'LOD · NEXTGEN',
+      desc: 'Motorul v2, performant, pentru nori uriași de puncte LiDAR aerieni și terestri. Încărcare Octree LOD, Eye-Dome Lighting (EDL), alegerea formei punctelor și pensulă pentru curățarea zgomotului și a vegetației.',
+      bullets: [
+        'Eye-Dome Lighting: percepție mai bună a adâncimii și umbrire plastică a contururilor.',
+        'Forme de puncte: pătrat, sferă, romb, hexagon, surfel.',
+        'Pensula de editare: ștergerea interactivă a punctelor, cu anulare în mai mulți pași.',
+        'Octree LOD: încărcare dinamică pentru 60 FPS constant.',
+      ],
+      helpTab: 'lidar',
+    },
   },
 
   tectonics: {
@@ -302,6 +361,17 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
         'Plans de faille : visualisation 3D des discontinuités orientées.',
         'Direction et pendage (Strike & Dip).',
         'Filtrage par familles de fractures.',
+      ],
+      helpTab: 'basics',
+    },
+    ro: {
+      title: 'Tectonică și falii geologice',
+      badge: 'GEOLOGIE',
+      desc: 'Analiza structurală a planelor de falie, a sistemelor de fisuri, a direcției și înclinării care dirijează dezvoltarea speleogenetică în masivul calcaros.',
+      bullets: [
+        'Plane de falie: vizualizare 3D a planelor cu orientarea lor în spațiu.',
+        'Direcție și înclinare: evaluarea structurală a direcțiilor principale ale fisurilor.',
+        'Filtrarea straturilor după clasificarea faliilor.',
       ],
       helpTab: 'basics',
     },
@@ -356,6 +426,18 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
       ],
       helpTab: 'terrain',
     },
+    ro: {
+      title: 'Modelul digital al terenului (DMR / MDT)',
+      badge: 'MDT · 3D',
+      desc: 'Suprafața 3D a terenului de deasupra peșterii. Permite compararea galeriilor subterane cu geomorfologia de suprafață, dolinele, văile și formele carstice.',
+      bullets: [
+        'Relief umbrit: topografie 3D plastică a terenului.',
+        'Opacitatea suprafeței: glisor de la 5% la 100% care lasă să se vadă galeriile fără a încărca texturi.',
+        'Curbe de nivel și cote: echidistanță dinamică, cu cote pe două axe.',
+        'Rețea de altitudini: rețea triangulată din sârmă, cu nuanțe hipsometrice.',
+      ],
+      helpTab: 'terrain',
+    },
   },
 
   dmr5: {
@@ -407,6 +489,18 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
       ],
       helpTab: 'terrain',
     },
+    ro: {
+      title: 'DMR 5.0 (LiDAR GKÚ Slovacia - WCS)',
+      badge: 'GKÚ · WCS',
+      desc: 'Încărcare online directă a rasterului de altitudini LiDAR DMR 5.0 al Slovaciei, certificat, la 1 m, din serviciul național INSPIRE OGC WCS 2.0.1, care acoperă tot teritoriul Slovaciei.',
+      bullets: [
+        'Acoperire 100% a Slovaciei: Tatra, Carstul Slovac, Muráň, Carpații Mici etc.',
+        'GPS automat: coordonatele intrării sau ale centrului peșterii sunt găsite automat.',
+        'Decupaj la alegere: 500 m, 1 km, 2 km sau o mărime proprie în pași de 500 m, până la 10 km.',
+        'Export pe calculator: descărcare georeferențiată .tif + .tfw (World File) pentru GIS/CAD.',
+      ],
+      helpTab: 'terrain',
+    },
   },
 
   wms: {
@@ -451,6 +545,17 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
         'Orthophoto : imagerie aérienne haute résolution.',
         'Ombrage MNT 5.0 : visualisation nette des dolines karstiques.',
         'Carte topographique de base : repères et sentiers.',
+      ],
+      helpTab: 'terrain',
+    },
+    ro: {
+      title: 'Hărțile ZBGIS ale GKÚ Slovacia (WMS)',
+      badge: 'ZBGIS · WMS',
+      desc: 'Drapajul hărților geodezice oficiale ale Slovaciei pe terenul 3D, prin serviciul WMS al Geoportalului GKÚ.',
+      bullets: [
+        'Ortofotoplan: imagini aeriene de înaltă rezoluție pentru toată Slovacia.',
+        'Umbrire DMR 5.0: relief fin umbrit care scoate în evidență dolinele și terenul carstic.',
+        'Hartă topografică: harta topografică oficială, cu poteci și repere.',
       ],
       helpTab: 'terrain',
     },
@@ -501,6 +606,17 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
       ],
       helpTab: 'terrain',
     },
+    ro: {
+      title: 'Teren 3D din satelit Mapbox',
+      badge: 'GLOBAL · 3D',
+      desc: 'Suprafață 3D globală de altitudini, generată din dalele de teren RGB Mapbox, pentru peșteri din toată lumea.',
+      bullets: [
+        'Acoperire globală: potrivit pentru expediții speologice internaționale.',
+        'Exagerare verticală: multiplicator reglabil al reliefului.',
+        'Încărcare la cerere: modulul se descarcă doar când este pornit.',
+      ],
+      helpTab: 'terrain',
+    },
   },
 
   custom_texture: {
@@ -548,6 +664,17 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
       ],
       helpTab: 'terrain',
     },
+    ro: {
+      title: 'Textură proprie și calibrare 2D',
+      badge: 'TEXTURĂ · 2D',
+      desc: 'Încărcați o imagine de hartă proprie (de exemplu o topografie veche, o hartă geologică, un ortofotoplan din dronă) și calibrați-i deplasarea și scara pe terenul 3D.',
+      bullets: [
+        'Acceptă imagini raster obișnuite JPG și PNG.',
+        'Deplasarea texturii: reglaj fin în pixeli pe X și Y.',
+        'Păstrarea calibrării: exportul și importul coordonatelor de potrivire (.calib).',
+      ],
+      helpTab: 'terrain',
+    },
   },
 
   calibration: {
@@ -592,6 +719,17 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
         'Ajustement métrique par pas de 0.5 m.',
         'Réinitialisation aux coordonnées d\'origine.',
         'Export et import des paramètres de calage.',
+      ],
+      helpTab: 'terrain',
+    },
+    ro: {
+      title: 'Calibrarea geodezică 3D peșteră–suprafață',
+      badge: 'GEO · 3D',
+      desc: 'Instrument pentru reglarea fină a poziției 3D a galeriilor subterane față de terenul de suprafață, pe axele X, Y, Z.',
+      bullets: [
+        'Reglaje metrice: pași de 0,5 m (nord/sud, est/vest, altitudine Z).',
+        'Resetarea calibrării: revenire la poziția topografică originală.',
+        'Export și import: salvarea parametrilor de calibrare pentru încărcare automată.',
       ],
       helpTab: 'terrain',
     },
@@ -646,6 +784,18 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
       ],
       helpTab: 'nav',
     },
+    ro: {
+      title: 'Vederi, cameră și proiecție',
+      badge: 'CAMERĂ · 3D',
+      desc: 'Proiecții ortografice și axonometrice ale camerei, folosite în topografia speologică, cu schimbarea laturii și comenzi de azimut.',
+      bullets: [
+        'Vedere în plan: comută între vederea de sus și de jos.',
+        'Vedere în profil: trece pe rând prin punctele cardinale (sud → est → nord → vest).',
+        'Vedere în secțiune: profil transversal din lateral.',
+        'Perspectivă sau ortografică: comutare între adâncimea 3D și proiecția tehnică CAD.',
+      ],
+      helpTab: 'nav',
+    },
   },
 
   clipping: {
@@ -690,6 +840,17 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
         'Profil direct : sélection de 2 points pour couper le modèle immédiatement.',
         'Décalage et inversion du plan de coupe en temps réel.',
         'Boîte englobante : découpe spatiale selon X, Y et Z.',
+      ],
+      helpTab: 'clipping',
+    },
+    ro: {
+      title: 'Cutia de încadrare și profilul vertical',
+      badge: 'SECȚIUNE · TĂIERE',
+      desc: 'Secționare interactivă cu o cutie 3D sau tăiere imediată în profil vertical între oricare două stații alese.',
+      bullets: [
+        'Profil direct din bara de sus: alegeți două puncte și peștera se taie imediat.',
+        'Deplasarea secțiunii și întoarcerea normalei, în timp real.',
+        'Cutia de încadrare: tăiere spațială pe axele X, Y și Z.',
       ],
       helpTab: 'clipping',
     },
@@ -742,6 +903,18 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
       ],
       helpTab: 'measuring',
     },
+    ro: {
+      title: 'Distanță 3D și suprafața poligonului',
+      badge: 'MĂSURARE · 3D',
+      desc: 'Instrument de măsurare topografică, cu prindere comună de 10 pixeli pe ecran pe stații, vize radiale și rețele.',
+      bullets: [
+        'Distanța A ↔ B: distanța 3D totală, distanța orizontală și diferența de nivel ΔZ.',
+        'Poligon și suprafață: perimetrul și suprafața 3D a poligoanelor cu mai multe puncte.',
+        'Date despre teren: adâncimea pe verticală sub suprafață și cea mai scurtă distanță 3D reală până la ea.',
+        'Tasta Escape anulează ultimul punct sau golește măsurarea.',
+      ],
+      helpTab: 'measuring',
+    },
   },
 
   speleo_analysis: {
@@ -789,6 +962,17 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
       ],
       helpTab: 'measuring',
     },
+    ro: {
+      title: 'Analiză speologică și detectarea golurilor',
+      badge: 'ANALIZĂ',
+      desc: 'Analiza automată a morfologiei peșterii, detectarea sălilor și domurilor mari și a strâmtorilor, din datele topografice și LiDAR.',
+      bullets: [
+        'Detectarea anomaliilor: găsirea sălilor spațioase și a lărgirilor neașteptate de volum.',
+        'Profilul galeriei: geometria secțiunii transversale și volumul galeriei.',
+        'Generarea planului 2D: export al unui plan vectorial/raster gata de tipărit.',
+      ],
+      helpTab: 'measuring',
+    },
   },
 
   system: {
@@ -798,7 +982,7 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
       desc: 'Konfigurácia používateľského rozhrania, farebných motívov pozadia a prístup k interaktívnej speleologickej dokumentácii.',
       bullets: [
         'Témy: Klasická tmavá (Deep Abyss), Technická modrá (Precision), Svetlá piesková (Fieldwork Sand).',
-        'Jazyk: Slovenčina, English, Deutsch, Français s automatickou detekciou regiónu.',
+        'Jazyk: Slovenčina, English, Deutsch, Français, Română s automatickou detekciou regiónu.',
         'Dokumentácia: kompletný sprievodca klávesovými skratkami a speleologickými funkciami.',
       ],
       helpTab: 'nav',
@@ -809,7 +993,7 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
       desc: 'Interface configuration, background theme selection, and access to interactive speleological guides.',
       bullets: [
         'Themes: Classic dark (Deep Abyss), Technical blue (Precision), Fieldwork sand (Light).',
-        'Language: Slovak, English, German, French with auto-detection for SK/CZ.',
+        'Language: Slovak, English, German, French, Romanian with auto-detection for SK/CZ.',
         'Documentation: comprehensive interactive guide with shortcuts and formulas.',
       ],
       helpTab: 'nav',
@@ -820,7 +1004,7 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
       desc: 'Oberflächenkonfiguration, Farbthemen und Hilfedokumentation.',
       bullets: [
         'Themen: Dunkel (Deep Abyss), Technisch (Precision), Sandfarben (Light).',
-        'Sprachen: Slowakisch, Englisch, Deutsch, Französisch.',
+        'Sprachen: Slowakisch, Englisch, Deutsch, Französisch, Rumänisch.',
         'Hilfe & Tastenkürzel.',
       ],
       helpTab: 'nav',
@@ -831,8 +1015,19 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
       desc: 'Configuration de l\'interface, thèmes visuels et documentation.',
       bullets: [
         'Thèmes : Sombre (Deep Abyss), Technique (Precision), Sable (Light).',
-        'Langues : slovaque, anglais, allemand, français.',
+        'Langues : slovaque, anglais, allemand, français, roumain.',
         'Guide d\'utilisation et raccourcis.',
+      ],
+      helpTab: 'nav',
+    },
+    ro: {
+      title: 'Setări de sistem, temă și ajutor',
+      badge: 'SISTEM',
+      desc: 'Configurarea interfeței, alegerea temei de fundal și accesul la ghidurile speologice interactive.',
+      bullets: [
+        'Teme: întunecată clasică (Deep Abyss), albastră tehnică (Precision), nisipie de teren (Light).',
+        'Limbă: slovacă, engleză, germană, franceză, română, cu detectare automată pentru SK/CZ.',
+        'Documentație: ghid interactiv complet, cu scurtături și formule.',
       ],
       helpTab: 'nav',
     },

@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react'
 import type { SelStation } from '../../App'
 import { calculateTectonics } from '@shared/utils/tectonics'
 import { measureDistance, measurePolygon } from '@shared/utils/stationInteraction'
-import { getTranslation } from '@shared/i18n'
+import { fmt, getTranslation, type Language } from '@shared/i18n'
 import { instanceRoot, isTyping, keyboardEvents } from '@shared/utils/instanceRoot'
 
 export interface MeasurementPanelProps {
@@ -14,7 +14,7 @@ export interface MeasurementPanelProps {
   onSwap?: () => void
   onModeChange?: (mode: 'distance' | 'polygon') => void
   onSetProfile?: (stations: SelStation[]) => void
-  lang?: 'sk' | 'en' | 'fr' | 'de'
+  lang?: Language
   baseAltitude?: number
   altitudeMode?: 'absolute' | 'relative'
 }
@@ -108,25 +108,25 @@ export const MeasurementPanel: React.FC<MeasurementPanelProps> = ({
     let text = ''
     if (mode === 'distance' && distData) {
       text = [
-        `=== ${lang === 'sk' ? 'Meranie vzdialenosti' : 'Distance Measurement'} ===`,
+        `=== ${t('measurePanel.distanceTitle')} ===`,
         `P1: ${distData.p1.name} (${distData.p1.origX.toFixed(2)}, ${distData.p1.origY.toFixed(2)}, ${distData.p1.altitude.toFixed(2)})`,
         `P2: ${distData.p2.name} (${distData.p2.origX.toFixed(2)}, ${distData.p2.origY.toFixed(2)}, ${distData.p2.altitude.toFixed(2)})`,
-        `3D Vzdialenosť: ${distData.dist3d.toFixed(2)} m`,
-        `Horizontálna vzdialenosť: ${distData.dist2d.toFixed(2)} m`,
-        `Prevýšenie ΔH: ${distData.dz > 0 ? '+' : ''}${distData.dz.toFixed(2)} m`,
-        `Sklon: ${distData.slopeDeg.toFixed(1)}°`,
-        `Azimut: ${distData.azimuthDeg.toFixed(1)}°`,
+        `${t('measurePanel.dist3d')}: ${distData.dist3d.toFixed(2)} m`,
+        `${t('measurePanel.distHoriz')}: ${distData.dist2d.toFixed(2)} m`,
+        `${t('measurePanel.deltaH')}: ${distData.dz > 0 ? '+' : ''}${distData.dz.toFixed(2)} m`,
+        `${t('measurePanel.slope')}: ${distData.slopeDeg.toFixed(1)}°`,
+        `${t('measurePanel.azimuth')}: ${distData.azimuthDeg.toFixed(1)}°`,
       ].join('\n')
     } else if (mode === 'polygon' && polyData && polyData.tectonics) {
-      const t = polyData.tectonics
+      const tect = polyData.tectonics
       text = [
-        `=== ${lang === 'sk' ? 'Meranie plochy a tektoniky' : 'Area & Tectonic Measurement'} ===`,
-        `Plocha: ${polyData.area.toFixed(2)} m²`,
-        `Obvod: ${polyData.perimeter.toFixed(2)} m`,
-        `Sklon roviny (Dip): ${t.dipAngle.toFixed(1)}°`,
-        `Smer sklonu (Dip direction): ${t.dipDirection.toFixed(1)}° (${t.cardinalDirection})`,
-        `Smerník (Strike): ${Math.round(t.strike[0])}° - ${Math.round(t.strike[1])}°`,
-        `Body (${stations.length}):`,
+        `=== ${t('measurePanel.areaTitle')} ===`,
+        `${t('measurePanel.area')}: ${polyData.area.toFixed(2)} m²`,
+        `${t('measurePanel.perimeter')}: ${polyData.perimeter.toFixed(2)} m`,
+        `${t('measurePanel.dip')}: ${tect.dipAngle.toFixed(1)}°`,
+        `${t('measurePanel.dipDir')}: ${tect.dipDirection.toFixed(1)}° (${tect.cardinalDirection})`,
+        `${t('measuring.strike')}: ${Math.round(tect.strike[0])}° - ${Math.round(tect.strike[1])}°`,
+        `${t('analysis.points')} (${stations.length}):`,
         ...stations.map((s, i) => `  P${i+1}: ${s.name} (${s.origX.toFixed(2)}, ${s.origY.toFixed(2)}, ${s.altitude.toFixed(2)})`)
       ].join('\n')
     }
@@ -183,8 +183,8 @@ export const MeasurementPanel: React.FC<MeasurementPanelProps> = ({
           </span>
           <span style={{ fontWeight: 700, fontSize: '13px', color: '#f1f5f9' }}>
             {isDistance 
-              ? (lang === 'sk' ? 'Meranie vzdialenosti' : 'Distance measurement')
-              : (lang === 'sk' ? 'Meranie plôch / Polygón' : 'Area / Polygon measurement')}
+              ? (t('measurePanel.modeDistance'))
+              : (t('measurePanel.modeArea'))}
           </span>
         </div>
         <button
@@ -201,7 +201,7 @@ export const MeasurementPanel: React.FC<MeasurementPanelProps> = ({
             padding: '2px 6px',
             borderRadius: '4px'
           }}
-          title={lang === 'sk' ? 'Zavrieť' : 'Close'}
+          title={t('measurePanel.close')}
         >
           ✕
         </button>
@@ -232,13 +232,13 @@ export const MeasurementPanel: React.FC<MeasurementPanelProps> = ({
         }}>
           <span>
             {isDistance ? (
-              stations.length === 0 ? (lang === 'sk' ? '👉 Kliknite na 1. bod v 3D scéne' : '👉 Click 1st point in 3D scene')
-              : stations.length === 1 ? (lang === 'sk' ? '👉 Kliknite na 2. bod v 3D scéne' : '👉 Click 2nd point in 3D scene')
+              stations.length === 0 ? (t('measurePanel.click1'))
+              : stations.length === 1 ? (t('measurePanel.click2'))
               : t('toolbar.distanceComplete')
             ) : (
               stations.length < 3 
-                ? (lang === 'sk' ? `👉 Pridajte min. 3 body (${stations.length}/3)` : `👉 Add min. 3 points (${stations.length}/3)`)
-                : (lang === 'sk' ? `✓ Plocha nameraná (${stations.length} bodov)` : `✓ Area measured (${stations.length} points)`)
+                ? (fmt(t('measurePanel.addMin3'), stations.length))
+                : (fmt(t('measurePanel.areaDone'), stations.length))
             )}
           </span>
           <span style={{
@@ -249,7 +249,7 @@ export const MeasurementPanel: React.FC<MeasurementPanelProps> = ({
             borderRadius: '10px',
             color: '#fff'
           }}>
-            {stations.length} {lang === 'sk' ? 'bodov' : 'pts'}
+            {stations.length} {t('measurePanel.pts')}
           </span>
         </div>
 
@@ -264,7 +264,7 @@ export const MeasurementPanel: React.FC<MeasurementPanelProps> = ({
         }}>
           {stations.length === 0 ? (
             <div style={{ textAlign: 'center', color: '#64748b', padding: '12px 0', fontSize: '11px' }}>
-              {lang === 'sk' ? 'Žiadne vybrané body' : 'No points selected'}
+              {t('measurePanel.noPoints')}
             </div>
           ) : (
             stations.map((st, idx) => {
@@ -311,7 +311,7 @@ export const MeasurementPanel: React.FC<MeasurementPanelProps> = ({
                       padding: '2px 5px',
                       lineHeight: 1
                     }}
-                    title={lang === 'sk' ? 'Zmazať bod' : 'Delete point'}
+                    title={t('measurePanel.deletePoint')}
                   >
                     ✕
                   </button>
@@ -333,21 +333,21 @@ export const MeasurementPanel: React.FC<MeasurementPanelProps> = ({
             gap: '6px'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <span style={{ color: '#94a3b8', fontSize: '11px' }}>{lang === 'sk' ? '3D Vzdialenosť' : '3D Distance'}</span>
+              <span style={{ color: '#94a3b8', fontSize: '11px' }}>{t('measurePanel.dist3d')}</span>
               <span style={{ color: '#818cf8', fontWeight: 800, fontSize: '16px' }}>{distData.dist3d.toFixed(2)} m</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: '#94a3b8', fontSize: '11px' }}>{lang === 'sk' ? 'Horizontálna vzd.' : 'Horizontal dist.'}</span>
+              <span style={{ color: '#94a3b8', fontSize: '11px' }}>{t('measurePanel.distHoriz')}</span>
               <span style={{ color: '#e2e8f0', fontWeight: 600 }}>{distData.dist2d.toFixed(2)} m</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: '#94a3b8', fontSize: '11px' }}>{lang === 'sk' ? 'Prevýšenie ΔH' : 'Elevation diff ΔH'}</span>
+              <span style={{ color: '#94a3b8', fontSize: '11px' }}>{t('measurePanel.deltaH')}</span>
               <span style={{ color: distData.dz >= 0 ? '#4ade80' : '#f87171', fontWeight: 600 }}>
                 {distData.dz > 0 ? '+' : ''}{distData.dz.toFixed(2)} m
               </span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: '#94a3b8', fontSize: '11px' }}>{lang === 'sk' ? 'Sklon' : 'Slope'} / {lang === 'sk' ? 'Azimut' : 'Azimuth'}</span>
+              <span style={{ color: '#94a3b8', fontSize: '11px' }}>{t('measurePanel.slope')} / {t('measurePanel.azimuth')}</span>
               <span style={{ color: '#e2e8f0', fontWeight: 600 }}>
                 {distData.slopeDeg.toFixed(1)}° • {distData.azimuthDeg.toFixed(1)}°
               </span>
@@ -367,19 +367,19 @@ export const MeasurementPanel: React.FC<MeasurementPanelProps> = ({
             gap: '6px'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <span style={{ color: '#94a3b8', fontSize: '11px' }}>{lang === 'sk' ? 'Plocha roviny' : 'Surface Area'}</span>
+              <span style={{ color: '#94a3b8', fontSize: '11px' }}>{t('measurePanel.area')}</span>
               <span style={{ color: '#c084fc', fontWeight: 800, fontSize: '16px' }}>{polyData.area.toFixed(2)} m²</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: '#94a3b8', fontSize: '11px' }}>{lang === 'sk' ? 'Obvod polygónu' : 'Perimeter'}</span>
+              <span style={{ color: '#94a3b8', fontSize: '11px' }}>{t('measurePanel.perimeter')}</span>
               <span style={{ color: '#e2e8f0', fontWeight: 600 }}>{polyData.perimeter.toFixed(2)} m</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: '#94a3b8', fontSize: '11px' }}>{lang === 'sk' ? 'Sklon roviny (Dip)' : 'Dip angle'}</span>
+              <span style={{ color: '#94a3b8', fontSize: '11px' }}>{t('measurePanel.dip')}</span>
               <span style={{ color: '#e2e8f0', fontWeight: 600 }}>{polyData.tectonics.dipAngle.toFixed(1)}°</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: '#94a3b8', fontSize: '11px' }}>{lang === 'sk' ? 'Smer sklonu' : 'Dip direction'}</span>
+              <span style={{ color: '#94a3b8', fontSize: '11px' }}>{t('measurePanel.dipDir')}</span>
               <span style={{ color: '#e2e8f0', fontWeight: 600 }}>
                 {polyData.tectonics.dipDirection.toFixed(1)}° ({polyData.tectonics.cardinalDirection})
               </span>
@@ -412,7 +412,7 @@ export const MeasurementPanel: React.FC<MeasurementPanelProps> = ({
               justifyContent: 'center',
               gap: '4px'
             }}
-            title={lang === 'sk' ? 'Vyčistiť body a začať nové meranie' : 'Clear points and start new measurement'}
+            title={t('measurePanel.clear')}
           >
             <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>restart_alt</span>
             {t('toolbar.newMeasurement')}
@@ -441,7 +441,7 @@ export const MeasurementPanel: React.FC<MeasurementPanelProps> = ({
               <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>
                 {copied ? 'check' : 'content_copy'}
               </span>
-              {copied ? (lang === 'sk' ? 'Skopírované' : 'Copied') : (lang === 'sk' ? 'Kopírovať' : 'Copy')}
+              {copied ? (t('measurePanel.copied')) : (t('measurePanel.copy'))}
             </button>
           )}
 
@@ -463,10 +463,10 @@ export const MeasurementPanel: React.FC<MeasurementPanelProps> = ({
                 justifyContent: 'center',
                 gap: '4px'
               }}
-              title={lang === 'sk' ? 'Vytvoriť profilový rez zameraným úsekom' : 'Create profile section'}
+              title={t('measurePanel.profileTitle')}
             >
               <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>content_cut</span>
-              {lang === 'sk' ? 'Rez' : 'Section'}
+              {t('measurePanel.section')}
             </button>
           )}
         </div>

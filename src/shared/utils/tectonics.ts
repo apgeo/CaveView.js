@@ -1,4 +1,5 @@
 import { Vec3 } from '../types';
+import { getTranslation, type Language } from '@shared/i18n';
 
 export interface TectonicPoint {
   x: number; // Easting (meters)
@@ -46,16 +47,9 @@ export function getCardinalDirection(azimuth: number, lang: string = 'sk'): stri
   const idx = Math.round(normAz / 22.5) % 16;
   const code = CARDINALS[idx];
 
-  if (lang === 'sk') {
-    const skMap: Record<string, string> = {
-      'N': 'S', 'NNE': 'SSV', 'NE': 'SV', 'ENE': 'VSV',
-      'E': 'V', 'ESE': 'VJV', 'SE': 'JV', 'SSE': 'JJV',
-      'S': 'J', 'SSW': 'JJZ', 'SW': 'JZ', 'WSW': 'ZJZ',
-      'W': 'Z', 'WNW': 'ZSZ', 'NW': 'SZ', 'NNW': 'SSZ'
-    };
-    return skMap[code] || code;
-  }
-  return code;
+  // The catalogue lists the sixteen points in the same order as CARDINALS, in the reader's language.
+  const named = getTranslation(lang as Language, 'cardinal.points16').split(' ');
+  return named[idx] || code;
 }
 
 /**

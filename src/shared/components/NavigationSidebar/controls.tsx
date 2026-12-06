@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Circle as CircleIcon, Diamond as DiamondIcon, Disc as DiscIcon, Hexagon as HexagonIcon, Square as SquareIcon } from 'lucide-react';
 import type { ViewerOptions, PointCloudShape } from '@shared/types';
 import type { TextureDownloadInspector } from '@shared/utils/XyzTileDownloader';
-import { Language } from '@shared/i18n';
+import { getTranslation, Language } from '@shared/i18n';
 
 export const POINT_CLOUD_SHAPE_ICONS: Record<PointCloudShape, typeof SquareIcon> = {
   square: SquareIcon,
@@ -10,22 +10,6 @@ export const POINT_CLOUD_SHAPE_ICONS: Record<PointCloudShape, typeof SquareIcon>
   diamond: DiamondIcon,
   hex: HexagonIcon,
   surfel: DiscIcon,
-}
-
-export const POINT_CLOUD_SHAPE_LABELS_SK: Record<PointCloudShape, string> = {
-  square: 'Štvorec',
-  sphere: 'Guľôčka',
-  diamond: 'Kosoštvorec',
-  hex: 'Šesťuholník',
-  surfel: 'Surfel (Disk)',
-}
-
-export const POINT_CLOUD_SHAPE_LABELS_EN: Record<PointCloudShape, string> = {
-  square: 'Square',
-  sphere: 'Sphere',
-  diamond: 'Diamond',
-  hex: 'Hex',
-  surfel: 'Surfel (Disk)',
 }
 
 export function formatBytes(bytes?: number): string {
@@ -51,9 +35,10 @@ export function isRemoteTextureSource(source: ViewerOptions['surfaceTextureSourc
 }
 
 export function getTextureStatusLabel(info: TextureDownloadInspector, lang: Language): string {
-  if (info.status === 'success') return lang === 'sk' ? 'Hotovo' : 'Done'
-  if (info.status === 'error') return lang === 'sk' ? 'Chyba' : 'Error'
-  return lang === 'sk' ? 'Sťahuje sa' : 'Downloading'
+  const t = (key: string) => getTranslation(lang, key)
+  if (info.status === 'success') return t('tiles.done')
+  if (info.status === 'error') return t('tiles.error')
+  return t('tiles.downloading')
 }
 
 export function TextureDownloadInspectorPanel({
@@ -65,6 +50,7 @@ export function TextureDownloadInspectorPanel({
   lang: Language
   onClearCache: () => void
 }) {
+  const t = (key: string) => getTranslation(lang, key)
   const progress = getTextureProgress(info)
   const statusColor = info?.status === 'success' ? '#10b981' : info?.status === 'error' ? '#ef4444' : '#60a5fa'
   const outputFormat = info?.outputFormat ? info.outputFormat.replace('image/', '').toUpperCase() : '-'
@@ -81,7 +67,7 @@ export function TextureDownloadInspectorPanel({
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '8px' }}>
         <div style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
           <span className="material-symbols-outlined" style={{ fontSize: '14px' }} aria-hidden="true">troubleshoot</span>
-          {lang === 'sk' ? 'INSPEKTOR DLAŽDÍC' : 'TILE INSPECTOR'}
+          {t('tiles.inspector')}
         </div>
         <button
           type="button"
@@ -89,7 +75,7 @@ export function TextureDownloadInspectorPanel({
           className="btn-mini"
           style={{ fontSize: '9px', padding: '2px 7px', color: '#fbbf24', borderColor: 'rgba(251,191,36,0.3)' }}
         >
-          {lang === 'sk' ? 'Vyčistiť cache' : 'Clear cache'}
+          {t('tiles.clearCache')}
         </button>
       </div>
 
@@ -98,31 +84,31 @@ export function TextureDownloadInspectorPanel({
           <div style={{ height: '4px', borderRadius: '999px', overflow: 'hidden', background: 'rgba(148,163,184,0.15)' }}>
             <div style={{ width: `${progress}%`, height: '100%', background: statusColor, transition: 'width .2s ease' }} />
           </div>
-          <Row label={lang === 'sk' ? 'Stav' : 'Status'} value={getTextureStatusLabel(info, lang)} color={statusColor} />
-          <Row label={lang === 'sk' ? 'Zdroj' : 'Source'} value={info.provider || info.sourceKey || '-'} />
+          <Row label={t('tiles.status')} value={getTextureStatusLabel(info, lang)} color={statusColor} />
+          <Row label={t('tiles.source')} value={info.provider || info.sourceKey || '-'} />
           <Row
             label={info.mode === 'xyz' ? 'XYZ' : 'WMS'}
             value={info.mode === 'xyz' && info.zoom ? `z${info.zoom} · ${info.widthPixels || '-'}x${info.heightPixels || '-'}` : `${info.widthPixels || '-'}x${info.heightPixels || '-'}`}
           />
           <Row
-            label={lang === 'sk' ? 'Dlaždice' : 'Tiles'}
+            label={t('tiles.tiles')}
             value={`${info.completedTiles}/${info.totalTiles} · ok ${info.successfulTiles} · err ${info.failedTiles}`}
           />
           <Row
-            label="Cache"
+            label={t('tiles.cache')}
             value={`${info.cacheHits} hit · ${info.cacheMisses} miss · ${formatBytes(info.bytesFromCache)}`}
           />
           <Row
-            label={lang === 'sk' ? 'Sieť' : 'Network'}
+            label={t('tiles.network')}
             value={`${info.networkTiles} · ${formatBytes(info.bytesDownloaded)}`}
           />
           <Row
-            label="Fallback"
+            label={t('tiles.fallback')}
             value={`${info.fallbackTiles} tile · ${info.fallbackRequests} req`}
             color={info.fallbackTiles > 0 ? '#fbbf24' : undefined}
           />
           <Row
-            label={lang === 'sk' ? 'Výstup' : 'Output'}
+            label={t('tiles.output')}
             value={`${outputFormat} · ${formatDuration(info.durationMs)}`}
           />
           {info.message && (
@@ -133,7 +119,7 @@ export function TextureDownloadInspectorPanel({
         </div>
       ) : (
         <div style={{ fontSize: '10px', color: '#64748b', lineHeight: 1.35 }}>
-          {lang === 'sk' ? 'Bez aktívneho sťahovania' : 'No active download'}
+          {t('tiles.noDownload')}
         </div>
       )}
     </div>

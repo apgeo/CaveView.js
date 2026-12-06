@@ -24,7 +24,7 @@ export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings
                               <span className="sidebar-stat-val">{loadedFile?.ext.replace('.', '').toUpperCase()}</span>
                             </div>
                             <div className="sidebar-stat-card">
-                              <span className="sidebar-stat-label">{lang === 'sk' ? 'Body' : 'Points'}</span>
+                              <span className="sidebar-stat-label">{t('analysis.points')}</span>
                               <span className="sidebar-stat-val accent">{cave.pointCount.toLocaleString()}</span>
                             </div>
                           </div>
@@ -75,10 +75,10 @@ export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings
                       fontSize: '11px',
                       fontWeight: 600
                     }}
-                    title={lang === 'sk' ? 'Zdieľať ako iframe' : 'Share as iframe'}
+                    title={t('project.shareIframe')}
                   >
                     <span className="material-symbols-outlined" style={{ fontSize: '14px' }} aria-hidden="true">share</span>
-                    <span>{lang === 'sk' ? 'Zdieľať' : 'Share'}</span>
+                    <span>{t('project.share')}</span>
                   </button>
                 )}
         <button type="button" className="btn-back" onClick={handleExportScreenshot}>{t('navigation.screenshot')}</button>
@@ -100,10 +100,10 @@ export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings
                     boxShadow: '0 1px 3px rgba(0,0,0,0.3)',
                     flexShrink: 0
                   }}
-                  title={lang === 'sk' ? "Stiahnuť textúru a kalibračný súbor" : "Download texture with calibration"}
+                  title={t('project.downloadTexture')}
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: '14px' }} aria-hidden="true">download</span>
-                  {lang === 'sk' ? 'Textúra' : 'Texture'}
+                  {t('project.texture')}
                 </button>
               )}
               {lastDownloadedDmr && (
@@ -125,7 +125,7 @@ export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings
                     boxShadow: '0 1px 3px rgba(0,0,0,0.3)',
                     flexShrink: 0
                   }}
-                  title={lang === 'sk' ? "Stiahnuť DMR 5.0 GeoTIFF a World súbor (.tfw)" : "Download DMR 5.0 GeoTIFF and World file (.tfw)"}
+                  title={t('project.downloadDmr5')}
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: '14px' }} aria-hidden="true">terrain</span>
                   DMR 5.0
@@ -134,14 +134,14 @@ export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings
         <SidebarAccordion heading={<div className="cad-card-header">
                         <div className="cad-card-title">
                           <span className="material-symbols-outlined" aria-hidden="true">videocam</span>
-                          {lang === 'sk' ? 'Prezentácia & Záznam' : 'Presentation & Recording'}
+                          {t('project.presentation')}
                         </div>
                       </div>} detailsLabel={t('navigation.details')}>
 
                       <div className="cad-subcard" style={{ marginTop: '6px' }}>
                         <div className="cad-control-row">
-                          <span className="cad-control-label">{lang === 'sk' ? 'Dĺžka záznamu' : 'Record duration'}</span>
-                          <span className="cad-control-value">{opts.recordingDuration === 0 ? (lang === 'sk' ? 'Manuálne' : 'Manual') : `${opts.recordingDuration}s`}</span>
+                          <span className="cad-control-label">{t('project.recordDuration')}</span>
+                          <span className="cad-control-value">{opts.recordingDuration === 0 ? (t('project.manual')) : `${opts.recordingDuration}s`}</span>
                         </div>
                         <input type="range" min={0} max={60} step={5}
                           value={opts.recordingDuration}
@@ -158,7 +158,7 @@ export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings
                           const container = root.getElementById(opts.engine === 'v2' ? 'nextgen-cave-canvas' : 'main-cave-canvas')
                           const canvas = container?.querySelector('canvas')
                           if (!canvas) {
-                            tellReader(event.currentTarget, 'Canvas not found!')
+                            tellReader(event.currentTarget, t('project.noCanvas'))
                             return
                           }
 
@@ -196,15 +196,15 @@ export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings
                             }
                           } catch (err) {
                             console.error('Recording error:', err)
-                            tellReader(button, 'Error starting recording')
+                            tellReader(button, t('project.recordError'))
                             setIsRecording(false)
                           }
                         }}
                       >
                         <div className="record-dot" />
                         {isRecording
-                          ? (lang === 'sk' ? 'Nahráva sa...' : 'Recording...')
-                          : (lang === 'sk' ? 'Nahrať prezentáciu' : 'Record Presentation')}
+                          ? (t('project.recording'))
+                          : (t('project.record'))}
                       </button>
                       {isRecording && <button type="button" className="btn-back" onClick={event => activeRecorders.get(instanceRoot(event.currentTarget))?.stop()}>STOP</button>}
 

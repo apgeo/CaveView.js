@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import type { Language } from '@shared/i18n';
+import { fmt, getTranslation, type Language } from '@shared/i18n';
 import { getSectionDoc } from './sectionDocRegistry';
 import { SectionInfoModal } from './SectionInfoModal';
 
@@ -31,6 +31,7 @@ export function SidebarAccordion({
   const id = useId()
   const open = enabled && expanded
   const doc = infoTopic ? getSectionDoc(infoTopic, lang) : null
+  const t = (key: string) => getTranslation(lang, key)
 
   return (
     <section className="cad-card nav-accordion" data-nav-target={navTarget}>
@@ -48,8 +49,8 @@ export function SidebarAccordion({
                 e.stopPropagation();
                 setShowInfo(true);
               }}
-              title={lang === 'sk' ? `Informácie a návod: ${doc.title}` : `Information and guide: ${doc.title}`}
-              aria-label={lang === 'sk' ? `Informácie: ${doc.title}` : `Info: ${doc.title}`}
+              title={fmt(t('sectionInfo.infoAndGuide'), doc.title)}
+              aria-label={fmt(t('sectionInfo.info'), doc.title)}
             >
               i
             </button>

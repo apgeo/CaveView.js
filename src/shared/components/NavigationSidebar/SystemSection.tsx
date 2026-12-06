@@ -38,7 +38,7 @@ export function SystemSection({ bindings }: { bindings: Pick<NavigationBindings,
 
 </SidebarAccordion></SidebarAccordion>
       <div className="nav-language" role="group" aria-label={t('navigation.language')}><div className="" style={{ display: 'flex', gap: '2px', background: 'var(--cv-surface-low)', padding: '2px', borderRadius: '6px', border: '1px solid var(--cv-border)' }}>
-                  {(['sk', 'en', 'fr', 'de'] as Language[]).map(l => (
+                  {(['sk', 'en', 'fr', 'de', 'ro'] as Language[]).map(l => (
                     <button type="button" key={l} aria-pressed={lang === l} onClick={() => setLang(l)}
                       style={{ padding: '3px 5px', fontSize: '9px', fontWeight: 'bold', borderRadius: '4px', border: 'none', cursor: 'pointer',
                         background: lang === l ? 'var(--cv-primary)' : 'transparent',

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Html, Line } from '@react-three/drei';
 import { calculateTectonics, TectonicPoint } from '../utils/tectonics';
 import { Vec3 } from '../types';
+import { getTranslation, type Language } from '@shared/i18n';
 
 export interface TectonicPlaneVisualProps {
   p1: Vec3;
@@ -17,6 +18,7 @@ export const TectonicPlaneVisual: React.FC<TectonicPlaneVisualProps> = React.mem
   p3,
   lang = 'sk',
 }) => {
+  const t = (key: string) => getTranslation(lang as Language, key);
   // Convert local/Three.js coordinates {x, y, z}
   // Remember: p.x = Easting_rel, p.y = Northing_rel, p.z = Altitude_rel
   // Three.js coordinates: (p.x, p.z, -p.y)
@@ -249,13 +251,13 @@ export const TectonicPlaneVisual: React.FC<TectonicPlaneVisualProps> = React.mem
             </span>
           </div>
           <div style={{ color: '#93c5fd', fontSize: '10px' }}>
-            {lang === 'sk' ? 'Sklon' : 'Dip'}: <strong>{analysis.dipAngle.toFixed(1)}°</strong>
+            {t('tectonicVisual.dip')}: <strong>{analysis.dipAngle.toFixed(1)}°</strong>
           </div>
           <div style={{ color: '#86efac', fontSize: '10px' }}>
-            {lang === 'sk' ? 'Azimut' : 'Dip Dir'}: <strong>{analysis.dipDirection.toFixed(1)}°</strong>
+            {t('tectonicVisual.dipDir')}: <strong>{analysis.dipDirection.toFixed(1)}°</strong>
           </div>
           <div style={{ color: '#cbd5e1', fontSize: '9px', marginTop: '2px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '2px' }}>
-            {lang === 'sk' ? 'Plocha' : 'Area'}: {analysis.area.toFixed(2)} m²
+            {t('tectonicVisual.area')}: {analysis.area.toFixed(2)} m²
           </div>
         </div>
       </Html>

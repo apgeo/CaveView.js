@@ -1,11 +1,12 @@
 import React from 'react'
 import type { ParsedCave, ViewerOptions } from '@shared/types'
+import { getTranslation, type Language } from '@shared/i18n'
 
 export interface FloatingClippingSliderProps {
   cave: ParsedCave
   opts: ViewerOptions
   setOpts: React.Dispatch<React.SetStateAction<ViewerOptions>>
-  lang?: 'sk' | 'en' | 'fr' | 'de'
+  lang?: Language
   onClose?: () => void
 }
 
@@ -17,6 +18,7 @@ export const FloatingClippingSlider: React.FC<FloatingClippingSliderProps> = ({
   onClose,
 }) => {
   if (!opts.showClipping) return null
+  const t = (key: string) => getTranslation(lang, key)
 
   const offsetZ = cave.centerOffset?.z || 0
   const minZ = (cave.bounds?.min?.z || 0) + offsetZ
@@ -77,14 +79,14 @@ export const FloatingClippingSlider: React.FC<FloatingClippingSliderProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#818cf8' }}>content_cut</span>
           <span style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.3px' }}>
-            {lang === 'sk' ? 'Horizontálny rez Z' : 'Z-Plane Slice'}
+            {t('slice.title')}
           </span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           {/* Toggle Altitude Mode */}
           <button
             onClick={toggleAltMode}
-            title={lang === 'sk' ? 'Prepnúť Nadmorská výška (m n.m.) ↔ Relatívna (voči vchodu 0m)' : 'Toggle Absolute (ASL) ↔ Relative (0m entrance)'}
+            title={t('slice.toggleRelative')}
             style={{
               background: isRel ? 'rgba(56, 189, 248, 0.2)' : 'rgba(99, 102, 241, 0.2)',
               border: `1px solid ${isRel ? '#38bdf8' : '#818cf8'}`,
@@ -104,7 +106,7 @@ export const FloatingClippingSlider: React.FC<FloatingClippingSliderProps> = ({
               if (onClose) onClose()
               else setOpts(p => ({ ...p, showClipping: false }))
             }}
-            title={lang === 'sk' ? 'Zavrieť rez' : 'Close slice'}
+            title={t('slice.close')}
             style={{
               background: 'transparent',
               border: 'none',
@@ -123,7 +125,7 @@ export const FloatingClippingSlider: React.FC<FloatingClippingSliderProps> = ({
       {/* Altitude Display */}
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: '2px' }}>
         <span style={{ fontSize: '10px', color: '#94a3b8' }}>
-          {lang === 'sk' ? 'Výška roviny:' : 'Plane height:'}
+          {t('slice.planeHeight')}
         </span>
         <span style={{ fontSize: '14px', fontWeight: 800, color: '#38bdf8', fontFamily: 'monospace' }}>
           {displaySign}{displayVal.toFixed(2)} <span style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 'normal' }}>{displayUnit}</span>
@@ -200,19 +202,19 @@ export const FloatingClippingSlider: React.FC<FloatingClippingSliderProps> = ({
           onClick={() => setOpts(p => ({ ...p, clippingHeight: minZ }))}
           style={{ flex: 1, background: 'rgba(30, 41, 59, 0.5)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '4px', color: '#94a3b8', fontSize: '8.5px', padding: '2px 0', cursor: 'pointer' }}
         >
-          {lang === 'sk' ? 'Dno' : 'Bottom'}
+          {t('slice.bottom')}
         </button>
         <button
           onClick={() => setOpts(p => ({ ...p, clippingHeight: (minZ + maxZ) / 2 }))}
           style={{ flex: 1, background: 'rgba(30, 41, 59, 0.5)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '4px', color: '#94a3b8', fontSize: '8.5px', padding: '2px 0', cursor: 'pointer' }}
         >
-          {lang === 'sk' ? 'Stred' : 'Mid'}
+          {t('slice.mid')}
         </button>
         <button
           onClick={() => setOpts(p => ({ ...p, clippingHeight: maxZ }))}
           style={{ flex: 1, background: 'rgba(30, 41, 59, 0.5)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '4px', color: '#94a3b8', fontSize: '8.5px', padding: '2px 0', cursor: 'pointer' }}
         >
-          {lang === 'sk' ? 'Strop' : 'Top'}
+          {t('slice.top')}
         </button>
       </div>
     </div>
