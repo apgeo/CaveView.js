@@ -50,6 +50,21 @@ export interface Segment {
   type: 'cave' | 'splay' | 'surface' | 'duplicate'
   fromLrud?: Lrud
   toLrud?: Lrud
+  /** The survey the leg was measured in: an index into `ParsedCave.surveys`, where the format keeps one. */
+  survey?: number
+  /** The stations at its two ends: indexes into `ParsedCave.stations`, where the reader knows them. */
+  fromStation?: number
+  toStation?: number
+}
+
+/**
+ * A survey of the file. `path` names it as a station's path names it: the surveys from the
+ * outermost, the file's root left out (the root's own path is empty). `parent` is the index of the
+ * survey it lies in, or -1 for the root.
+ */
+export interface SurveyRecord {
+  path: string[]
+  parent: number
 }
 
 /** Per-station metadata for label display */
@@ -63,6 +78,12 @@ export interface StationLabel {
   qualifiedName?: string // station@survey hierarchy, when preserved by the format
   /** The surveys the station lies in, from the outermost, then its own name, where the format keeps them. */
   path?: string[]
+  /** The survey the station lies in: an index into `ParsedCave.surveys`, where the format keeps one. */
+  survey?: number
+  /** Whether the file itself flags the station as an entrance (`isEntrance` also guesses from its name). */
+  fileEntrance?: boolean
+  /** The surveyors' comment on the station, where the file has one. */
+  comment?: string
   gps?: { lat: number; lon: number; zone?: number; epsg?: string } | null
 }
 
@@ -130,6 +151,8 @@ export interface ParsedCave {
   segments:      Segment[]
   stations:      Vec3[]
   stationLabels: StationLabel[]
+  /** The file's surveys, where the format keeps them: the first is the root. */
+  surveys?:      SurveyRecord[]
   scraps:        Scrap[]
   surfaces:      CaveSurface[]
   bounds: { min: Vec3; max: Vec3; center: Vec3; size: Vec3 }
@@ -176,6 +199,9 @@ export interface SurveyData {
 }
 
 // ─── ViewerOptions ────────────────────────────────────────────────────────────
+/** The ways the legs can be coloured: by height, in one colour, by survey, by length, by inclination, by depth. */
+export type LegShading = 'height' | 'single' | 'survey' | 'length' | 'inclination' | 'depth'
+
 export type PointCloudShape = 'square' | 'sphere' | 'diamond' | 'hex' | 'surfel'
 
 export interface ViewerOptions {
@@ -230,6 +256,19 @@ export interface ViewerOptions {
   showTraverse:        boolean
   traverseRadius:      number
   traverseAltitude:    boolean
+  /**
+   * How the legs are coloured, where it was chosen as one of the colourings rather than by the
+   * height switch (`traverseAltitude`), which decides between height and one colour otherwise.
+   */
+  legShading?:         LegShading
+  /** The colour of the passage tubes in one colour, where it is not the viewer's own light blue. */
+  colorTraverseTube?:  string
+  /** Legs measured on the surface. */
+  showSurfaceLegs?:    boolean
+  /** Compass, scale bar, colour legend and axis gizmo. */
+  showHud?:            boolean
+  /** The size of the station labels, as a multiple of their usual size. */
+  stationLabelScale?:  number
   // Terrain surface
   showSurfaceMesh:     boolean
   showSurfaceMeshWire: boolean

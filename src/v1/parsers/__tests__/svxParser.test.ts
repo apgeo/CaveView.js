@@ -155,4 +155,41 @@ describe('parseSvx', () => {
     expect(cave.segmentCount).toBeGreaterThan(0);
     expect(cave.stationCount).toBeGreaterThan(0);
   });
+
+  describe('the survey of each leg and station', () => {
+    it('is the label a leg carries, and the stations at its ends are found by place', () => {
+      const file = new Svx3d('v8')
+        .byte(0x00)
+        .byte(0x0f).xyz(0, 0, 0)
+        .byte(0x40).v8Patch(0, 'p8.main').xyz(10, 0, 0)          // leg in p8.main
+        .byte(0x40 | 0x04 | 0x20).xyz(11, 1, 0)                  // its label kept: a splay of the same survey
+        .byte(0x0f).xyz(10, 0, 0)
+        .byte(0x40).v8Patch(4, 'side').xyz(10, 5, -2)            // leg in p8.side
+        .byte(0x80 | 0x04 | 0x10).v8Patch(4, 'main.1').xyz(0, 0, 0)   // p8.main.1, entrance, fixed
+        .byte(0x80).v8Patch(1, '2').xyz(10, 0, 0)                // p8.main.2
+        .byte(0x80).v8Patch(6, 'side.1').xyz(10, 5, -2)          // p8.side.1
+        .byte(0x00)
+        .build();
+      const cave = parseSvx(file);
+      const surveys = cave.surveys!;
+      const pathOf = (i: number | undefined) => (i === undefined ? null : surveys[i].path.join('.'));
+      expect(surveys.map((s) => s.path.join('.'))).toEqual(['', 'p8', 'p8.main', 'p8.side']);
+      expect(surveys.map((s) => s.parent)).toEqual([-1, 0, 1, 1]);
+      expect(cave.segments.map((s) => [s.type, pathOf(s.survey)])).toEqual([['cave', 'p8.main'], ['splay', 'p8.main'], ['cave', 'p8.side']]);
+      const name = (i: number | undefined) => (i === undefined ? null : cave.stationLabels[i].name);
+      expect(cave.segments.map((s) => [name(s.fromStation), name(s.toStation)])).toEqual([['p8.main.1', 'p8.main.2'], ['p8.main.2', null], ['p8.main.2', 'p8.side.1']]);
+      expect(cave.stationLabels.map((l) => pathOf(l.survey))).toEqual(['p8.main', 'p8.main', 'p8.side']);
+      expect(cave.stationLabels.map((l) => [l.fileEntrance, l.isFixed])).toEqual([[true, true], [false, false], [false, false]]);
+    });
+
+    it('is known for every leg of the demo survey, and both ends of every passage leg are named stations', () => {
+      const bytes = readFileSync(resolve(__dirname, '../../../../e2e/fixtures/P8_Master.3d'));
+      const cave = parseSvx(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+      expect(cave.segments.every((s) => s.survey !== undefined)).toBe(true);
+      const legs = cave.segments.filter((s) => s.type === 'cave');
+      expect(legs.length).toBeGreaterThan(200);
+      expect(legs.every((s) => cave.stationLabels[s.fromStation!]?.name && cave.stationLabels[s.toStation!]?.name)).toBe(true);
+      expect(cave.surveys!.length).toBeGreaterThan(2);
+    });
+  });
 });

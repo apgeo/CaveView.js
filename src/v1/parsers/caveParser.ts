@@ -1,13 +1,27 @@
 import { tryUtmToWgs84, tryJtskToWgs84 } from "@shared/utils/coords";
 import { getSjtskBoundsFromDtm } from "@shared/utils/surfaceBounds";
 import { hasUsefulPointColors } from "@shared/utils/pointCloudColors";
-import type { Vec3, Segment, Scrap, StationLabel, Calibration, CaveSurface, ParsedCave } from "@shared/types";
+import type { Vec3, Segment, Scrap, StationLabel, Calibration, CaveSurface, ParsedCave, SurveyRecord } from "@shared/types";
 
 /**
  * Cave file parsers for .lox (Therion), .3d (Survex), .plt (Compass)
  */
 
 // ─── Core interfaces removed, now imported from @shared/types ───
+
+/** What a reader knows of a station beside its place, by the station's number in the result. */
+interface StationMeta {
+  name: string
+  z: number
+  isEntrance?: boolean
+  fileEntrance?: boolean
+  isFixed?: boolean
+  fullLabel?: string
+  qualifiedName?: string
+  path?: string[]
+  survey?: number
+  comment?: string
+}
 
 // ─── LOX Parser ────────────────────────────────────────────────────────────────
 
@@ -18,10 +32,15 @@ export function parseLox(buffer: ArrayBuffer, onProgress?: (msg: string) => void
   const utf8    = new TextDecoder('utf-8')
 
   const stationsById  = new Map<number, Vec3>()
-  const stationMeta   = new Map<number, { name: string; z: number; isEntrance?: boolean; isFixed?: boolean; fullLabel?: string; qualifiedName?: string; path?: string[]; surveyId?: number }>()
+  const stationMeta   = new Map<number, StationMeta & { surveyId?: number }>()
   const surveys = new Map<number, { name: string; parent: number }>()
   const segments:  Segment[]     = []
+  // The survey and the two stations of each leg, by the file's own numbers, and the survey of each
+  // scrap: put into terms of the result once every record has been read.
+  const segmentSurveys: number[] = []
+  const segmentEnds: [number, number][] = []
   const scraps:    Scrap[]       = []
+  const scrapSurveys: number[] = []
   const surfaces:  CaveSurface[] = []
   const shash: Record<string, Vec3> = {}
 
@@ -88,7 +107,16 @@ export function parseLox(buffer: ArrayBuffer, onProgress?: (msg: string) => void
 
   const stations = Array.from(stationsById.values())
   const ids      = Array.from(stationsById.keys())
+  const stationIndex = new Map(ids.map((id, index) => [id, index]))
+  const { records: surveyRecords, indexOf: surveyIndexOf } = loxSurveyRecords(surveys)
+  segments.forEach((segment, i) => {
+    segment.survey = surveyIndexOf(segmentSurveys[i])
+    segment.fromStation = stationIndex.get(segmentEnds[i][0])
+    segment.toStation = stationIndex.get(segmentEnds[i][1])
+  })
+  scraps.forEach((scrap, i) => { scrap.survey = surveyIndexOf(scrapSurveys[i]) })
   for (const meta of stationMeta.values()) {
+    meta.survey = surveyIndexOf(meta.surveyId)
     const names: string[] = []
     const visited = new Set<number>()
     let id = meta.surveyId
@@ -103,7 +131,7 @@ export function parseLox(buffer: ArrayBuffer, onProgress?: (msg: string) => void
     meta.path = loxStationPath(surveys, meta.surveyId, meta.name)
   }
 
-  return buildResult(segments, stations, stationMeta, scraps, surfaces, ids)
+  return buildResult(segments, stations, stationMeta, scraps, surfaces, ids, surveyRecords)
 
   // ── type 1 ─ Survey ──────────────────────────────────────────────────────────
   function readSurvey() {
@@ -146,9 +174,11 @@ export function parseLox(buffer: ArrayBuffer, onProgress?: (msg: string) => void
       name: rawName || `[${m_id}]`,
       z:    coords.z,   // original altitude before centering
       isEntrance,
+      fileEntrance: (m_flags & 0x02) !== 0,
       isFixed: (m_flags & 0x04) !== 0,
       surveyId,
-      fullLabel: fullLabel || rawName
+      fullLabel: fullLabel || rawName,
+      ...(rawComment ? { comment: rawComment } : {}),
     })
   }
 
@@ -164,7 +194,7 @@ export function parseLox(buffer: ArrayBuffer, onProgress?: (msg: string) => void
     const tl_l = readFloat64(); const tl_r = readFloat64(); const tl_u = readFloat64(); const tl_d = readFloat64()  // toLRUD
     const m_flags = readUint()
     readUint()  // m_sectionType
-    readUint()  // m_surveyId
+    const m_surveyId = readUint()
     pos += 8    // m_threshold
 
     const from = stationsById.get(m_from_r)
@@ -183,11 +213,14 @@ export function parseLox(buffer: ArrayBuffer, onProgress?: (msg: string) => void
       fromLrud: { l: fl_l, r: fl_r, u: fl_u, d: fl_d },
       toLrud: { l: tl_l, r: tl_r, u: tl_u, d: tl_d }
     })
+    segmentSurveys.push(m_surveyId)
+    segmentEnds.push([m_from_r, m_to_r])
   }
 
   // ── type 4 ─ Scrap (triangulated wall mesh) ───────────────────────────────
   function readScrap() {
-    readUint(); readUint()                    // m_id, m_surveyId
+    readUint()                                // m_id
+    const m_surveyId   = readUint()
     const m_numPoints  = readUint()
     const pointsPtr    = readDataPtr()
     const m_num3Angles = readUint()
@@ -225,7 +258,10 @@ export function parseLox(buffer: ArrayBuffer, onProgress?: (msg: string) => void
       faces.push(face); lastFace = face
     }
 
-    if (vertices.length > 0 && faces.length > 0) scraps.push({ vertices, faces })
+    if (vertices.length > 0 && faces.length > 0) {
+      scraps.push({ vertices, faces })
+      scrapSurveys.push(m_surveyId)
+    }
   }
 
   // ── type 5 ─ Surface DTM ─────────────────────────────────────────────────
@@ -308,6 +344,62 @@ export function loxStationPath(
   return path
 }
 
+/**
+ * The surveys of a `.lox` file as the result lists them: the root first, with an empty path, then
+ * every other survey with its path (see `loxStationPath`). A file with more than one root, or none,
+ * has one root all the same: every survey that is its own parent, or whose parent the file lacks,
+ * stands for it. `indexOf` answers a survey record's number with its place in the list; a number the
+ * file has no record for is taken to be the root.
+ */
+export function loxSurveyRecords(surveys: Map<number, { name: string; parent: number }>): {
+  records: SurveyRecord[]
+  indexOf: (id: number | undefined) => number
+} {
+  const records: SurveyRecord[] = [{ path: [], parent: -1 }]
+  const index = new Map<number, number>()
+  const isRoot = (id: number) => {
+    const survey = surveys.get(id)
+    return !survey || survey.parent === id
+  }
+  for (const id of surveys.keys()) if (isRoot(id)) index.set(id, 0)
+  // Parents are listed before their children, whatever order the file has them in.
+  const place = (id: number, visiting: Set<number>): number => {
+    const known = index.get(id)
+    if (known !== undefined) return known
+    if (visiting.has(id)) return 0
+    visiting.add(id)
+    const survey = surveys.get(id)!
+    const parent = place(survey.parent, visiting)
+    const at = records.length
+    records.push({ path: loxStationPath(surveys, id, '').slice(0, -1), parent })
+    index.set(id, at)
+    return at
+  }
+  for (const id of surveys.keys()) place(id, new Set())
+  return { records, indexOf: id => (id === undefined ? 0 : index.get(id) ?? 0) }
+}
+
+/**
+ * The surveys a list of dotted paths lies in, as the result lists them: the root first, then each
+ * survey after the one it lies in. `add` answers the index of the survey a path names, adding it
+ * and the surveys above it when they are new.
+ */
+function dottedSurveys() {
+  const records: SurveyRecord[] = [{ path: [], parent: -1 }]
+  const index = new Map<string, number>([['', 0]])
+  const add = (path: readonly string[]): number => {
+    const key = path.join('\u0000')
+    const known = index.get(key)
+    if (known !== undefined) return known
+    const parent = add(path.slice(0, -1))
+    const at = records.length
+    records.push({ path: [...path], parent })
+    index.set(key, at)
+    return at
+  }
+  return { records, add }
+}
+
 export function parseSvx(buffer: ArrayBuffer, onProgress?: (msg: string) => void): ParsedCave {
   const data    = new Uint8Array(buffer)
   const dv      = new DataView(buffer)
@@ -315,8 +407,14 @@ export function parseSvx(buffer: ArrayBuffer, onProgress?: (msg: string) => void
 
   const segments:  Segment[]  = []
   const stations:  Vec3[]     = []
-  const stationMeta = new Map<number, { name: string; z: number; isEntrance?: boolean; path?: string[] }>()
+  const stationMeta = new Map<number, StationMeta>()
   const seen = new Set<string>()
+  // A leg names the survey it was measured in, by the label it carries; its ends are found by
+  // place, among the named stations, once the whole file has been read.
+  const surveyTree = dottedSurveys()
+  // Whole centimetres, as the file stores them, so that a place is the same key wherever it is met.
+  const placeKey = (p: Vec3) => `${Math.round(p.x * 100)},${Math.round(p.y * 100)},${Math.round(p.z * 100)}`
+  const stationAt = new Map<string, number>()
 
   let pos = 0
 
@@ -418,7 +516,8 @@ export function parseSvx(buffer: ArrayBuffer, onProgress?: (msg: string) => void
   function addLeg(to: Vec3, flags: number) {
     if (prevPos) {
       const type: Segment['type'] = (flags & 0x01) ? 'surface' : (flags & 0x04) ? 'splay' : 'cave'
-      segments.push({ from: prevPos, to, type })
+      const survey = decoder.decode(label.subarray(0, labelLen))
+      segments.push({ from: prevPos, to, type, survey: surveyTree.add(survey ? survey.split('.') : []) })
     }
     prevPos = to
   }
@@ -431,7 +530,14 @@ export function parseSvx(buffer: ArrayBuffer, onProgress?: (msg: string) => void
     if (seen.has(name)) return
     seen.add(name)
     // The label is the station's full path already, its survey names joined with full stops.
-    stationMeta.set(stations.length, { name, z: coords.z, isEntrance: (flags & 0x04) !== 0, path: name.split('.') })
+    const path = name.split('.')
+    const entrance = (flags & 0x04) !== 0
+    stationMeta.set(stations.length, {
+      name, z: coords.z, isEntrance: entrance, fileEntrance: entrance, isFixed: (flags & 0x10) !== 0,
+      path, survey: surveyTree.add(path.slice(0, -1)),
+    })
+    const key = placeKey(coords)
+    if (!stationAt.has(key)) stationAt.set(key, stations.length)
     stations.push(coords)
   }
 
@@ -475,7 +581,11 @@ export function parseSvx(buffer: ArrayBuffer, onProgress?: (msg: string) => void
     else throw new Error(`.3d reserved item code 0x${opt.toString(16)} for version ${version} (offset ${pos - 1})`)
   }
 
-  return buildResult(segments, stations, stationMeta, [], [])
+  for (const segment of segments) {
+    segment.fromStation = stationAt.get(placeKey(segment.from))
+    segment.toStation = stationAt.get(placeKey(segment.to))
+  }
+  return buildResult(segments, stations, stationMeta, [], [], undefined, surveyTree.records)
 }
 
 // ─── PLT parser (Compass) ──────────────────────────────────────────────────────
@@ -486,10 +596,24 @@ export function parsePlt(text: string, onProgress?: (msg: string) => void): Pars
   const stations: Vec3[]     = []
   const meta     = new Map<number, { name: string; z: number }>()
   let prevPos: Vec3 | null   = null; let idx = 0
+  // The survey a line belongs to: the one its file named last. The surveys stand side by side, with
+  // no nesting.
+  const surveys: SurveyRecord[] = [{ path: [], parent: -1 }]
+  const surveyIndex = new Map<string, number>()
+  let survey = 0
 
   if (onProgress) onProgress('parsing_model');
   for (const rawLine of lines) {
     const line = rawLine.trim(); const cmd = line.charAt(0)
+    if (cmd === 'N') {
+      const words = line.split(/\s+/)
+      const name = words[0].length > 1 ? words[0].slice(1) : words[1] ?? ''
+      if (name) {
+        let at = surveyIndex.get(name)
+        if (at === undefined) { at = surveys.length; surveys.push({ path: [name], parent: 0 }); surveyIndex.set(name, at) }
+        survey = at
+      }
+    }
     if (cmd !== 'M' && cmd !== 'D') { prevPos = null; continue }
     const parts = line.split(/\s+/)
     if (parts.length < 4) continue
@@ -500,11 +624,11 @@ export function parsePlt(text: string, onProgress?: (msg: string) => void): Pars
     const name = parts.length >= 5 ? parts[parts.length - 1] : `P${idx}`
     stations.push(coords)
     meta.set(idx++, { name, z: coords.z })
-    if (cmd === 'D' && prevPos) segments.push({ from: prevPos, to: coords, type: 'cave' })
+    if (cmd === 'D' && prevPos) segments.push({ from: prevPos, to: coords, type: 'cave', survey, fromStation: idx - 2, toStation: idx - 1 })
     prevPos = coords
   }
 
-  return buildResult(segments, stations, meta, [], [])
+  return buildResult(segments, stations, meta, [], [], undefined, surveys)
 }
 
 // ─── PLY parser (LiDAR / Mesh) ──────────────────────────────────────────────────
@@ -881,10 +1005,11 @@ export function classifyLiDAR(cave: ParsedCave) {
 function buildResult(
   segments:    Segment[],
   stations:    Vec3[],
-  stationMeta: Map<number, { name: string; z: number; isEntrance?: boolean; isFixed?: boolean; fullLabel?: string; qualifiedName?: string; path?: string[] }>,
+  stationMeta: Map<number, StationMeta>,
   scraps:      Scrap[],
   surfaces:    CaveSurface[],
-  stationIds?: number[]
+  stationIds?: number[],
+  surveys?:    SurveyRecord[],
 ): ParsedCave {
   if (stations.length === 0 && segments.length > 0) {
     segments.forEach(s => { stations.push(s.from, s.to) })
@@ -909,13 +1034,19 @@ function buildResult(
   const cy = (isFinite(minY) && isFinite(maxY)) ? (minY + maxY) / 2 : 0
   const cz = (isFinite(minZ) && isFinite(maxZ)) ? (minZ + maxZ) / 2 : 0
 
-  const centered = segments.map(s => ({
-    type: s.type,
-    from: { x: s.from.x - cx, y: s.from.y - cy, z: s.from.z - cz },
-    to:   { x: s.to.x   - cx, y: s.to.y   - cy, z: s.to.z   - cz },
-    fromLrud: s.fromLrud,
-    toLrud: s.toLrud,
-  }))
+  const centered = segments.map(s => {
+    const segment: Segment = {
+      type: s.type,
+      from: { x: s.from.x - cx, y: s.from.y - cy, z: s.from.z - cz },
+      to:   { x: s.to.x   - cx, y: s.to.y   - cy, z: s.to.z   - cz },
+      fromLrud: s.fromLrud,
+      toLrud: s.toLrud,
+    }
+    if (s.survey !== undefined) segment.survey = s.survey
+    if (s.fromStation !== undefined) segment.fromStation = s.fromStation
+    if (s.toStation !== undefined) segment.toStation = s.toStation
+    return segment
+  })
 
   const centeredStations = stations.map(s => ({ x: s.x - cx, y: s.y - cy, z: s.z - cz }))
   const isLiDAR = stationMeta.size === 0 && stations.length > 5000
@@ -948,13 +1079,17 @@ function buildResult(
       path: meta?.path,
       fullLabel:  meta?.fullLabel
     ,
-      gps
+      gps,
+      ...(meta?.survey !== undefined ? { survey: meta.survey } : {}),
+      ...(meta?.fileEntrance !== undefined ? { fileEntrance: meta.fileEntrance } : {}),
+      ...(meta?.comment ? { comment: meta.comment } : {}),
     }
   })
 
   const centeredScraps = scraps.map(sc => ({
     faces: sc.faces,
     vertices: sc.vertices.map((v: Vec3) => ({ x: v.x - cx, y: v.y - cy, z: v.z - cz })),
+    ...(sc.survey !== undefined ? { survey: sc.survey } : {}),
   }))
 
   const centerOffset: Vec3 = { x: cx, y: cy, z: cz }
@@ -975,6 +1110,7 @@ function buildResult(
     segments:      centered,
     stations:      centeredStations,
     stationLabels,
+    ...(surveys ? { surveys } : {}),
     scraps:        centeredScraps,
     surfaces:      centeredSurfaces,
     bounds: {

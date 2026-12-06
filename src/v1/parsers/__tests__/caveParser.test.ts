@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { loxStationPath, parseLox, parsePlt, parsePly } from '../caveParser';
+import { loxStationPath, loxSurveyRecords, parseLox, parsePlt, parsePly } from '../caveParser';
 
 function makeBinaryPly(header: string, bodyLength: number, writeBody: (dv: DataView) => void) {
   const headerBytes = new TextEncoder().encode(header);
@@ -58,6 +58,53 @@ describe('caveParser', () => {
     });
   });
 
+  describe('the survey of each leg, station and scrap of a .lox file', () => {
+    it('lists the surveys with the root first and each after the one it lies in, whatever order the file has them in', () => {
+      const surveys = new Map([
+        [4, { name: 'side', parent: 3 }],
+        [2, { name: 'christmas_aven', parent: 1 }],
+        [0, { name: 'root', parent: 0 }],
+        [3, { name: '', parent: 1 }],
+        [1, { name: 'p8', parent: 0 }],
+      ]);
+      const { records, indexOf } = loxSurveyRecords(surveys);
+      expect(records[0]).toEqual({ path: [], parent: -1 });
+      expect(records.map((r) => r.path.join('.')).sort()).toEqual(['', 'p8', 'p8.', 'p8..side', 'p8.christmas_aven']);
+      records.forEach((record, i) => {
+        if (i === 0) return;
+        expect(record.parent).toBeLessThan(i);
+        expect(records[record.parent].path).toEqual(record.path.slice(0, -1));
+      });
+      expect(indexOf(0)).toBe(0);
+      expect(records[indexOf(4)].path).toEqual(['p8', '', 'side']);
+      // A number the file has no record for, or none at all, is the root.
+      expect(indexOf(99)).toBe(0);
+      expect(indexOf(undefined)).toBe(0);
+    });
+
+    it('gives every leg its survey and the stations at its two ends, every station its survey, and every scrap its survey', () => {
+      const bytes = readFileSync(resolve(__dirname, '../../../../public/zadiel.lox'));
+      const cave = parseLox(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+      const surveys = cave.surveys!;
+      expect(surveys.map((s) => s.path.join('.')).sort()).toEqual(['', 'index', 'index.dvoj', 'index.kluc']);
+      for (const segment of cave.segments) {
+        const from = cave.stationLabels[segment.fromStation!];
+        const to = cave.stationLabels[segment.toStation!];
+        // The ends are where the leg is drawn from and to.
+        expect(cave.stations[segment.fromStation!]).toEqual(segment.from);
+        expect(cave.stations[segment.toStation!]).toEqual(segment.to);
+        // A leg is measured in the survey of one of its ends, or in one above both.
+        const legSurvey = surveys[segment.survey!].path.join('.');
+        expect([from, to].some((end) => end.path!.slice(0, -1).join('.').startsWith(legSurvey))).toBe(true);
+      }
+      for (const label of cave.stationLabels) expect(surveys[label.survey!].path).toEqual(label.path!.slice(0, -1));
+      expect(cave.scraps.every((scrap) => scrap.survey !== undefined && surveys[scrap.survey] !== undefined)).toBe(true);
+      // The file's own entrance flag is kept apart from the guess made from a station's name.
+      expect(cave.stationLabels.filter((l) => l.fileEntrance)).toHaveLength(2);
+      expect(cave.stationLabels.filter((l) => l.comment)).toHaveLength(2);
+    });
+  });
+
   describe('parsePlt', () => {
     it('should parse simple PLT data correctly', () => {
       const pltData = `
@@ -88,6 +135,23 @@ D 10 10 10
       const result = parsePlt(pltData);
       expect(result.stationCount).toBe(3);
       expect(result.segmentCount).toBe(1); // M -> D works, then X breaks, then D fails because prevPos is null
+    });
+  });
+
+  describe('the survey of each leg of a Compass plot', () => {
+    it('is the survey the file named last, side by side under the root, and the leg runs between the lines it joins', () => {
+      const result = parsePlt(`Z 0 0 0 0 0 0
+SSECTION
+NONE D 1 1 1990 C first
+M 0 0 0 SA1 P 0 0 0 0
+D 10 0 0 SA2 P 0 0 0 0
+NTWO D 1 1 1990
+M 10 0 0 SB1 P 0 0 0 0
+D 10 10 0 SB2 P 0 0 0 0
+X
+`);
+      expect(result.surveys!.map((s) => [s.path, s.parent])).toEqual([[[], -1], [['ONE'], 0], [['TWO'], 0]]);
+      expect(result.segments.map((s) => [result.surveys![s.survey!].path[0], s.fromStation, s.toStation])).toEqual([['ONE', 0, 1], ['TWO', 2, 3]]);
     });
   });
 
