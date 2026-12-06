@@ -3,8 +3,9 @@ import type { ParsedCave, ViewerOptions } from '../src/shared/types'
 
 async function projectedTargets(page: Page) {
   return page.evaluate(async () => {
-    const modulePath = '/node_modules/.vite/deps/@react-three_fiber.js'
-    const { _roots } = await import(modulePath)
+    // The module the application itself loaded, wherever the dev server keeps its dependency cache.
+    const modulePath = performance.getEntriesByType('resource').map(e => e.name).find(name => name.includes('/.vite/deps/@react-three_fiber.js')) ?? '/.vite/deps/@react-three_fiber.js'
+    const { _roots } = await import(/* @vite-ignore */ modulePath)
     const canvas = document.querySelector('#main-cave-canvas canvas')
     const root = _roots.get(canvas)
     if (!root) return null
@@ -118,8 +119,8 @@ for (const model of ['test_model2.lox', 'vetrna_dira.ply']) {
     await page.goto(`/?model=${model}`)
     await expect(page.locator('#main-cave-canvas canvas, #nextgen-cave-canvas canvas')).toBeVisible()
     const direction = () => page.evaluate(async () => {
-      const modulePath = '/node_modules/.vite/deps/@react-three_fiber.js'
-      const { _roots } = await import(modulePath)
+      const modulePath = performance.getEntriesByType('resource').map(e => e.name).find(name => name.includes('/.vite/deps/@react-three_fiber.js')) ?? '/.vite/deps/@react-three_fiber.js'
+      const { _roots } = await import(/* @vite-ignore */ modulePath)
       const canvas = document.querySelector('#main-cave-canvas canvas, #nextgen-cave-canvas canvas')
       const state = _roots.get(canvas)?.store.getState()
       if (!state?.controls) return null

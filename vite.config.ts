@@ -36,6 +36,9 @@ export default defineConfig({
     dedupe: ['three'],
   },
   optimizeDeps: {
+    // Imported only by a worker, so the dev server finds it when the first model is read and
+    // reloads the page to take it in: named here, it is there from the start.
+    include: ['three/examples/jsm/loaders/STLLoader'],
     esbuildOptions: {
       define: {
         global: 'globalThis',

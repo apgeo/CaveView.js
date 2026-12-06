@@ -101,7 +101,7 @@ const fiberModuleSource = `
   (async () => {
     const loaded = performance.getEntriesByType('resource').map(e => e.name)
       .find(name => name.includes('/.vite/deps/@react-three_fiber.js'))
-    const path = loaded ? new URL(loaded).pathname + new URL(loaded).search : '/node_modules/.vite/deps/@react-three_fiber.js'
+    const path = loaded ? new URL(loaded).pathname + new URL(loaded).search : '/.vite/deps/@react-three_fiber.js'
     return import(/* @vite-ignore */ path)
   })()
 `
