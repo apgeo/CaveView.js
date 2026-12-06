@@ -1,6 +1,6 @@
 import React, { useMemo, useEffect, useState, useCallback, useRef } from 'react'
 import { Canvas, useThree, useFrame } from '@react-three/fiber'
-import { OrbitControls, Grid, Html, GizmoHelper, GizmoViewport } from '@react-three/drei'
+import { OrbitControls, Grid, Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh'
@@ -27,6 +27,7 @@ import { Scraps, ClippingEdges } from '@shared/components/Scraps'
 import { SplayCaveWalls } from './SplayCaveWalls'
 import { EDLPass } from '../../v2/components/EDLPass'
 import { ProjectionController, calculateFitParams } from '@shared/components/ProjectionController'
+import { ViewGizmo } from '@shared/components/ViewGizmo'
 import { elevColor, normZ } from '@shared/utils/colorUtils'
 import type { ParsedCave, StationLabel, CaveSurface, Segment, ViewerCameraSnapshot, Vec3 } from '@shared/types'
 import type { SelStation } from '../../App'
@@ -2127,9 +2128,7 @@ const CaveViewer3D = ({
       <AutoFit cave={cave} trigger={fitTrigger} />
  
       {/* ── Kompas / Gizmo v rohu ── */}
-      <GizmoHelper alignment="bottom-right" margin={[60, 60]}>
-        <GizmoViewport axisColors={['#ef4444', '#84cc16', '#3b82f6']} labelColor="white" labels={['V', 'H', 'J']} />
-      </GizmoHelper>
+      <ViewGizmo />
 
       <DynamicGrid options={o} cameraData={camData} />
       {o.showBoundingBox && <BoundingBox cave={cave} show={o.showBoundingBox} options={o} />}

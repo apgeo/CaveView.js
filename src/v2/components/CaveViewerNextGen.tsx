@@ -1,6 +1,6 @@
 import React, { useMemo, useEffect, useState, useCallback, useRef } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
-import { OrbitControls, GizmoHelper, GizmoViewport, TransformControls } from '@react-three/drei'
+import { OrbitControls, TransformControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { easeInOutCubic, easeOutCubic, tweenTo, type Tween } from '@shared/utils/tween'
 import { isHosted } from '@shared/utils/hosted'
@@ -24,6 +24,7 @@ import { sceneToSurvey } from '@shared/utils/stationInteraction'
 import { Scraps } from '@shared/components/Scraps'
 import { SplayCaveWalls } from '../../v1/components/SplayCaveWalls'
 import { ProjectionController, calculateFitParams } from '@shared/components/ProjectionController'
+import { ViewGizmo } from '@shared/components/ViewGizmo'
 import type { ParsedCave, ViewerOptions, StationLabel, CaveViewerNextGenProps, Vec3, ViewerCameraSnapshot } from '@shared/types'
 import type { LiDARAnomaly } from '@shared/utils/speleoAnalysis'
 import { instanceEvents, keyboardEvents } from '@shared/utils/instanceRoot'
@@ -758,9 +759,7 @@ const CaveViewerNextGen = ({
 
       <AutoFit cave={cave} trigger={fitTrigger} offset={o.caveCalibrationOffset} />
 
-      <GizmoHelper alignment="bottom-right" margin={[60, 60]}>
-        <GizmoViewport axisColors={['#ef4444', '#84cc16', '#3b82f6']} labelColor="white" labels={['V', 'H', 'J']} />
-      </GizmoHelper>
+      <ViewGizmo />
 
       <OrbitControls
         ref={controlsRef}
