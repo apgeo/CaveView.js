@@ -76,6 +76,29 @@ const PRESET_FALLBACK_MS = 10_000
 const HELD_FRAMES = 3
 const FOV = 55
 
+/** Where a camera is: enough to tell whether it has moved. */
+export interface CameraPlace { position: Vec3; target: Vec3; up: Vec3; zoom: number }
+
+export function placeOf(camera: THREE.Camera, target: THREE.Vector3): CameraPlace {
+  const { position: p, up: u } = camera
+  return {
+    position: { x: p.x, y: p.y, z: p.z }, target: { x: target.x, y: target.y, z: target.z }, up: { x: u.x, y: u.y, z: u.z },
+    zoom: camera instanceof THREE.OrthographicCamera ? camera.zoom : 1,
+  }
+}
+
+/**
+ * Whether the camera is where it was, to the eye: a press and a release with no movement between
+ * them leave it there, and that is no move to report. Positions within a ten-thousandth of the
+ * distance looked from, the camera's up and the magnification within a ten-thousandth.
+ */
+export function samePlace(a: CameraPlace, b: CameraPlace): boolean {
+  const gap = (u: Vec3, v: Vec3) => Math.hypot(u.x - v.x, u.y - v.y, u.z - v.z)
+  const distance = Math.max(gap(a.position, a.target), 1e-6)
+  return gap(a.position, b.position) + gap(a.target, b.target) <= distance * STILL
+    && gap(a.up, b.up) <= STILL && Math.abs(a.zoom - b.zoom) <= Math.max(a.zoom, b.zoom) * STILL
+}
+
 interface Move {
   resolve(): void
   reject(reason: MoveEnded): void
@@ -86,7 +109,9 @@ export function HostCamera({ cave, link }: { cave: ParsedCave; link: CameraLink 
   const get = useThree(state => state.get)
   const controls = useThree(state => state.controls) as (THREE.EventDispatcher & { target: THREE.Vector3; update(): void }) | null
   const move = useRef<Move | null>(null)
-  const pending = useRef<{ reason: ViewReason; changed: number; since: number } | null>(null)
+  // `from`: where the camera was when the reader pressed, when nothing else was moving it then; a
+  // reader's move that ends there was no move.
+  const pending = useRef<{ reason: ViewReason; changed: number; since: number; from?: CameraPlace } | null>(null)
   // A pose waiting for the camera of another projection, and the call that sets it. A new camera
   // comes with new controls a moment later, and the viewer frames the whole model again for each
   // (an effect of a component before this one, run when the camera, the controls or the view's size
@@ -385,7 +410,7 @@ export function HostCamera({ cave, link }: { cave: ParsedCave; link: CameraLink 
       pending.current = null
       // The slowing down after the reader's move goes on in steps too small to see; what is left
       // of it is done at once, so the pose told is the one the camera stays at.
-      const c = get().controls as unknown as { enableDamping?: boolean; update?(): void } | null
+      const c = get().controls as unknown as { enableDamping?: boolean; update?(): void; target?: THREE.Vector3 } | null
       if (waiting.reason === 'user' && c?.enableDamping && c.update) {
         placing.current = true
         try {
@@ -396,6 +421,8 @@ export function HostCamera({ cave, link }: { cave: ParsedCave; link: CameraLink 
           placing.current = false
         }
       }
+      // A press that did not move the camera (a click, a tap) is no move of the reader's.
+      if (waiting.from && c?.target && samePlace(waiting.from, placeOf(get().camera, c.target))) return
       const pose = getPose()
       if (pose) linkRef.current.rested(pose, waiting.reason)
     }
@@ -430,6 +457,10 @@ export function HostCamera({ cave, link }: { cave: ParsedCave; link: CameraLink 
     if (!controls) return
     const onStart = () => {
       const current = move.current
+      // Where the camera is as the press starts, unless a move of the viewer's own is under way or
+      // the end of an earlier one of the reader's is still to be told: then the camera is not where
+      // it was last told to be, and the end is told wherever the reader leaves it.
+      const from = current || pending.current ? undefined : placeOf(get().camera, controls.target)
       if (current) {
         move.current = null
         current.tween?.kill()
@@ -439,7 +470,7 @@ export function HostCamera({ cave, link }: { cave: ParsedCave; link: CameraLink 
       dragging.current = true
       readerOwns.current = true
       const now = performance.now()
-      pending.current = { reason: 'user', changed: now, since: now }
+      pending.current = { reason: 'user', changed: now, since: now, from }
       linkRef.current.readerMoved()
     }
     const onEnd = () => {
