@@ -15,6 +15,8 @@ const languages: Record<Language, Translations> = { sk, en, fr, de };
  * - Z ostatných krajín -> predvolený 'en'.
  */
 export function getBrowserLanguage(): Language {
+  // The library build reads no storage and does not guess: its language is the host page's choice.
+  if (__LV_LIBRARY__) return 'en';
   try {
     if (typeof localStorage !== 'undefined') {
       const saved = localStorage.getItem('cv-language') as Language;

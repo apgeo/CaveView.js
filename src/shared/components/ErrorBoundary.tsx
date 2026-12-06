@@ -2,9 +2,10 @@ import React from 'react'
 import { isInShadowRoot } from '@shared/utils/instanceRoot'
 
 // ─── Error Boundary ───────────────────────────────────────────────────────────
-export class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; error: Error | null }> {
+export class ErrorBoundary extends React.Component<{ children: React.ReactNode; onError?: (error: Error) => void }, { hasError: boolean; error: Error | null }> {
   constructor(props: any) { super(props); this.state = { hasError: false, error: null }; }
   static getDerivedStateFromError(error: Error) { return { hasError: true, error }; }
+  componentDidCatch(error: Error) { this.props.onError?.(error); }
   render() {
     if (this.state.hasError) {
       return (

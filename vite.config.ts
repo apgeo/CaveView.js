@@ -14,9 +14,15 @@ try {
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  // The dependency cache lives in the checkout, not in node_modules: several checkouts may share
+  // one node_modules through a link, and each would rewrite the others' cache.
+  cacheDir: path.resolve(__dirname, '.vite'),
   define: {
     __GIT_COMMIT__: JSON.stringify(gitCommit),
     __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
+    // True only in the library build (vite.library.config.ts), which leaves out everything that
+    // talks to a map service, a public proxy or Google.
+    __LV_LIBRARY__: 'false',
   },
   plugins: [react()],
   resolve: {

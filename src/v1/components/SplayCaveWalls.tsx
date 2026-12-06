@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import * as THREE from 'three';
+import { useThree } from '@react-three/fiber';
+import { startWorker } from '@shared/utils/workers';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { elevColor, normZ } from '@shared/utils/colorUtils';
 import { getSplayCacheKey, getCachedSplayGeometry, setCachedSplayGeometry } from '../utils/splayCache';
@@ -89,6 +91,7 @@ export const SplayCaveWalls: React.FC<SplayCaveWallsProps> = ({
   const [geometry, setGeometry] = useState<THREE.BufferGeometry | null>(null);
   const [isComputing, setIsComputing] = useState<boolean>(false);
   const workerRef = useRef<Worker | null>(null);
+  const gl = useThree(state => state.gl);
 
   const voxelSize = voxelSizeProp ?? options?.splayVoxelSize ?? 0.22;
   const padding = paddingProp ?? options?.splayPadding ?? 0.6;
@@ -262,10 +265,7 @@ export const SplayCaveWalls: React.FC<SplayCaveWallsProps> = ({
     }
 
     // Instantiate background Web Worker
-    const worker = new Worker(
-      new URL('../workers/splayWall.worker.ts', import.meta.url),
-      { type: 'module' }
-    );
+    const worker = startWorker(gl.domElement, 'splayWall');
     workerRef.current = worker;
 
     worker.onmessage = (e: MessageEvent<SplayWorkerOutputMessage>) => {

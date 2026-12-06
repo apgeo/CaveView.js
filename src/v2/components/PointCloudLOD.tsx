@@ -4,6 +4,7 @@ import { useThree, useFrame } from '@react-three/fiber';
 import type { LiDARWorkerMessage, ParsedCave, PointCloudShape } from '@shared/types';
 import { hasRenderablePointColors, hasUsefulPointColors } from '@shared/utils/pointCloudColors';
 import { DEFAULT_POINT_CLOUD_SHAPE, getPointCloudShapeUniform } from './pointCloudShape';
+import { startWorker } from '@shared/utils/workers';
 
 const vertexShader = `
 #include <clipping_planes_pars_vertex>
@@ -338,7 +339,7 @@ export const PointCloudLOD: React.FC<PointCloudRenderProps & { url: string }> = 
   edlStrength = 1.0,
 }) => {
   const [chunks, setChunks] = useState<Map<string, { points: THREE.Points; bounds: THREE.Box3 }>>(new Map());
-  const { camera } = useThree();
+  const { camera, gl } = useThree();
   const workerRef = useRef<Worker | null>(null);
   
   // Keep track of loaded chunks for reliable GPU cleanup on unmount
@@ -357,9 +358,7 @@ export const PointCloudLOD: React.FC<PointCloudRenderProps & { url: string }> = 
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    const worker = new Worker(new URL('../parsers/pointcloud.worker.ts', import.meta.url), {
-      type: 'module'
-    });
+    const worker = startWorker(gl.domElement, 'pointcloud');
     workerRef.current = worker;
 
     worker.onmessage = (event: MessageEvent<LiDARWorkerMessage>) => {

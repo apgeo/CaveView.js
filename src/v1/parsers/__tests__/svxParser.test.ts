@@ -65,6 +65,8 @@ describe('parseSvx', () => {
       expect(cave.segmentCount).toBe(1);
       expect(cave.stationLabels.map((s) => s.name)).toEqual(['a.1', 'a.2']);
       expect(cave.stationLabels.map((s) => s.isEntrance)).toEqual([true, false]);
+      // The label is the station's full path: its surveys, then its own name.
+      expect(cave.stationLabels.map((s) => s.path)).toEqual([['a', '1'], ['a', '2']]);
     });
 
     it('reads the label of an anonymous station, and does not list the station', () => {
@@ -137,6 +139,8 @@ describe('parseSvx', () => {
       expect(cave.segmentCount).toBe(1);
       expect(cave.stationLabels.map((s) => s.name)).toEqual(['a.1', 'a.2']);
       expect(cave.stationLabels.map((s) => s.isEntrance)).toEqual([true, false]);
+      // The label is the station's full path: its surveys, then its own name.
+      expect(cave.stationLabels.map((s) => s.path)).toEqual([['a', '1'], ['a', '2']]);
     });
   });
 

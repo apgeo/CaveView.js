@@ -1,10 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
-// A font face declared inside a shadow root is ignored: the faces go into the document.
-import './shared/fonts/fonts.css'
+import { holdDocumentFonts } from './shared/fonts/documentFonts'
 import { applicationStyles } from './applicationStyles'
 import { markMountedByHost } from '@shared/utils/hosted'
+import type { HostLink } from '@shared/host/hostLink'
 import { registerInstance, unregisterInstance, type HandedModel, type KeyboardScope } from '@shared/utils/instanceRoot'
 
 // Renders the whole application into a shadow root on an element of a host page. The shadow root
@@ -53,6 +53,16 @@ export interface ShadowInstanceOptions {
    * is the host page's: without this it opens on its welcome screen.
    */
   model?: HandedModel
+  /**
+   * Given by code that drives the instance: how much of the interface is shown and in which
+   * language, the models it is handed, and what it reports back.
+   */
+  link?: HostLink
+  /**
+   * The folder the instance fetches the viewer's own files from (workers, fonts, textures), ending
+   * in a slash; by default the folder the viewer's script was loaded from.
+   */
+  assetBase?: string
 }
 
 export interface ShadowInstance {
@@ -69,7 +79,9 @@ export function renderInShadowRoot(host: HTMLElement, options: ShadowInstanceOpt
   // Added to what the shadow root already has, and only ours taken away again.
   const ours = styleSheet()
   shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets.filter(other => other !== ours), ours]
-  registerInstance(shadow, { keyboard })
+  registerInstance(shadow, { keyboard, assetBase: options.assetBase })
+  // A font face declared inside a shadow root is ignored: the faces go into the document.
+  const fontsDone = holdDocumentFonts(options.assetBase)
 
   const root = document.createElement('div')
   root.className = 'lv-root'
@@ -126,7 +138,7 @@ export function renderInShadowRoot(host: HTMLElement, options: ShadowInstanceOpt
   }
 
   const reactRoot = createRoot(root)
-  reactRoot.render(<StrictMode><App mounted={{ model: options.model }} /></StrictMode>)
+  reactRoot.render(<StrictMode><App mounted={{ model: options.model, link: options.link }} /></StrictMode>)
 
   return {
     shadow,
@@ -137,6 +149,7 @@ export function renderInShadowRoot(host: HTMLElement, options: ShadowInstanceOpt
       root.remove()
       shadow.adoptedStyleSheets = shadow.adoptedStyleSheets.filter(other => other !== ours)
       unregisterInstance(shadow)
+      fontsDone()
     },
   }
 }

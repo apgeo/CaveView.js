@@ -14,8 +14,9 @@ const SRC = 'https://accounts.google.com/gsi/client'
 let loading: Promise<void> | null = null
 
 export function loadGoogleIdentity(): Promise<void> {
-  // A hosted viewer offers no Drive upload, and asks Google for nothing.
-  if (isHosted()) return Promise.reject(new Error('Google sign-in is not offered in a hosted viewer'))
+  // A hosted viewer offers no Drive upload, and asks Google for nothing; the library build does
+  // not hold the script's address.
+  if (__LV_LIBRARY__ || isHosted()) return Promise.reject(new Error('Google sign-in is not offered in a hosted viewer'))
   if (loading) return loading
   loading = new Promise<void>((resolve, reject) => {
     const script = document.createElement('script')

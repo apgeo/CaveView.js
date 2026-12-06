@@ -15,6 +15,11 @@ export type KeyboardScope =
 
 export interface InstanceSettings {
   keyboard: KeyboardScope
+  /**
+   * The folder the instance fetches the viewer's own files from (workers, fonts, textures), ending
+   * in a slash. Left out, they come from where the viewer's own script was loaded.
+   */
+  assetBase?: string
 }
 
 const instances = new WeakMap<ShadowRoot, InstanceSettings>()
@@ -26,6 +31,55 @@ export function registerInstance(shadow: ShadowRoot, settings: InstanceSettings)
 
 export function unregisterInstance(shadow: ShadowRoot) {
   instances.delete(shadow)
+}
+
+/** How the instance the node belongs to was asked to behave; nothing for the application as the page. */
+export function instanceSettings(node: Node | null | undefined): InstanceSettings | undefined {
+  const root = node?.getRootNode()
+  return root instanceof ShadowRoot ? instances.get(root) : undefined
+}
+
+// The folder the viewer's script was loaded from, set by the library's entry module. The files a
+// build puts beside the script (workers, fonts) are addressed relative to it.
+let scriptFolder: string | null = null
+
+/** Told once by the library's entry module: the address it was loaded from. */
+export function setScriptAddress(address: string) {
+  scriptFolder = new URL('./', address).href
+}
+
+/** The folder the viewer's script was loaded from, when it runs as a library. */
+export function scriptAddressFolder(): string | null {
+  return scriptFolder
+}
+
+/**
+ * The address of one of the viewer's own built files (a worker, a font) for the instance the node
+ * belongs to. The build addresses them beside the viewer's script; an instance given another folder
+ * for its files gets the same file under that folder instead.
+ */
+export function builtFileAddress(node: Node | null | undefined, address: string): string {
+  return rebaseBuiltFile(instanceSettings(node)?.assetBase, address)
+}
+
+export function rebaseBuiltFile(assetBase: string | undefined, address: string): string {
+  if (!assetBase || !scriptFolder) return address
+  const absolute = new URL(address, document.baseURI).href
+  return absolute.startsWith(scriptFolder) ? assetBase + absolute.slice(scriptFolder.length) : address
+}
+
+/**
+ * The address of a file the application is published with (`assets/…`): under the application's
+ * own base address as the page, and for a mounted instance under the folder it was given for its
+ * files, or else beside the viewer's script.
+ */
+export function publishedFileAddress(node: Node | null | undefined, path: string): string {
+  const settings = instanceSettings(node)
+  if (settings) {
+    const folder = settings.assetBase ?? scriptFolder
+    if (folder) return folder + path
+  }
+  return `${import.meta.env.BASE_URL}${path}`
 }
 
 /** The shadow root the node lives in, or the document when the application is the page. */
@@ -115,3 +169,30 @@ export function requestView(node: Node | null | undefined, view: ViewPreset | 'f
 
 /** The presentation being recorded by each instance, so its stop buttons stop their own. */
 export const activeRecorders = new WeakMap<Document | ShadowRoot, MediaRecorder>()
+
+/** A 3D drawing surface of an instance, as far as the application outside it needs to reach it. */
+export interface DrawingSurface {
+  canvas: HTMLCanvasElement
+  /** Draws a frame now, in the calling task. */
+  draw(): void
+  /** Sizes the surface to its element as it is now, and draws. */
+  resize(): void
+  /** Gives the drawing context back to the browser at once; the surface draws nothing afterwards. */
+  release(): void
+}
+
+const surfaces = new WeakMap<Document | ShadowRoot, Set<DrawingSurface>>()
+
+/** Called by a drawing surface while it exists; the answer takes it off the list again. */
+export function registerDrawingSurface(surface: DrawingSurface): () => void {
+  const root = instanceRoot(surface.canvas)
+  let set = surfaces.get(root)
+  if (!set) surfaces.set(root, set = new Set())
+  set.add(surface)
+  return () => { set.delete(surface) }
+}
+
+/** The drawing surfaces an instance has at this moment. */
+export function drawingSurfaces(root: Document | ShadowRoot): DrawingSurface[] {
+  return Array.from(surfaces.get(root) ?? [])
+}

@@ -6,7 +6,8 @@ import { easeInOutCubic, easeOutCubic, tweenTo, type Tween } from '@shared/utils
 import { isHosted } from '@shared/utils/hosted'
 import { PointCloudDirect, PointCloudLOD } from './PointCloudLOD'
 import { EDLPass } from './EDLPass'
-const MapboxTerrain = React.lazy(() => import('./MapboxTerrain'))
+// Terrain from Mapbox is no part of the library build.
+const MapboxTerrain = __LV_LIBRARY__ ? null : React.lazy(() => import('./MapboxTerrain'))
 import { 
   Stations, 
   StationLabels, 
@@ -26,6 +27,7 @@ import { ProjectionController, calculateFitParams } from '@shared/components/Pro
 import type { ParsedCave, ViewerOptions, StationLabel, CaveViewerNextGenProps, Vec3, ViewerCameraSnapshot } from '@shared/types'
 import type { LiDARAnomaly } from '@shared/utils/speleoAnalysis'
 import { instanceEvents, keyboardEvents } from '@shared/utils/instanceRoot'
+import { DrawingSurfaceBridge } from '@shared/components/DrawingSurfaceBridge'
 
 const SceneBackground = ({ texture, color }: { texture: THREE.Texture | null, color: string }) => {
   const { scene } = useThree()
@@ -344,7 +346,7 @@ const NavigationHandler = ({
 const CaveViewerNextGen = ({ 
   cave, options: o, onStationClick, onCameraUpdate, onStatusChange, fitTrigger, 
   selectedStations, activeProfilePoints, isMeasuringMode, manualConnection,
-  anomalies, activeAnomalyId, onSurfaceOffsetChange, lang = 'sk'
+  anomalies, activeAnomalyId, onSurfaceOffsetChange, lang = 'sk', preserveDrawingBuffer = true, onContextLost
 }: CaveViewerNextGenProps) => {
   const [isMoving, setIsModelMoving] = useState(false)
   const [isFullyIdle, setIsFullyIdle] = useState(true)
@@ -498,12 +500,13 @@ const CaveViewerNextGen = ({
       gl={{ 
         antialias: !isLargeModel, 
         alpha: false, 
-        preserveDrawingBuffer: true, 
+        preserveDrawingBuffer, 
         powerPreference: 'high-performance',
         localClippingEnabled: true 
       }}
       camera={{ fov: 55, near: 0.1, far: Math.max(diag * 20, 10000) }}
     >
+      <DrawingSurfaceBridge onContextLost={onContextLost} />
       <SceneBackground texture={bgTexture} color={o.colorBackground} />
       <ProjectionController projection={o.cameraProjection ?? 'perspective'} cave={cave} controlsRef={controlsRef} />
       <NavigationHandler 
@@ -720,7 +723,7 @@ const CaveViewerNextGen = ({
           return null;
         })}
 
-        {gpsCenter && o.showMapboxTerrain && o.mapboxToken && !isHosted() && (
+        {MapboxTerrain && gpsCenter && o.showMapboxTerrain && o.mapboxToken && !isHosted() && (
           <group 
             ref={terrainRef} 
             position={[

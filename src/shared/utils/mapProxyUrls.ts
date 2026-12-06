@@ -63,6 +63,7 @@ export function buildPhpProxyUrl(
   params: MapProxyParams = {},
   options?: BuildUrlOptions
 ): string {
+  if (__LV_LIBRARY__) return '';
   const base = getProxyBase(options);
   const proxyParams: MapProxyParams = { source };
   if (upstreamPath) proxyParams.path = upstreamPath;
@@ -77,12 +78,14 @@ export function buildMapProxyUrl(
   viteProxyPath: string,
   options?: BuildUrlOptions
 ): string {
+  if (__LV_LIBRARY__) return '';
   const mode = options?.mode || getConfiguredMode();
   if (mode === 'php') return buildPhpProxyUrl(source, upstreamPath, params, options);
   return `${getProxyBase(options)}${viteProxyPath}`;
 }
 
 export function buildPublicCorsProxyUrls(targetUrlPattern: string): string[] {
+  if (__LV_LIBRARY__) return [];
   const encodedTarget = encodeProxyTargetPattern(targetUrlPattern);
   return [
     `https://api.allorigins.win/raw?url=${encodedTarget}`,
@@ -106,7 +109,8 @@ export function buildMapProxyUrlCandidates(
 ): string[] {
   // Every request for map tiles, terrain or terrain heights takes its addresses from here, and a
   // hosted viewer sends none of them: the request would tell the map service where the cave is.
-  if (isHosted()) return [];
+  // The library build, which is only ever hosted, does not hold the addresses at all.
+  if (__LV_LIBRARY__ || isHosted()) return [];
   const includePublicCorsProxies = options?.includePublicCorsProxies !== false;
   const sameOriginProxyUrl = buildMapProxyUrl(source, upstreamPath, params, viteProxyPath, options);
   const candidates = [

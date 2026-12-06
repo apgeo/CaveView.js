@@ -3,7 +3,8 @@ import { useThree } from '@react-three/fiber'
 import { Vector3 } from 'three'
 import type { ParsedCave, Vec3, ViewerOptions } from '@shared/types'
 
-export type StationClick = (idx: number, x: number, y: number, ctrl: boolean, point?: Vec3) => void
+/** `pointer` is what the click was made with: 'mouse', 'touch' or 'pen'. */
+export type StationClick = (idx: number, x: number, y: number, ctrl: boolean, point?: Vec3, pointer?: string) => void
 
 export function SurveyPointPicker({ cave, options, onStationClick }: {
   cave: ParsedCave
@@ -25,9 +26,9 @@ export function SurveyPointPicker({ cave, options, onStationClick }: {
 
   useEffect(() => {
     const canvas = gl.domElement
-    let down: { x: number; y: number } | null = null
+    let down: { x: number; y: number; pointer: string } | null = null
     let dragged = false
-    const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY }; dragged = false }
+    const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY, pointer: e.pointerType }; dragged = false }
     const onMove = (e: PointerEvent) => {
       if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) dragged = true
     }
@@ -56,7 +57,7 @@ export function SurveyPointPicker({ cave, options, onStationClick }: {
       if (best) {
         e.stopImmediatePropagation()
         e.preventDefault()
-        onStationClick?.(best.idx, e.clientX, e.clientY, e.ctrlKey || e.metaKey, best.pos)
+        onStationClick?.(best.idx, e.clientX, e.clientY, e.ctrlKey || e.metaKey, best.pos, down.pointer)
       }
     }
     canvas.addEventListener('pointerdown', onDown, true)

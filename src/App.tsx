@@ -1,5 +1,9 @@
 import { NavigationSidebar } from '@shared/components/NavigationSidebar/NavigationSidebar';
-import { activeRecorders, instanceElement, type HandedModel, instanceEvents, instanceRoot, instanceSize, isInShadowRoot, isTyping, keyboardEvents, requestView, SET_VIEW_EVENT, type SetViewDetail } from '@shared/utils/instanceRoot'
+import { activeRecorders, drawingSurfaces, instanceElement, type HandedModel, instanceEvents, instanceRoot, instanceSize, isInShadowRoot, isTyping, keyboardEvents, requestView, SET_VIEW_EVENT, type SetViewDetail } from '@shared/utils/instanceRoot'
+import { LoadFailure, type HostLink, type HostSettings } from '@shared/host/hostLink'
+import { describeModel, describeStation } from '@shared/host/modelReport'
+import { startWorker } from '@shared/utils/workers'
+import { askReader, NOTICE_EVENT, type NoticeDetail } from '@shared/utils/pageDialogs'
 import { ViewerToolbar } from '@shared/components/ViewerToolbar'
 import { ProjectSection } from '@shared/components/NavigationSidebar/ProjectSection';
 import { ViewSection } from '@shared/components/NavigationSidebar/ViewSection';
@@ -9,7 +13,7 @@ import { AnalysisSection } from '@shared/components/NavigationSidebar/AnalysisSe
 import { SystemSection } from '@shared/components/NavigationSidebar/SystemSection';
 import type { NavigationBindings } from '@shared/components/NavigationSidebar/types';
 
-import React, { useState, useRef, useCallback, useEffect, Suspense, useMemo } from 'react';
+import React, { useState, useRef, useCallback, useEffect, Suspense, useMemo, useSyncExternalStore } from 'react';
 import type * as THREE from 'three'
 import proj4 from 'proj4'
 
@@ -167,8 +171,8 @@ async function parseGeoTiffLazy(
 import { getBrowserLanguage, getTranslation, Language } from '@shared/i18n';
 
 // ── Google Drive Config (Vymeň za tvoje reálne kľúče v .env súbore) ──
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
-const GOOGLE_API_KEY = import.meta.env.VITE_GOOGLE_API_KEY || ''
+const GOOGLE_CLIENT_ID = __LV_LIBRARY__ ? '' : import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
+const GOOGLE_API_KEY = __LV_LIBRARY__ ? '' : import.meta.env.VITE_GOOGLE_API_KEY || ''
 const LIDAR_CAVE_COLOR_FALLBACK = '#b3a694'
 
 const htmlAttrEscapes: Record<string, string> = {
@@ -531,7 +535,7 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
                       </span>
                     </div>
 
-                    {st.closestSurfGps && !hosted && (
+                    {st.closestSurfGps && !__LV_LIBRARY__ && !hosted && (
                       <div style={{
                         marginTop: 4,
                         paddingTop: 4,
@@ -570,7 +574,7 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
                     <div style={{ fontSize: 10, color: '#64748b' }}>
                       {t('stations.noSurfaceDtm')}
                     </div>
-                    {st.gps && onDownloadDmr && !hosted && (
+                    {st.gps && onDownloadDmr && !__LV_LIBRARY__ && !hosted && (
                       <button
                         type="button"
                         onClick={() => onDownloadDmr(st.gps!.lat, st.gps!.lon, 500)}
@@ -611,7 +615,7 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
             )}
 
             {/* GPS Section pre 1 bod */}
-            {stations.length === 1 && !hosted && (
+            {stations.length === 1 && !__LV_LIBRARY__ && !hosted && (
               <>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '10px 0 2px' }}>
                   <div style={{ fontSize: 10, color: '#4fc3f7', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
@@ -957,13 +961,39 @@ export interface AppProps {
    * opens. The host hands the model over here instead. Nor does it listen for a model sent by
    * the window that framed or opened the host page.
    */
-  mounted?: { model?: HandedModel }
+  mounted?: {
+    model?: HandedModel
+    /**
+     * Given by code that drives the instance: it decides how much of the interface is shown and in
+     * which language, hands over models, and is told how each fared and which station was clicked.
+     */
+    link?: HostLink
+  }
 }
+
+const noSettings = () => null
+const neverChanges = () => () => {}
 
 export default function App({ mounted }: AppProps = {}) {
   // The application's first element, always rendered: from it the application finds the instance
   // it belongs to (the page itself, or a shadow root on a host page) and keeps to it.
   const anchorRef = useRef<HTMLStyleElement>(null)
+  // What the code driving this instance asked for; nothing as the page, and nothing for an
+  // instance that was only mounted.
+  const link = mounted?.link
+  const hostSettings: HostSettings | null = useSyncExternalStore(link ? link.subscribe : neverChanges, link ? link.getSettings : noSettings)
+  // The toolbar, the sidebar and the cards and panels over the 3D view.
+  const showChrome = hostSettings?.chrome !== 'none'
+  // The application's own ways of opening a model, and of closing the one on screen.
+  const fileControls = hostSettings ? hostSettings.fileControls : true
+  // The screen a model is chosen on. A driven instance without file controls waits for its model
+  // on its plain background.
+  const showStart = hostSettings ? hostSettings.fileControls && showChrome : true
+  // Read once, when a drawing surface is made; the application as the page keeps its pixels for
+  // its screenshot and its recording.
+  const preserveDrawingBuffer = hostSettings ? hostSettings.preserveDrawingBuffer : true
+  const reportContextLost = useCallback(() => link?.reports.problem?.('context_lost', 'The drawing context was lost'), [link])
+  const reportDrawingError = useCallback((error: Error) => link?.reports.problem?.('internal', error.message), [link])
   const [appState, setAppState] = useState<AppState>('welcome')
   const [loadedFile, setLoadedFile] = useState<LoadedFile | null>(null)
   const [showStationCard, setShowStationCard] = useState(false)
@@ -1025,7 +1055,10 @@ export default function App({ mounted }: AppProps = {}) {
   const [man2, setMan2] = useState('')
   const [surfPointCache, setSurfPointCache] = useState<Record<string, SelStation>>({})
   const [fitTrigger, setFitTrigger] = useState(0)
-  const [lang, setLang] = useState<Language>(getBrowserLanguage())
+  const [lang, setLang] = useState<Language>(() => hostSettings?.language ?? getBrowserLanguage())
+  // The language is the host's whenever it names one, at the start and each time it changes it.
+  const hostLanguage = hostSettings?.language
+  useEffect(() => { if (hostLanguage) setLang(hostLanguage) }, [hostLanguage])
   const [isCalibrating, setIsCalibrating] = useState(false)
   const [isRecording, setIsRecording] = useState(false)
   const [manualMatches, setManualMatches] = useState<{ src: { x: number; y: number }; dst: { x: number; y: number } }[] | null>(null)
@@ -1045,6 +1078,8 @@ export default function App({ mounted }: AppProps = {}) {
   const [activeViewPreset, setActiveViewPreset] = useState<ViewPreset | null>(null)
 
   useEffect(() => {
+    // A driven instance takes its language from its host, never from the browser or from storage.
+    if (__LV_LIBRARY__ || link) return;
     const savedLang = localStorage.getItem('cv-language');
     if (savedLang) return; 
 
@@ -1079,6 +1114,16 @@ export default function App({ mounted }: AppProps = {}) {
   const [cameraData, setCameraData] = useState<ViewerCameraSnapshot | null>(null)
   const [processingInfo, setProcessingInfo] = useState<string | null>(null)
   const [appStatus, setAppStatus] = useState<{ msg: string; type: 'info' | 'error' | 'success' | 'progress'; progress?: number } | null>(null)
+  // What the application as the page says in a message box of the browser, a mounted instance says
+  // in its status line.
+  useEffect(() => {
+    const anchor = anchorRef.current
+    if (!isInShadowRoot(anchor)) return
+    const events = instanceEvents(anchor)
+    const onNotice = (event: Event) => setAppStatus({ msg: (event as CustomEvent<NoticeDetail>).detail.message, type: 'info' })
+    events.addEventListener(NOTICE_EVENT, onNotice)
+    return () => events.removeEventListener(NOTICE_EVENT, onNotice)
+  }, [])
   const [downloadableTexture, setDownloadableTexture] = useState<{ dataUrl: string, bbox: string } | null>(null)
   const [textureDownloadInfo, setTextureDownloadInfo] = useState<TextureDownloadInspector | null>(null)
   const [isDmrDownloading, setIsDmrDownloading] = useState(false)
@@ -1227,7 +1272,7 @@ export default function App({ mounted }: AppProps = {}) {
     showCaveLiDAR:       true,
     // Mapbox Terrain
     showMapboxTerrain:   false,
-    mapboxToken:         import.meta.env.VITE_MAPBOX_TOKEN || '',
+    mapboxToken:         __LV_LIBRARY__ ? '' : import.meta.env.VITE_MAPBOX_TOKEN || '',
     mapboxZoom:          13,
     mapboxRadius:        2.0,
     mapboxOpacity:       0.5,
@@ -1344,7 +1389,7 @@ export default function App({ mounted }: AppProps = {}) {
     try {
       const points = cave.points.slice();
       const pointNormals = cave.pointNormals ? cave.pointNormals.slice() : null;
-      const worker = new Worker(new URL('./shared/workers/speleo.worker.ts', import.meta.url), { type: 'module' });
+      const worker = startWorker(anchorRef.current, 'speleo');
       lidarWorkerRef.current = worker;
 
       const finishRequest = () => {
@@ -1451,7 +1496,7 @@ export default function App({ mounted }: AppProps = {}) {
       const pointClassification = cave.pointClassification && cave.pointClassification.length > 0
         ? cave.pointClassification.slice()
         : null;
-      const worker = new Worker(new URL('./shared/workers/lidarPlanMap.worker.ts', import.meta.url), { type: 'module' });
+      const worker = startWorker(anchorRef.current, 'lidarPlanMap');
       lidarMapWorkerRef.current = worker;
 
       const finishRequest = () => {
@@ -1616,6 +1661,9 @@ export default function App({ mounted }: AppProps = {}) {
     const canvas = getActiveViewerCanvas();
     if (!canvas) return;
     try {
+      // A drawing surface that does not keep its pixels is blank until it is drawn again: it is
+      // drawn and read in the same task.
+      for (const surface of drawingSurfaces(instanceRoot(canvas))) if (surface.canvas === canvas) surface.draw();
       const dataUrl = canvas.toDataURL('image/png');
       const a = document.createElement('a');
       const safeName = 'cave_view';
@@ -2020,7 +2068,7 @@ export default function App({ mounted }: AppProps = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const lastClickRef = useRef<{time: number, idx: number}>({time: 0, idx: -1})
 
-  const handleStationClick = useCallback((idx: number, screenX: number, screenY: number, ctrlKey: boolean, point?: Vec3) => {
+  const handleStationClick = useCallback((idx: number, screenX: number, screenY: number, ctrlKey: boolean, point?: Vec3, pointer?: string) => {
     if (!cave) return
     const now = Date.now()
     if (idx >= 0 && now - lastClickRef.current.time < 300 && lastClickRef.current.idx === idx) {
@@ -2062,7 +2110,10 @@ export default function App({ mounted }: AppProps = {}) {
       worldToWgs84(depthInfo.closestSurfWorld.x, depthInfo.closestSurfWorld.y, { x: ox, y: oy, gps: gps || undefined })
     ) : null
 
-    if (resolved.station && sl?.name) postToHost({ type: 'lochviewer:station', name: sl.name, x: ox, y: oy, z: alt })
+    if (resolved.station && sl?.name) {
+      postToHost({ type: 'lochviewer:station', name: sl.name, x: ox, y: oy, z: alt })
+      link?.reports.station?.(describeStation(sl, { x: ox, y: oy, z: alt }, pointer))
+    }
 
     const newSt: SelStation = { 
       idx, name, origX: ox, origY: oy, altitude: alt, gps,
@@ -2393,7 +2444,7 @@ export default function App({ mounted }: AppProps = {}) {
 
   // particle background
   useEffect(() => {
-    if (appState !== 'welcome' && appState !== 'error') return
+    if ((appState !== 'welcome' && appState !== 'error') || !showStart) return
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
@@ -2422,23 +2473,41 @@ export default function App({ mounted }: AppProps = {}) {
       id = requestAnimationFrame(draw)
     }
     draw()
-    return () => { cancelAnimationFrame(id); window.removeEventListener('resize', resize) }
-  }, [appState])
+    return () => { cancelAnimationFrame(id); window.removeEventListener('resize', resize); ctx.clearRect(0, 0, canvas.width, canvas.height) }
+  }, [appState, showStart])
 
   const getExt = (name: string) => '.' + name.split('.').pop()!.toLowerCase()
 
+  // One model is read at a time: a newer one, or the instance going away, ends the reading of the
+  // one before.
+  const parserWorkerRef = useRef<Worker | null>(null)
+  useEffect(() => () => { parserWorkerRef.current?.terminate(); parserWorkerRef.current = null }, [])
   const runParserWorker = useCallback((buffer: ArrayBuffer, ext: string, onProgress: (msg: string) => void): Promise<ParsedCave> => {
     return new Promise((resolve, reject) => {
-      const worker = new Worker(new URL('./v1/parsers/parser.worker.ts', import.meta.url), { type: 'module' });
+      parserWorkerRef.current?.terminate()
+      let worker: Worker
+      try {
+        worker = startWorker(anchorRef.current, 'parser');
+      } catch (err) {
+        reject(new LoadFailure('worker_failed', err instanceof Error ? err.message : String(err)));
+        return;
+      }
+      parserWorkerRef.current = worker
+      const end = () => {
+        worker.terminate();
+        if (parserWorkerRef.current === worker) parserWorkerRef.current = null;
+      };
       worker.onmessage = (e) => {
         if (e.data.type === 'done') resolve(e.data.cave);
         else if (e.data.type === 'progress') onProgress(e.data.message);
-        else reject(new Error(e.data.error || 'Worker parsing failed'));
-        if (e.data.type === 'done' || e.data.type === 'error') worker.terminate();
+        // The reader gave up on the bytes: the file's fault.
+        else reject(new LoadFailure('unreadable', e.data.error || 'Worker parsing failed'));
+        if (e.data.type === 'done' || e.data.type === 'error') end();
       };
+      // The worker did not start, or broke outside the reader: not the file's fault.
       worker.onerror = (err) => {
-        reject(err);
-        worker.terminate();
+        reject(new LoadFailure('worker_failed', (err as ErrorEvent).message || 'The reader could not be started'));
+        end();
       };
       worker.postMessage({ buffer, ext }, [buffer]);
     });
@@ -2513,7 +2582,14 @@ export default function App({ mounted }: AppProps = {}) {
     })
   }, [clearSurfaceTextureUrl, revokeCaveObjectUrls, trackObjectUrl, leaveMapServices])
 
-  const handleFile = useCallback(async (file: File) => {
+  // Each load takes the next number. A load that is no longer the latest stops where it stands
+  // and changes nothing more, so that of two models asked for in a row the second is the one shown.
+  const loadSeqRef = useRef(0)
+  // The load the driving code asked for and has not been told the outcome of.
+  const hostOpenRef = useRef<{ seq: number; openId: number; report?: ReturnType<typeof describeModel> } | null>(null)
+  const [shownLoad, setShownLoad] = useState(0)
+
+  const handleFile = useCallback(async (file: File, openId?: number) => {
     const ext = getExt(file.name)
     if (!['.lox', '.3d', '.plt', '.ply', '.stl', '.tif', '.tiff'].includes(ext)) {
       setErrorMsg(`Nepodporovaný formát: ${ext}. Použite .lox, .3d, .plt, .ply, .stl alebo .tif`)
@@ -2558,6 +2634,10 @@ export default function App({ mounted }: AppProps = {}) {
       setOpts(prev => ({ ...prev, engine: 'v1' }))
     }
 
+    const seq = ++loadSeqRef.current
+    const latest = () => seq === loadSeqRef.current
+    hostOpenRef.current = openId === undefined ? null : { seq, openId }
+
     setErrorMsg(null)
     setLoadedFile({ name: file.name, size: file.size, ext })
     setAppState('loading')
@@ -2567,28 +2647,59 @@ export default function App({ mounted }: AppProps = {}) {
       setLoadingStatus('loading_file')
 
       const buf = await file.arrayBuffer()
+      if (!latest()) return
       setLastLoadedBuffer(buf)
       setProgress(50)
 
       // We use a clone for the worker because it will be transferred
       const workerBuf = buf.slice(0)
       const parsed = await runParserWorker(workerBuf, ext, setLoadingStatus)
+      if (!latest()) return
 
       setLoadingStatus('finalizing')
       setProgress(95)
 
       if (parsed.segments.length === 0 && parsed.stations.length === 0 && parsed.pointCount === 0) {
-        throw new Error('Súbor neobsahuje žiadne merania, stanice ani mračno bodov.')
+        throw new LoadFailure('empty_model', 'Súbor neobsahuje žiadne merania, stanice ani mračno bodov.')
       }
 
       processCaveData(parsed, buf)
-      setTimeout(() => { setProgress(100); setTimeout(() => setAppState('viewer'), 200) }, 100)
+      if (hostOpenRef.current?.seq === seq) hostOpenRef.current.report = describeModel(file.name, ext, parsed)
+      setTimeout(() => {
+        if (!latest()) return
+        setProgress(100)
+        setTimeout(() => { if (latest()) { setAppState('viewer'); setShownLoad(seq) } }, 200)
+      }, 100)
     } catch (e: any) {
+      if (!latest()) return
       console.error(e)
       setErrorMsg('Chyba pri načítaní: ' + (e?.message || String(e)))
       setAppState('error')
+      const hostOpen = hostOpenRef.current
+      if (hostOpen?.seq === seq) {
+        hostOpenRef.current = null
+        link?.reports.failed?.(hostOpen.openId, e instanceof LoadFailure ? e.code : 'internal', e?.message || String(e))
+      }
     }
   }, [])
+
+  // The driving code is told a model is loaded once the application shows it, not when its bytes
+  // were read.
+  useEffect(() => {
+    const hostOpen = hostOpenRef.current
+    if (!hostOpen || hostOpen.seq !== shownLoad || !hostOpen.report) return
+    hostOpenRef.current = null
+    link?.reports.loaded?.(hostOpen.openId, hostOpen.report)
+  }, [shownLoad])
+
+  // What the driving code may ask of this instance, for as long as it runs.
+  useEffect(() => {
+    if (!link) return
+    return link.attach({
+      open: (openId, file) => { void handleFile(file, openId) },
+      resize: () => { for (const surface of drawingSurfaces(instanceRoot(anchorRef.current))) surface.resize() },
+    })
+  }, [link, handleFile])
 
   // A page embedding the viewer may hand it a file's bytes rather than an address
   // (see shared/embed/embedMessages.ts), and is told how the model it sent fared. From the host's
@@ -2624,6 +2735,10 @@ export default function App({ mounted }: AppProps = {}) {
     
     const ext = '.' + extString.split('.').pop()!.toLowerCase()
     
+    const seq = ++loadSeqRef.current
+    const latest = () => seq === loadSeqRef.current
+    hostOpenRef.current = null
+
     setErrorMsg(null)
     setLoadedFile({ name: label, size: 0, ext })
     setAppState('loading')
@@ -2634,6 +2749,7 @@ export default function App({ mounted }: AppProps = {}) {
       setProgress(40)
       const contentLength = Number(resp.headers.get('content-length') || 0)
       const buf = await resp.arrayBuffer()
+      if (!latest()) return
       setLastLoadedBuffer(buf) 
       setProgress(60)
       setLoadedFile({ name: label, size: buf.byteLength, ext })
@@ -2715,6 +2831,7 @@ export default function App({ mounted }: AppProps = {}) {
       // We use a clone for the worker because it will be transferred
       const workerBuf = buf.slice(0)
       const parsed = await runParserWorker(workerBuf, ext, setLoadingStatus)
+      if (!latest()) return
 
       if (parsed.segments.length === 0 && parsed.stations.length === 0 && parsed.pointCount === 0)
         throw new Error('Súbor neobsahuje žiadne dáta.')
@@ -2722,8 +2839,9 @@ export default function App({ mounted }: AppProps = {}) {
       processCaveData(parsed, buf)
       setLoadingStatus('done')
       setProgress(100)
-      setTimeout(() => setAppState('viewer'), 150)
+      setTimeout(() => { if (latest()) setAppState('viewer') }, 150)
     } catch (e: any) {
+      if (!latest()) return
       console.error(e)
       setErrorMsg('Chyba pri načítaní demo modelu: ' + (e?.message || String(e)))
       setAppState('error')
@@ -3212,7 +3330,7 @@ export default function App({ mounted }: AppProps = {}) {
 
   const handleCopyShare = () => {
     if (urlValidationStatus === 'invalid') {
-      if (!confirm(lang === 'sk' 
+      if (!askReader(anchorRef.current, lang === 'sk' 
         ? 'Varovanie: URL adresa modelu nebola overená alebo je chybná. Chceš napriek tomu skopírovať kód?' 
         : 'Warning: Model URL was not verified or is invalid. Copy anyway?')) {
         return
@@ -3224,7 +3342,7 @@ export default function App({ mounted }: AppProps = {}) {
     })
   }
 
-  const handleGDriveUpload = async () => {
+  const handleGDriveUpload = __LV_LIBRARY__ ? async () => {} : async () => {
     if (!lastLoadedBuffer || !loadedFile) return
     setGdriveStatus('uploading')
     
@@ -3296,6 +3414,7 @@ export default function App({ mounted }: AppProps = {}) {
   }
 
   const openShareDialog = () => {
+    if (__LV_LIBRARY__) return
     // Started here, not on the upload click: see loadGoogleIdentity.
     if (GOOGLE_CLIENT_ID) loadGoogleIdentity().catch(() => { /* reported when the upload is tried */ })
     const params = new URLSearchParams(mounted ? '' : window.location.search)
@@ -3374,6 +3493,8 @@ export default function App({ mounted }: AppProps = {}) {
     cave,
     handleExportScreenshot,
     isEmbedMode,
+    fileControls,
+    sampleModels: fileControls && !link,
     openShareDialog,
     opts,
     toggleOpt,
@@ -3908,7 +4029,7 @@ export default function App({ mounted }: AppProps = {}) {
       <div className="app">
 
         {/* ── WELCOME ── */}
-        {(appState === 'welcome' || appState === 'error') && (
+        {showStart && (appState === 'welcome' || appState === 'error') && (
           <div className="welcome">
             <div className="welcome-main">
               <div style={{ textAlign: 'center' }}>
@@ -3948,8 +4069,8 @@ export default function App({ mounted }: AppProps = {}) {
                 <div className="err-msg" role="alert">⚠️ {errorMsg}</div>
               )}
 
-              {/* Demo models */}
-              <div className="welcome-samples">
+              {/* Demo models: published with the application itself, so a driven instance has none. */}
+              {!link && <div className="welcome-samples">
                 <div>
                   <div className="demo-title">{t('welcome.demoTitle')}</div>
                   <div className="demo-grid">
@@ -4002,7 +4123,7 @@ export default function App({ mounted }: AppProps = {}) {
                     <span>{lang === 'sk' ? 'Otvoriť používateľskú príručku (Návod)' : 'Open User Guide & Documentation'}</span>
                   </button>
                 </div>
-              </div>
+              </div>}
             </div>
 
             {/* Scrollable Changelog Sidebar */}
@@ -4031,7 +4152,7 @@ export default function App({ mounted }: AppProps = {}) {
         )}
 
         {/* ── LOADING ── */}
-        {appState === 'loading' && (
+        {appState === 'loading' && showChrome && (
           <div className="loading-screen">
             <div className="load-icon">⛏️</div>
             <div>
@@ -4050,8 +4171,8 @@ export default function App({ mounted }: AppProps = {}) {
         {/* ── VIEWER ── */}
         {appState === 'viewer' && cave && (
           <div className={`viewer-shell theme-${currentTheme}`}>
-            {/* Top bar — hidden in embed mode */}
-            {!isEmbedMode && (
+            {/* Top bar — hidden in embed mode, and when a host shows the 3D view alone */}
+            {!isEmbedMode && showChrome && (
             <div className="topbar" style={{ position: 'relative', zIndex: 110 }}>
               {/* Brand Logo LOCH 3D with radar icon */}
               <div 
@@ -4083,17 +4204,17 @@ export default function App({ mounted }: AppProps = {}) {
               </div>
 
               {navigationBindings && <ViewerToolbar bindings={navigationBindings}
-                onOpen={() => fileInputRef.current?.click()}
+                onOpen={fileControls ? () => fileInputRef.current?.click() : undefined}
                 canReload={Boolean(lastLoadedBuffer && loadedFile)}
                 onReload={() => {
                   if (lastLoadedBuffer && loadedFile) void handleFile(new File([lastLoadedBuffer], loadedFile.name))
                 }} />}
-              <input hidden ref={fileInputRef} type="file" accept=".lox,.3d,.plt,.ply,.stl"
+              {fileControls && <input hidden ref={fileInputRef} type="file" accept=".lox,.3d,.plt,.ply,.stl"
                 onChange={e => {
                   const file = e.target.files?.[0]
                   if (file) void handleFile(file)
                   e.target.value = ''
-                }} />
+                }} />}
               {/* Hairline divider */}
               <div className="hide-mobile" style={{ width: '1px', height: '18px', background: 'var(--cv-border)', margin: '0 2px', flexShrink: 0 }} />
 
@@ -4150,7 +4271,7 @@ export default function App({ mounted }: AppProps = {}) {
                     <span className="loading-3d">{t('ui.init3d')}</span>
                   </div>
                 }>
-                  <ErrorBoundary>
+                  <ErrorBoundary onError={reportDrawingError}>
                     {opts.engine === 'v1' || !isPlyLidar ? (
                       <CaveViewer3D
                         cave={cave}
@@ -4172,6 +4293,8 @@ export default function App({ mounted }: AppProps = {}) {
                         isMeasuringMode={isMeasuringMode}
                         manualConnection={manualConnectionMemo}
                         lang={lang}
+                        preserveDrawingBuffer={preserveDrawingBuffer}
+                        onContextLost={reportContextLost}
                       />
                     ) : (
                       <CaveViewerNextGen
@@ -4188,6 +4311,8 @@ export default function App({ mounted }: AppProps = {}) {
                         activeAnomalyId={activeAnomalyId}
                         onSurfaceOffsetChange={handleSurfaceOffsetChange}
                         lang={lang}
+                        preserveDrawingBuffer={preserveDrawingBuffer}
+                        onContextLost={reportContextLost}
                       />
                     )}
 	                  </ErrorBoundary>
@@ -4232,7 +4357,7 @@ export default function App({ mounted }: AppProps = {}) {
                 )}
 
                 {/* Dedicated Measurement Panel (Distance or Polygon Mode) */}
-                {measurementMode !== 'off' && (
+                {measurementMode !== 'off' && showChrome && (
                   <MeasurementPanel
                     mode={measurementMode}
                     stations={selectedStations}
@@ -4255,7 +4380,7 @@ export default function App({ mounted }: AppProps = {}) {
                 )}
 
                 {/* Station detail card overlay (Single Station Inspection) */}
-                {measurementMode === 'off' && selectedStations.length > 0 && showStationCard && (
+                {measurementMode === 'off' && selectedStations.length > 0 && showStationCard && showChrome && (
                     <StationDetailCard
                       stations={selectedStations}
                       onClose={() => setShowStationCard(false)}
@@ -4285,17 +4410,17 @@ export default function App({ mounted }: AppProps = {}) {
                 </div>
 
                 {/* ─── Floating Z-Slice Overlay Slider ─── */}
-                <FloatingClippingSlider
+                {showChrome && <FloatingClippingSlider
                   cave={cave}
                   opts={opts}
                   setOpts={setOpts}
                   lang={lang}
                   onClose={() => setOpts(p => ({ ...p, showClipping: false }))}
-                />
+                />}
               </div>
 
               {/* Floating reopen button on right edge when sidebar is closed */}
-              {(!isEmbedMode || embedAllowSidebar) && navigationBindings && (
+              {(!isEmbedMode || embedAllowSidebar) && showChrome && navigationBindings && (
     <NavigationSidebar lang={lang} sections={{
       project: <ProjectSection bindings={navigationBindings} />,
       view: <ViewSection bindings={navigationBindings} />,
@@ -4320,7 +4445,7 @@ export default function App({ mounted }: AppProps = {}) {
     </div>
 
       {/* ── LIDAR PLAN MAP PREVIEW ── */}
-      {lidarPlanMapPreview && (
+      {lidarPlanMapPreview && showChrome && (
         <div className="share-overlay" onClick={() => setLidarPlanMapPreview(null)}>
           <div className="plan-map-dialog" onClick={e => e.stopPropagation()}>
             <div className="plan-map-title">
@@ -4369,7 +4494,7 @@ export default function App({ mounted }: AppProps = {}) {
 
       {/* ── SHARE DIALOG ── */}
       {/* Closed for good once the viewer is hosted, even if it was opened before. */}
-      {shareDialogOpen && !isHosted() && (
+      {shareDialogOpen && !__LV_LIBRARY__ && !isHosted() && (
         <div className="share-overlay" onClick={() => setShareDialogOpen(false)}>
           <div className="share-dialog" onClick={e => e.stopPropagation()}>
             <div className="share-title">🔗 {lang === 'sk' ? 'Zdieľať model' : 'Share model'}</div>
@@ -4505,7 +4630,7 @@ export default function App({ mounted }: AppProps = {}) {
       )}
 
       {/* ── HELP / USER GUIDE MODAL ── */}
-      {helpDialogOpen && (
+      {helpDialogOpen && showChrome && (
         <Suspense fallback={null}>
           <HelpModal
             isOpen={helpDialogOpen}

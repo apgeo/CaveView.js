@@ -4,9 +4,10 @@ import type { NavigationBindings } from './types';
 import { SidebarAccordion } from './SidebarAccordion';
 import { isHosted } from '@shared/utils/hosted';
 import { activeRecorders, instanceRoot } from '@shared/utils/instanceRoot';
+import { tellReader } from '@shared/utils/pageDialogs';
 
-export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings, 't' | 'lang' | 'isPlyLidar' | 'loadedFile' | 'cave' | 'handleExportScreenshot' | 'isEmbedMode' | 'openShareDialog' | 'opts' | 'toggleOpt' | 'setOpts' | 'isRecording' | 'setIsRecording' | 'handleFile' | 'loadFromUrl' | 'handleReset' | 'downloadableTexture' | 'downloadGeneratedTexture' | 'lastDownloadedDmr' | 'handleSaveDmrFiles'> }) {
-  const { t, lang, isPlyLidar, loadedFile, cave, handleExportScreenshot, isEmbedMode, openShareDialog, opts, toggleOpt, setOpts, isRecording, setIsRecording, handleFile, loadFromUrl, handleReset, downloadableTexture, downloadGeneratedTexture, lastDownloadedDmr, handleSaveDmrFiles } = bindings
+export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings, 't' | 'lang' | 'isPlyLidar' | 'loadedFile' | 'cave' | 'handleExportScreenshot' | 'isEmbedMode' | 'fileControls' | 'sampleModels' | 'openShareDialog' | 'opts' | 'toggleOpt' | 'setOpts' | 'isRecording' | 'setIsRecording' | 'handleFile' | 'loadFromUrl' | 'handleReset' | 'downloadableTexture' | 'downloadGeneratedTexture' | 'lastDownloadedDmr' | 'handleSaveDmrFiles'> }) {
+  const { t, lang, isPlyLidar, loadedFile, cave, handleExportScreenshot, isEmbedMode, fileControls, sampleModels, openShareDialog, opts, toggleOpt, setOpts, isRecording, setIsRecording, handleFile, loadFromUrl, handleReset, downloadableTexture, downloadGeneratedTexture, lastDownloadedDmr, handleSaveDmrFiles } = bindings
   return <>
 <div className="sidebar-dataset-banner">
                         <div className="sidebar-dataset-top">
@@ -50,17 +51,18 @@ export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings
                           </div>
                         )}
                       </div>
-      <label className="btn-back">{t('navigation.openFile')}<input type="file" aria-label={t('navigation.openFile')} accept=".lox,.3d,.plt,.ply,.stl" onChange={e => { const file = e.target.files?.[0]; if (file) void handleFile(file); e.target.value = '' }} /></label>
-      <button type="button" className="btn-back" onClick={handleReset}>{t('navigation.closeModel')}</button>
-      <SidebarAccordion heading={<h3>{t('welcome.demoTitle')}</h3>} detailsLabel={t('navigation.details')}>
+      {/* Offered only where the application opens models itself: in a host page the model on screen is the host's. */}
+      {fileControls && <label className="btn-back">{t('navigation.openFile')}<input type="file" aria-label={t('navigation.openFile')} accept=".lox,.3d,.plt,.ply,.stl" onChange={e => { const file = e.target.files?.[0]; if (file) void handleFile(file); e.target.value = '' }} /></label>}
+      {fileControls && <button type="button" className="btn-back" onClick={handleReset}>{t('navigation.closeModel')}</button>}
+      {sampleModels && <SidebarAccordion heading={<h3>{t('welcome.demoTitle')}</h3>} detailsLabel={t('navigation.details')}>
         <button type="button" className="btn-back" onClick={() => loadFromUrl(`${import.meta.env.BASE_URL}test_simple.lox`, 'model-simple.lox')}>LOX · Simple</button>
         <button type="button" className="btn-back" onClick={() => loadFromUrl(`${import.meta.env.BASE_URL}test_model2.lox`, 'model2.lox')}>LOX · Model 2</button>
         <button type="button" className="btn-back" onClick={() => loadFromUrl(`${import.meta.env.BASE_URL}vetrna_dira.ply`, 'Vetrna_dira_merge.ply')}>PLY · Vetrná diera</button>
-      </SidebarAccordion>
+      </SidebarAccordion>}
       <SidebarAccordion heading={<h3>{t('navigation.exports')}</h3>} detailsLabel={t('navigation.details')}>
         {/* A hosted viewer offers no share link: it would hand out the model's address, and its
             check sends a request to whatever address is typed. */}
-        {!isEmbedMode && !isHosted() && (
+        {!isEmbedMode && !__LV_LIBRARY__ && !isHosted() && (
                   <button
                     onClick={openShareDialog}
                     data-close-navigation
@@ -151,11 +153,12 @@ export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings
                         disabled={isRecording}
                         style={{ marginTop: '8px', width: '100%' }}
                         onClick={event => {
-                          const root = instanceRoot(event.currentTarget)
+                          const button = event.currentTarget
+                          const root = instanceRoot(button)
                           const container = root.getElementById(opts.engine === 'v2' ? 'nextgen-cave-canvas' : 'main-cave-canvas')
                           const canvas = container?.querySelector('canvas')
                           if (!canvas) {
-                            alert('Canvas not found!')
+                            tellReader(event.currentTarget, 'Canvas not found!')
                             return
                           }
 
@@ -193,7 +196,7 @@ export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings
                             }
                           } catch (err) {
                             console.error('Recording error:', err)
-                            alert('Error starting recording')
+                            tellReader(button, 'Error starting recording')
                             setIsRecording(false)
                           }
                         }}

@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import type { ParsedCave, StationLabel } from '@shared/types';
 import { instanceOffset } from '@shared/utils/instanceRoot';
+import { tellReader } from '@shared/utils/pageDialogs';
 
 interface CalibrationPoint {
   svg: { x: number; y: number };
@@ -63,12 +64,12 @@ export const CalibrationModal: React.FC<Props> = ({ svgText, cave, onCalibrate, 
       setPoints(prev => [...prev, { svg: { x: svgX, y: svgY }, stationName: selectedStation }]);
       setSelectedStation('');
     } else {
-      alert('Najskôr vyberte stanicu zo zoznamu.');
+      tellReader(imgRef.current, 'Najskôr vyberte stanicu zo zoznamu.');
     }
   };
 
   const submit = () => {
-    if (points.length < 2) { alert('Potrebujete aspoň 2 body.'); return; }
+    if (points.length < 2) { tellReader(imgRef.current, 'Potrebujete aspoň 2 body.'); return; }
     const matches = points.map(p => {
       const caveS = cave.stationLabels.find((l: StationLabel) => l.name === p.stationName);
       return { src: { x: caveS!.pos.x, y: -caveS!.pos.z }, dst: p.svg };

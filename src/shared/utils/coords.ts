@@ -120,6 +120,8 @@ export function worldToWgs84(
  * Formát: https://zbgis.skgeodesy.sk/mapka/sk/teren/identification/point/{lat},{lon}?pos={lat},{lon},{zoom}
  */
 export function getZbgisPointUrl(lat: number, lon: number, zoom = 18): string {
+  // The library build links to no map.
+  if (__LV_LIBRARY__) return ''
   const latStr = lat.toFixed(6)
   const lonStr = lon.toFixed(6)
   return `https://zbgis.skgeodesy.sk/mapka/sk/teren/identification/point/${latStr},${lonStr}?pos=${latStr},${lonStr},${zoom}`

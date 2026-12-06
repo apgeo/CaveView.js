@@ -1,6 +1,8 @@
 node_modules/
+.vite/
 build/
 dist/
+dist-library/
 *.zip
 playwright-report/
 test-results/

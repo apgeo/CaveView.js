@@ -3,7 +3,7 @@ import { render } from '@testing-library/react'
 import { PointCloudLOD } from '../PointCloudLOD'
 
 vi.mock('@react-three/fiber', () => ({
-  useThree: () => ({ camera: {} }),
+  useThree: () => ({ camera: {}, gl: { domElement: document.createElement('canvas') } }),
   useFrame: vi.fn(),
 }))
 

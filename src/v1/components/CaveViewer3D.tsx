@@ -8,6 +8,7 @@ import { reconstructSurface } from '@shared/utils/surfaceReconstruction'
 
 import { downloadTiledXyz, downloadWmsImage, selectBestXyzZoom, type DownloadResult, type Progress, type TextureDownloadInspector, type WmsCrs } from '@shared/utils/XyzTileDownloader'
 import { buildMapProxyUrlCandidates } from '@shared/utils/mapProxyUrls'
+import { DrawingSurfaceBridge } from '@shared/components/DrawingSurfaceBridge'
 import { isHosted } from '@shared/utils/hosted'
 import { getTextureBboxInDtmCrs } from '@shared/utils/surfaceBounds'
 import { 
@@ -931,7 +932,8 @@ interface RemoteTextureSource {
   crs?: WmsCrs;
 }
 
-const REMOTE_TEXTURE_SOURCES: Record<string, RemoteTextureSource> = {
+// The library build has no map source at all.
+const REMOTE_TEXTURE_SOURCES: Record<string, RemoteTextureSource> = __LV_LIBRARY__ ? {} : {
   'wms-orto': {
     type: 'wms',
     provider: 'ZBGIS',
@@ -1798,7 +1800,7 @@ function AutoFit({ cave, trigger }: { cave: ParsedCave, trigger?: number }) {
 interface Props {
   cave: ParsedCave
   options: ViewerOptions
-  onStationClick: (idx: number, screenX: number, screenY: number, ctrlKey: boolean, point?: Vec3) => void
+  onStationClick: (idx: number, screenX: number, screenY: number, ctrlKey: boolean, point?: Vec3, pointer?: string) => void
   onSurfaceClick?: (origX: number, origY: number, altitude: number, screenX: number, screenY: number) => void
   onBackgroundClick?: () => void
   onMoveStateChange?: (moving: boolean) => void
@@ -1817,6 +1819,9 @@ interface Props {
   activeProfilePoints?: SelStation[] | null
   isMeasuringMode: boolean
   lang?: string
+  /** Whether the canvas keeps its pixels after a frame; read once, when the canvas is made. */
+  preserveDrawingBuffer?: boolean
+  onContextLost?: () => void
 }
 
 
@@ -1825,7 +1830,7 @@ interface Props {
 const CaveViewer3D = ({ 
   cave, options: o, onStationClick, onSurfaceClick, onBackgroundClick, onMoveStateChange, onCameraUpdate, 
   onProcessingStart, onProcessingEnd, onStatusChange, onTextureReady, onTextureDownloadInfo, manualConnection, placedCaver, fitTrigger, selectedStations, activeProfilePoints,
-  contourInterval, minorInterval, isMeasuringMode, lang = 'sk'
+  contourInterval, minorInterval, isMeasuringMode, lang = 'sk', preserveDrawingBuffer = true, onContextLost
 }: Props) => {
   const [isMoving, setIsMoving] = useState(false)
   const [isFullyIdle, setIsFullyIdle] = useState(true)
@@ -1945,7 +1950,7 @@ const CaveViewer3D = ({
       gl={{ 
         antialias: !isLargeModel, 
         alpha: false, 
-        preserveDrawingBuffer: true, 
+        preserveDrawingBuffer, 
         powerPreference: 'high-performance',
         localClippingEnabled: true // Aktivácia rezov
       }}
@@ -1957,6 +1962,7 @@ const CaveViewer3D = ({
       }}
       onPointerMissed={() => onBackgroundClick?.()}
     >
+      <DrawingSurfaceBridge onContextLost={onContextLost} />
       <SceneBackground texture={bgTexture} color={o.colorBackground} />
       <RaycasterManager />
       <ProjectionController projection={o.cameraProjection ?? 'perspective'} cave={cave} />

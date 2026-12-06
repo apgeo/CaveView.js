@@ -6,10 +6,11 @@ import { SidebarAccordion } from './SidebarAccordion';
 import { ColorPicker, isRemoteTextureSource, TextureDownloadInspectorPanel } from './controls';
 import { Dmr5DownloadPanel } from './Dmr5DownloadPanel';
 import { isHosted } from '@shared/utils/hosted';
+import { tellReader } from '@shared/utils/pageDialogs';
 
 export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings, 't' | 'cave' | 'lang' | 'opts' | 'setOpts' | 'toggleOpt' | 'contourLevels' | 'trackObjectUrl' | 'clearSurfaceTextureUrl' | 'textureDownloadInfo' | 'handleClearTileCache' | 'textureFileInputRef' | 'shiftTexture' | 'calibFileInputRef' | 'handleCalibFile' | 'handleTextureFile' | 'shiftCave' | 'tiffFileInputRef' | 'handleTiffFile' | 'tfwFileInputRef' | 'handleDownloadDmr5' | 'isDmrDownloading' | 'lastDownloadedDmr' | 'handleSaveDmrFiles'> }) {
   // A hosted viewer requests nothing from map services: no downloaded textures, terrain or Mapbox.
-  const hosted = isHosted()
+  const hosted = __LV_LIBRARY__ || isHosted()
   const { t, cave, lang, opts, setOpts, toggleOpt, contourLevels, trackObjectUrl, clearSurfaceTextureUrl, textureDownloadInfo, handleClearTileCache, textureFileInputRef, shiftTexture, calibFileInputRef, handleCalibFile, handleTextureFile, shiftCave, tiffFileInputRef, handleTiffFile, tfwFileInputRef, handleDownloadDmr5, isDmrDownloading, lastDownloadedDmr, handleSaveDmrFiles } = bindings
   return <>
       <SidebarAccordion navTarget="surface" infoTopic="surface" lang={lang} heading={<div className="cad-card-header">
@@ -475,7 +476,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                           onChange={async (e) => {
                             const file = e.target.files?.[0];
                             if (file && cave) {
-                              alert(lang === 'sk' ? 'Najlepšie je pretiahnuť oba súbory (tif+tfw) naraz do okna.' : 'Best results: drag and drop both tif and tfw together.');
+                              tellReader(e.target, lang === 'sk' ? 'Najlepšie je pretiahnuť oba súbory (tif+tfw) naraz do okna.' : 'Best results: drag and drop both tif and tfw together.');
                             }
                           }}
                         />

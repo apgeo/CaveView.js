@@ -13,3 +13,5 @@ interface ImportMeta {
 
 declare const __GIT_COMMIT__: string
 declare const __BUILD_DATE__: string
+/** True only in the library build, which holds no code that talks to a map service, a public proxy or Google. */
+declare const __LV_LIBRARY__: boolean

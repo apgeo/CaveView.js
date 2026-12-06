@@ -28,7 +28,8 @@ function Tool({ label, icon: Icon, action, active, disabled, badge, reveal }: {
 }
 
 export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, onReload, canReload }: {
-  bindings: Bindings; onOpen: () => void; onReload: () => void; canReload: boolean
+  /** Left out where the application offers no way of its own to open a model. */
+  bindings: Bindings; onOpen?: () => void; onReload: () => void; canReload: boolean
 }) {
   const { t, opts, cave, setOpts, toggleOpt } = b
   const surfaceMenu = useRef<HTMLDialogElement>(null)
@@ -97,7 +98,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
   }
   return <div ref={tools} className="viewer-quick-tools" role="group" aria-label={t('toolbar.title')}>
     <div className="viewer-tool-group">
-      <Tool icon={FolderOpen} label={t('navigation.openFile')} action={onOpen} />
+      {onOpen && <Tool icon={FolderOpen} label={t('navigation.openFile')} action={onOpen} />}
       <Tool icon={RotateCw} label={t('toolbar.reload')} action={onReload} disabled={!canReload} />
       <Tool icon={Camera} label={t('navigation.screenshot')} action={b.handleExportScreenshot} />
     </div>
@@ -143,7 +144,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
           type="button"
           onClick={() => {
             b.setLang(l);
-            if (!isHosted()) try { localStorage.setItem('cv-language', l); } catch {}
+            if (!__LV_LIBRARY__ && !isHosted()) try { localStorage.setItem('cv-language', l); } catch {}
           }}
           className={`viewer-lang-btn ${b.lang === l ? 'active' : ''}`}
           style={{
@@ -175,7 +176,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
       <button type="button" onClick={() => chooseImage(() => b.textureFileInputRef.current?.click())}>{t('toolbar.localImage')}</button>
       <button type="button" onClick={() => chooseImage(() => b.calibFileInputRef.current?.click())}>{t('toolbar.calibration')}</button>
       {/* Both come from map services, which a hosted viewer does not ask. */}
-      {!isHosted() && <>
+      {!__LV_LIBRARY__ && !isHosted() && <>
         <button type="button" onClick={() => chooseImage(() => setOpts(p => ({ ...p, showSurfaceTexture: true, surfaceTextureSource: 'wms-orto' })))}>{t('toolbar.mapImage')} · ZBGIS</button>
         <button type="button" onClick={event => { const from = event.currentTarget; chooseImage(() => revealInSidebar(from, 'surface', 'dmr5')) }}>🏔️ {t('terrain.dmr5Title')}</button>
       </>}

@@ -18,7 +18,7 @@ export function parseLox(buffer: ArrayBuffer, onProgress?: (msg: string) => void
   const utf8    = new TextDecoder('utf-8')
 
   const stationsById  = new Map<number, Vec3>()
-  const stationMeta   = new Map<number, { name: string; z: number; isEntrance?: boolean; isFixed?: boolean; fullLabel?: string; qualifiedName?: string; surveyId?: number }>()
+  const stationMeta   = new Map<number, { name: string; z: number; isEntrance?: boolean; isFixed?: boolean; fullLabel?: string; qualifiedName?: string; path?: string[]; surveyId?: number }>()
   const surveys = new Map<number, { name: string; parent: number }>()
   const segments:  Segment[]     = []
   const scraps:    Scrap[]       = []
@@ -100,6 +100,7 @@ export function parseLox(buffer: ArrayBuffer, onProgress?: (msg: string) => void
       id = survey.parent
     }
     meta.qualifiedName = names.length ? `${meta.name}@${names.join('.')}` : meta.name
+    meta.path = loxStationPath(surveys, meta.surveyId, meta.name)
   }
 
   return buildResult(segments, stations, stationMeta, scraps, surfaces, ids)
@@ -282,6 +283,31 @@ export function parseLox(buffer: ArrayBuffer, onProgress?: (msg: string) => void
 
 const SVX_FILE_ID = 'Survex 3D Image File'
 
+/**
+ * The full path of a `.lox` station: the names of the surveys it lies in, from the outermost, then
+ * its own name. The file's root survey, the one record that is its own parent, is not part of it,
+ * and a survey with an empty name keeps its place. This is how CaveView names the same station, so
+ * a name stored from one viewer finds the station in the other. (`qualifiedName` is Therion's
+ * spelling instead: innermost first, the root included, empty names skipped.)
+ */
+export function loxStationPath(
+  surveys: Map<number, { name: string; parent: number }>,
+  surveyId: number | undefined,
+  stationName: string,
+): string[] {
+  const path = [stationName]
+  const visited = new Set<number>()
+  let id = surveyId
+  while (id !== undefined && !visited.has(id)) {
+    visited.add(id)
+    const survey = surveys.get(id)
+    if (!survey || survey.parent === id) break
+    path.unshift(survey.name)
+    id = survey.parent
+  }
+  return path
+}
+
 export function parseSvx(buffer: ArrayBuffer, onProgress?: (msg: string) => void): ParsedCave {
   const data    = new Uint8Array(buffer)
   const dv      = new DataView(buffer)
@@ -289,7 +315,7 @@ export function parseSvx(buffer: ArrayBuffer, onProgress?: (msg: string) => void
 
   const segments:  Segment[]  = []
   const stations:  Vec3[]     = []
-  const stationMeta = new Map<number, { name: string; z: number; isEntrance?: boolean }>()
+  const stationMeta = new Map<number, { name: string; z: number; isEntrance?: boolean; path?: string[] }>()
   const seen = new Set<string>()
 
   let pos = 0
@@ -404,7 +430,8 @@ export function parseSvx(buffer: ArrayBuffer, onProgress?: (msg: string) => void
     const name = decoder.decode(label.subarray(0, labelLen))
     if (seen.has(name)) return
     seen.add(name)
-    stationMeta.set(stations.length, { name, z: coords.z, isEntrance: (flags & 0x04) !== 0 })
+    // The label is the station's full path already, its survey names joined with full stops.
+    stationMeta.set(stations.length, { name, z: coords.z, isEntrance: (flags & 0x04) !== 0, path: name.split('.') })
     stations.push(coords)
   }
 
@@ -854,7 +881,7 @@ export function classifyLiDAR(cave: ParsedCave) {
 function buildResult(
   segments:    Segment[],
   stations:    Vec3[],
-  stationMeta: Map<number, { name: string; z: number; isEntrance?: boolean; isFixed?: boolean; fullLabel?: string; qualifiedName?: string }>,
+  stationMeta: Map<number, { name: string; z: number; isEntrance?: boolean; isFixed?: boolean; fullLabel?: string; qualifiedName?: string; path?: string[] }>,
   scraps:      Scrap[],
   surfaces:    CaveSurface[],
   stationIds?: number[]
@@ -918,6 +945,7 @@ function buildResult(
       isEntrance: meta?.isEntrance,
       isFixed: meta?.isFixed,
       qualifiedName: meta?.qualifiedName,
+      path: meta?.path,
       fullLabel:  meta?.fullLabel
     ,
       gps

@@ -272,6 +272,8 @@ export async function downloadWmsImage(
     crs: WmsCrs = 'EPSG:3857',
     signal?: AbortSignal
 ): Promise<DownloadResult> {
+    // The library build downloads nothing from a map service, and holds no code that would.
+    if (__LV_LIBRARY__) throw new HostedRequestRefused('a map image');
     mayRequest('a map image', signal);
     const parts = parseSjtskBbox(sjtskBbox);
     // Expand by 150 meters to ensure the texture is always larger than the 3D model
@@ -384,6 +386,7 @@ export async function downloadTiledXyz(
     forceZoom?: number,
     options: XyzDownloadOptions = {}
 ): Promise<DownloadResult> {
+    if (__LV_LIBRARY__) throw new HostedRequestRefused('map tiles');
     const signal = options.signal;
     mayRequest('map tiles', signal);
     const urlPatterns = toUrlPatterns(urlPattern);

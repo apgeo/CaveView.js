@@ -197,5 +197,7 @@ export class IndexedDbTileCache implements TileCacheBackend {
 export const browserTileCache = new IndexedDbTileCache();
 
 export async function clearBrowserTileCache(): Promise<void> {
+  // The library build keeps no tile cache: it downloads no tiles.
+  if (__LV_LIBRARY__) return;
   await browserTileCache.clear();
 }

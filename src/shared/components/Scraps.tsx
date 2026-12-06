@@ -1,4 +1,5 @@
 import React, { useMemo, useEffect, useState, useRef } from 'react'
+import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -12,12 +13,14 @@ import { elevColor, normZ } from '@shared/utils/colorUtils'
 import { buildSplayWallGeometry } from '@shared/utils/surfaceReconstruction'
 import type { ParsedCave, ViewerOptions, Vec3 } from '@shared/types'
 import { createStationLabelMap } from '@shared/utils/stationLabelMap'
+import { publishedFileAddress } from '@shared/utils/instanceRoot'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 type CaveTexturePreset = ViewerOptions['caveTexture']
 
 interface CaveMaterialPreset {
+  /** A file the application is published with, addressed for the instance when it is loaded. */
   texturePath: string | null
   color: string
   roughness: number
@@ -31,7 +34,7 @@ interface CaveMaterialPreset {
 
 const CAVE_MATERIAL_PRESETS: Record<CaveTexturePreset, CaveMaterialPreset> = {
   limestone: {
-    texturePath: `${import.meta.env.BASE_URL}assets/cave_limestone.png`,
+    texturePath: 'assets/cave_limestone.png',
     color: '#ffffff',
     roughness: 0.65,
     metalness: 0.0,
@@ -743,6 +746,7 @@ export const Scraps = React.memo(({ cave, opacity, showSolid, showWire, showAlti
   }, [reliefTex])
 
   const [rockTex, setRockTex] = useState<THREE.Texture | null>(null)
+  const gl = useThree(state => state.gl)
 
   useEffect(() => {
     if (!materialPreset.texturePath) {
@@ -750,14 +754,14 @@ export const Scraps = React.memo(({ cave, opacity, showSolid, showWire, showAlti
       return
     }
     
-    const tex = new THREE.TextureLoader().load(materialPreset.texturePath)
+    const tex = new THREE.TextureLoader().load(publishedFileAddress(gl.domElement, materialPreset.texturePath))
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping
     tex.repeat.set(10, 10)
     tex.colorSpace = THREE.SRGBColorSpace
     setRockTex(tex)
     
     return () => tex.dispose()
-  }, [materialPreset.texturePath])
+  }, [materialPreset.texturePath, gl])
 
   const handleSurfacePick = (e: any) => {
     if (!onSurfaceClick || e.delta > 5) return

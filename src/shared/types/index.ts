@@ -61,6 +61,8 @@ export interface StationLabel {
   isFixed?: boolean
   fullLabel?: string   // more descriptive name (e.g. from comments)
   qualifiedName?: string // station@survey hierarchy, when preserved by the format
+  /** The surveys the station lies in, from the outermost, then its own name, where the format keeps them. */
+  path?: string[]
   gps?: { lat: number; lon: number; zone?: number; epsg?: string } | null
 }
 
@@ -333,7 +335,7 @@ export interface LiDARWorkerMessage {
 export interface CaveViewerNextGenProps {
   cave: ParsedCave;
   options: ViewerOptions;
-  onStationClick?: (idx: number, screenX: number, screenY: number, ctrlKey: boolean, point?: Vec3) => void;
+  onStationClick?: (idx: number, screenX: number, screenY: number, ctrlKey: boolean, point?: Vec3, pointer?: string) => void;
   onCameraUpdate?: (data: ViewerCameraSnapshot) => void;
   onStatusChange?: (status: { msg: string, type: 'info' | 'error' | 'success' | 'progress', progress?: number } | null) => void;
   fitTrigger?: number;
@@ -345,4 +347,7 @@ export interface CaveViewerNextGenProps {
   activeAnomalyId?: string | null;
   onSurfaceOffsetChange?: (offset: Vec3) => void;
   lang?: string;
+  /** Whether the canvas keeps its pixels after a frame; read once, when the canvas is made. */
+  preserveDrawingBuffer?: boolean;
+  onContextLost?: () => void;
 }

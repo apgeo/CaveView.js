@@ -5,7 +5,7 @@ import { getSjtskBoundsFromDtm } from './surfaceBounds';
 import { findReferenceStation } from './stationAltitude';
 import { tryUtmToWgs84, tryJtskToWgs84 } from './coords';
 import { buildMapProxyUrlCandidates } from './mapProxyUrls';
-import { refuseWhenHosted } from './hosted';
+import { HostedRequestRefused, refuseWhenHosted } from './hosted';
 import { getSlovakiaQuasigeoidUndulation } from './slovakiaQuasigeoid';
 import { detectCaveCoordinateSystem } from './caveCoordinateSystem';
 
@@ -146,6 +146,7 @@ export function calculateDmr5Bounds(centerLat: number, centerLon: number, extent
  * Vytvorí priamu OGC WCS 2.0.1 požiadavku GetCoverage pre službu DMR 5.0 GKÚ SR.
  */
 export function buildDmr5WcsUrl(minE: number, maxE: number, minN: number, maxN: number): string {
+  if (__LV_LIBRARY__) return '';
   const params = new URLSearchParams({
     service: 'WCS',
     version: '2.0.1',
@@ -168,6 +169,8 @@ export async function fetchDmr5GeoTiff(
   maxN: number,
   signal?: AbortSignal
 ): Promise<ArrayBuffer> {
+  // The library build downloads no terrain, and holds no code that would.
+  if (__LV_LIBRARY__) throw new HostedRequestRefused('a terrain model');
   refuseWhenHosted('a terrain model');
   const directUrl = buildDmr5WcsUrl(minE, maxE, minN, maxN);
   const queryParams = {

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ro">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Host page driving viewers through the controller</title>
+    <script>
+      // What the page's code takes from the browser and has not given back, so that a check can
+      // tell what a viewer left behind once it was destroyed: drawing contexts, workers, observers,
+      // and listeners on the window and the document. Runs before any module.
+      ;(() => {
+        const kept = { contexts: [], workers: new Set(), observers: new Map(), listeners: new Map(), dialogs: [] }
+        const getContext = HTMLCanvasElement.prototype.getContext
+        HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+          const context = getContext.call(this, kind, ...rest)
+          if (context && /webgl/.test(kind) && !kept.contexts.some(entry => entry.context === context)) kept.contexts.push({ context, canvas: this })
+          return context
+        }
+        const NativeWorker = window.Worker
+        window.Worker = class extends NativeWorker {
+          constructor(address, options) { super(address, options); kept.workers.add(this); this.__address = String(address) }
+          terminate() { kept.workers.delete(this); return super.terminate() }
+        }
+        for (const name of ['ResizeObserver', 'MutationObserver', 'IntersectionObserver']) {
+          const Native = window[name]
+          if (!Native) continue
+          window[name] = class extends Native {
+            observe(...args) { kept.observers.set(this, name); return super.observe(...args) }
+            disconnect() { kept.observers.delete(this); return super.disconnect() }
+          }
+        }
+        for (const [name, target] of [['window', window], ['document', document]]) {
+          const add = target.addEventListener.bind(target)
+          const remove = target.removeEventListener.bind(target)
+          const id = (type, options) => `${name}|${type}|${typeof options === 'boolean' ? options : Boolean(options && options.capture)}`
+          target.addEventListener = (type, listener, options) => {
+            if (!kept.listeners.has(id(type, options))) kept.listeners.set(id(type, options), new Set())
+            kept.listeners.get(id(type, options)).add(listener)
+            return add(type, listener, options)
+          }
+          target.removeEventListener = (type, listener, options) => {
+            kept.listeners.get(id(type, options))?.delete(listener)
+            return remove(type, listener, options)
+          }
+        }
+        // A message box of the browser would stop the page: each call is recorded and answered at once.
+        for (const name of ['alert', 'confirm', 'prompt']) window[name] = (...args) => { kept.dialogs.push(`${name}: ${args[0]}`); return name === 'confirm' ? false : null }
+        window.__kept = {
+          /** Drawing contexts the browser has not been given back. */
+          contexts: () => kept.contexts.filter(entry => !entry.context.isContextLost()).length,
+          contextsMade: () => kept.contexts.length,
+          workers: () => Array.from(kept.workers).map(worker => worker.__address),
+          observers: () => Array.from(kept.observers.values()),
+          listeners: () => Array.from(kept.listeners.entries()).flatMap(([id, set]) => Array.from(set).map(() => id)),
+          dialogs: () => kept.dialogs.slice(),
+        }
+      })()
+    </script>
+    <style id="host-styles">
+      html { font-size: 20px; }
+      body { margin: 0; font: 16px/1.5 Georgia, serif; color: #1f2937; background: #f1f5f9; }
+      #host-header { padding: 12px 20px; background: #dbeafe; }
+      #host-stage { display: flex; flex-wrap: wrap; gap: 20px; padding: 20px; align-items: flex-start; }
+      .host-box { width: 900px; height: 560px; border: 3px solid #16a34a; flex: none; }
+      #box-b { width: 600px; height: 400px; }
+      /* An element nobody gave a height. */
+      #box-auto { width: 600px; height: auto; border-color: #dc2626; }
+      button { all: unset; }
+    </style>
+  </head>
+  <body>
+    <div id="host-header">
+      <h1 id="host-title">Host page</h1>
+      <span id="host-status">loading the library</span>
+      <input id="host-input" type="text" value="" aria-label="Host field" />
+    </div>
+    <div id="host-stage">
+      <div id="box-a" class="host-box"></div>
+      <div id="box-b" class="host-box"></div>
+      <div id="box-auto" class="host-box"></div>
+    </div>
+    <script type="module" src="./controller.js"></script>
+  </body>
+</html>

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { parsePlt, parsePly } from '../caveParser';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { loxStationPath, parseLox, parsePlt, parsePly } from '../caveParser';
 
 function makeBinaryPly(header: string, bodyLength: number, writeBody: (dv: DataView) => void) {
   const headerBytes = new TextEncoder().encode(header);
@@ -10,6 +12,52 @@ function makeBinaryPly(header: string, bodyLength: number, writeBody: (dv: DataV
 }
 
 describe('caveParser', () => {
+  describe('the full path of a .lox station', () => {
+    // 0 is the file's root, the one survey that is its own parent.
+    const surveys = new Map([
+      [0, { name: 'root', parent: 0 }],
+      [1, { name: 'p8', parent: 0 }],
+      [2, { name: 'christmas_aven', parent: 1 }],
+      [3, { name: '', parent: 1 }],
+      [4, { name: 'side', parent: 3 }],
+    ]);
+
+    it('names the surveys from the outermost below the root, then the station', () => {
+      expect(loxStationPath(surveys, 2, '25c')).toEqual(['p8', 'christmas_aven', '25c']);
+      expect(loxStationPath(surveys, 1, 'a')).toEqual(['p8', 'a']);
+    });
+
+    it('leaves the root out even when it has a name, and for a station right under it', () => {
+      expect(loxStationPath(surveys, 0, 'a')).toEqual(['a']);
+    });
+
+    it('keeps the place of a survey with an empty name', () => {
+      expect(loxStationPath(surveys, 4, '1')).toEqual(['p8', '', 'side', '1']);
+    });
+
+    it('ends at a survey the file does not have, and does not go round a loop', () => {
+      expect(loxStationPath(surveys, 9, 'a')).toEqual(['a']);
+      expect(loxStationPath(surveys, undefined, 'a')).toEqual(['a']);
+      const loop = new Map([[1, { name: 'one', parent: 2 }], [2, { name: 'two', parent: 1 }]]);
+      expect(loxStationPath(loop, 1, 'a')).toEqual(['two', 'one', 'a']);
+    });
+
+    it('is written for every station of a file with surveys nested two deep', () => {
+      const bytes = readFileSync(resolve(__dirname, '../../../../public/zadiel.lox'));
+      const cave = parseLox(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+      const named = cave.stationLabels.filter((s) => s.name);
+      expect(named).toHaveLength(35);
+      for (const station of named) {
+        expect(station.path).toHaveLength(3);
+        expect(station.path![2]).toBe(station.name);
+        // Therion's spelling is the same surveys the other way round.
+        expect(station.qualifiedName).toBe(`${station.name}@${[...station.path!.slice(0, 2)].reverse().join('.')}`);
+      }
+      expect(new Set(named.map((s) => s.path!.join('.'))).size).toBe(35);
+      expect(named[0].path).toEqual(['index', 'dvoj', '0']);
+    });
+  });
+
   describe('parsePlt', () => {
     it('should parse simple PLT data correctly', () => {
       const pltData = `

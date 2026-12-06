@@ -14,6 +14,10 @@ export interface NavigationBindings {
   cave: ParsedCave
   handleExportScreenshot: () => void
   isEmbedMode: boolean
+  /** Whether the application offers its own ways of opening a model and of closing the one on screen. */
+  fileControls: boolean
+  /** Whether the sample models the application is published with are offered. */
+  sampleModels: boolean
   openShareDialog: () => void
   opts: ViewerOptions
   toggleOpt: (key: keyof ViewerOptions) => void
