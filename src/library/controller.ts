@@ -135,6 +135,11 @@ export function createController(host: ControllerHost): Controller {
     start()
   }
 
+  // The application reports a model shown, and a drawing failure, from inside its own rendering. A
+  // host's listener may answer by destroying the viewer or opening another model, which must not
+  // happen in the middle of that: such a report is passed on once the rendering has finished.
+  const afterRendering = (pass: () => void) => queueMicrotask(() => { if (!destroyed) pass() })
+
   /** Hands the model that is waiting to the instance, once there is one to hand it to. */
   function start() {
     const open = pending
@@ -151,7 +156,7 @@ export function createController(host: ControllerHost): Controller {
       if (!ready) setTimeout(becomeReady, 0)
       else start()
     },
-    loaded(openId: number, report: LoadedReport) {
+    loaded: (openId: number, report: LoadedReport) => afterRendering(() => {
       const open = pending
       if (!open || open.openId !== openId) return
       pending = null
@@ -171,7 +176,7 @@ export function createController(host: ControllerHost): Controller {
       warnOfHeight()
       emit('loaded', info)
       open.resolve(info)
-    },
+    }),
     failed(openId, code, detail) {
       const open = pending
       if (!open || open.openId !== openId) return
@@ -193,9 +198,7 @@ export function createController(host: ControllerHost): Controller {
       if (named && report.qualifiedName !== undefined) pick.qualifiedName = report.qualifiedName
       emit('station', pick)
     },
-    problem(code, detail) {
-      fail(code, detail)
-    },
+    problem: (code, detail) => afterRendering(() => { fail(code, detail) }),
   }
 
   if (!host.drawing) {

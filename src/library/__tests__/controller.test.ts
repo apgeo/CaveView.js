@@ -122,6 +122,7 @@ describe('open', () => {
     const loaded = vi.fn()
     controller.on('loaded', loaded)
     link.reports.loaded!(1, report('first.lox', '.lox'))
+    await Promise.resolve()
     expect(loaded).not.toHaveBeenCalled()
     link.reports.loaded!(2, report('second.lox', '.lox'))
     expect((await second).openId).toBe(2)
@@ -225,10 +226,26 @@ describe('listeners', () => {
     expect(() => controller.on('view', () => {})).not.toThrow()
   })
 
-  it('hear a problem outside a load as an error event without an open', () => {
+  it('hear a problem outside a load as an error event without an open', async () => {
     const { link, errors } = setUp()
     link.reports.problem!('context_lost', 'gone')
+    await Promise.resolve()
     expect(errors).toEqual([{ code: 'context_lost', detail: 'gone' }])
+  })
+
+  it('hear of a model shown only once the application has finished rendering, so that one may destroy the viewer in answer', async () => {
+    const { controller, link, teardown } = setUp()
+    vi.runAllTimers()
+    const promise = controller.open(lox())
+    const order: string[] = []
+    controller.on('loaded', () => { order.push('heard'); controller.destroy() })
+    link.reports.loaded!(1, report('cave.lox', '.lox'))
+    // Still inside the application's rendering: nothing has been passed on.
+    order.push('reported')
+    expect(teardown).not.toHaveBeenCalled()
+    await promise
+    expect(order).toEqual(['reported', 'heard'])
+    expect(teardown).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -334,18 +351,20 @@ describe('destroy', () => {
 })
 
 describe('a mount element without a height', () => {
-  it('is warned of once, when the element is displayed and has a width', () => {
+  it('is warned of once, when the element is displayed and has a width', async () => {
     const link = new HostLink({ chrome: 'none', language: 'en', fileControls: false, preserveDrawingBuffer: false })
     const element = document.createElement('div')
     Object.defineProperty(element, 'clientWidth', { get: () => 400 })
     Object.defineProperty(element, 'clientHeight', { get: () => 0 })
     element.getClientRects = () => [{}] as unknown as DOMRectList
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    createController({ link, element, drawing: true, version: '1', teardown: () => {} })
+    const controller = createController({ link, element, drawing: true, version: '1', teardown: () => {} })
     link.attach({ open: () => {}, resize: () => {} })
     vi.runAllTimers()
     expect(warn).toHaveBeenCalledTimes(1)
+    const open = controller.open(lox())
     link.reports.loaded?.(1, report('a.lox', '.lox'))
+    await open
     expect(warn).toHaveBeenCalledTimes(1)
   })
 
