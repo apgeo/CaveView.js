@@ -778,6 +778,7 @@ export const sk = {
     localNoEntrance: "Model nemá geodetické súradnice ani označený vchod. Povrch sa vycentruje na stred modelu.",
   },
   helpExtra: {
+    society: "Slovenská speleologická spoločnosť (SSS)",
     lidarTitle: "LiDAR Point Cloud (Engine v2)",
   },
   stationCard: {

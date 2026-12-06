@@ -778,6 +778,7 @@ export const en = {
     localNoEntrance: "Model lacks absolute georeferencing and entrance tag. Terrain will be centered on model midpoint.",
   },
   helpExtra: {
+    society: "Slovak Speleological Society (SSS)",
     lidarTitle: "LiDAR Point Cloud (Engine v2)",
   },
   stationCard: {

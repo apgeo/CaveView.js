@@ -104,11 +104,11 @@ async function expectRomanian(page: Page, step: string) {
   expect(found, `texts not in Romanian after: ${step}`).toEqual([])
 }
 
-// The walk does not press what closes or opens a model, takes the whole screen, records, folds the
+// The walk does not press what closes or opens a model (a demo model too), takes the whole screen, records, folds the
 // sidebar away, opens another window or the Google sign-in, picks a file, or switches the language
 // (a switch would rename everything and prove nothing about Romanian).
 const NOT_PRESSED = [/închide modelul/i, /deschide un model/i, /ecran complet/i, /înregistr/i, /strânge la pictograme/i,
-  /alege \.tif|alege fișierul/i, /fereastră nouă/i, /generează linkul/i, /^Măsurare: /, /^(🇸🇰 |🇬🇧 |🇷🇴 )?(sk|en|de|fr|ro)$/i]
+  /alege \.tif|alege fișierul/i, /fereastră nouă/i, /generează linkul/i, /^Măsurare: /, /^(LOX|PLY) · /, /^(🇸🇰 |🇬🇧 |🇷🇴 )?(sk|en|de|fr|ro)$/i]
 const WINDOWS = '[role="dialog"], [aria-modal="true"], .share-overlay, dialog[open]'
 const CLOSERS = /închide|am înțeles|anulează|✕|×/i
 const PRESS_TIMEOUT_MS = 5000
@@ -149,7 +149,10 @@ async function walk(page: Page, step: string, pressed: Set<string>, info: TestIn
     if (inWindow || round === 0) await page.screenshot({ path: info.outputPath(`${step.replace(/[^\p{L}\d]+/gu, '-')}-${round}.png`) })
     const fresh = controls.filter(c => !pressed.has(c.label) && (attempts.get(c.label) || 0) < 2)
     if (fresh.length === 0) {
-      if (!inWindow) return
+      if (!inWindow) {
+        await page.screenshot({ path: info.outputPath(`${step.replace(/[^\p{L}\d]+/gu, '-')}-end.png`) })
+        return
+      }
       await page.keyboard.press('Escape')
       const still = page.locator(WINDOWS).filter({ visible: true })
       if (await still.count()) await still.last().getByRole('button', { name: CLOSERS }).first().click({ timeout: PRESS_TIMEOUT_MS }).catch(() => {})

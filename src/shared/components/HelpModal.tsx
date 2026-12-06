@@ -374,7 +374,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
           <div>
             {/* The library build names the application without linking to it: inside another
                 application's web view a link that opens a new window can take the view itself away. */}
-            LochViewer • Slovenská speleologická spoločnosť (SSS) • {__LV_LIBRARY__
+            LochViewer • {t('helpExtra.society')} • {__LV_LIBRARY__
               ? <span style={{ color: '#38bdf8' }}>loch.sss.sk</span>
               : <a href="https://loch.sss.sk" target="_blank" rel="noreferrer" style={{ color: '#38bdf8', textDecoration: 'none' }}>loch.sss.sk</a>}
           </div>

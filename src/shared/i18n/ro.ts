@@ -778,6 +778,7 @@ export const ro = {
     localNoEntrance: "Modelul nu are coordonate geodezice și nici o intrare marcată. Suprafața se centrează pe mijlocul modelului.",
   },
   helpExtra: {
+    society: "Societatea Speologică Slovacă (SSS)",
     lidarTitle: "Nor de puncte LiDAR (motorul v2)",
   },
   stationCard: {

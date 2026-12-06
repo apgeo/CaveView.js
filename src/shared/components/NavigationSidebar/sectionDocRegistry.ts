@@ -963,7 +963,7 @@ const SECTION_DOCS: Record<string, Record<Language, SectionDoc>> = {
       helpTab: 'measuring',
     },
     ro: {
-      title: 'Analiză speologică și detectarea golurilor',
+      title: 'Analiza speologică a golurilor',
       badge: 'ANALIZĂ',
       desc: 'Analiza automată a morfologiei peșterii, detectarea sălilor și domurilor mari și a strâmtorilor, din datele topografice și LiDAR.',
       bullets: [
