@@ -1,4 +1,6 @@
 import type { Language } from '@shared/i18n'
+import type { ParsedCave, ViewerOptions } from '@shared/types'
+import type { CameraDriver, ScenePose, ViewReason } from '@shared/components/HostCamera'
 
 // What passes between an instance of the application and the code that mounted it into a host
 // page. The mounting code decides how the instance looks and hands it models; the instance reports
@@ -6,7 +8,19 @@ import type { Language } from '@shared/i18n'
 // that neither side holds the other's objects.
 
 /** How much of the application's own interface an instance shows. */
-export type HostChrome = 'full' | 'none'
+export type HostChrome = 'full' | 'compact' | 'none'
+
+/** The controls the compact strip can hold. */
+export type StripControl =
+  | 'stations' | 'stationLabels' | 'splays' | 'walls' | 'scraps' | 'entrances'
+  | 'viewPlan' | 'viewNorth' | 'viewEast' | 'viewSouth' | 'viewWest'
+  | 'projection' | 'shading' | 'fullscreen'
+
+/** The look an instance is drawn in: the dark or the light one, with colours of the host's own. */
+export interface HostTheme {
+  base: 'dark' | 'light'
+  colors: Partial<Record<'background' | 'legs' | 'splays' | 'stations' | 'stationLabels' | 'scraps' | 'box', string>>
+}
 
 export interface HostSettings {
   chrome: HostChrome
@@ -16,6 +30,34 @@ export interface HostSettings {
   fileControls: boolean
   /** Whether the drawing surface keeps its pixels after a frame, for a host that reads it back. */
   preserveDrawingBuffer: boolean
+  /** The controls of the compact strip, in order; null lets the instance choose by its width. */
+  compactControls: readonly StripControl[] | null
+  toolbarPlacement: 'top' | 'bottom'
+  /** What the fullscreen controls do: the instance's element fills the screen, the host is asked, or nothing. */
+  fullscreen: 'self' | 'host' | 'off'
+  /** Whether a click on a station also opens the instance's own station card. */
+  stationPopup: boolean
+  /** Read once, when a drawing surface is made. */
+  pixelRatioCap: number
+  powerPreference: WebGLPowerPreference
+  theme: HostTheme
+  /** What the instance's options start from: read once, when it starts. */
+  initialOptions: Partial<ViewerOptions>
+}
+
+/** The settings of an instance a host mounts, where it says nothing else. */
+export function hostSettings(given: Pick<HostSettings, 'chrome' | 'language' | 'fileControls' | 'preserveDrawingBuffer'> & Partial<HostSettings>): HostSettings {
+  return {
+    compactControls: null,
+    toolbarPlacement: 'top',
+    fullscreen: 'self',
+    stationPopup: given.chrome !== 'none',
+    pixelRatioCap: 1.5,
+    powerPreference: 'default',
+    theme: { base: 'dark', colors: {} },
+    initialOptions: {},
+    ...given,
+  }
 }
 
 /** Why a model could not be shown. */
@@ -67,12 +109,44 @@ export interface StationReport {
   pointer: 'mouse' | 'touch' | 'pen'
 }
 
+/** The model an instance shows, as the mounting code may read it. */
+export interface ShownModel {
+  openId: number | undefined
+  name: string
+  format: string
+  cave: ParsedCave
+}
+
 /** What the mounting code may ask of a running instance. */
 export interface InstanceHandle {
   /** Opens a model. `openId` comes back with the report of how it fared. */
   open(openId: number, file: File): void
   /** Sizes the drawing surface to its element as it is now, and draws. */
   resize(): void
+  /** Takes the model off, and ends a load under way. */
+  close(): void
+  /** The model shown, or null while there is none (a load under way included). */
+  model(): ShownModel | null
+  /** The options as they are now, a change just asked for included. */
+  options(): ViewerOptions
+  setOptions(change: Partial<ViewerOptions>): void
+  /** The camera, while a model is drawn. */
+  camera(): CameraDriver | null
+  /** Marks one station, by its place in the model's lists, or none. */
+  mark(station: number | null): void
+  /** The surveys whose legs, stations and scraps are not drawn, by their place in the model's list. */
+  hide(surveys: ReadonlySet<number>): void
+  /** Puts the instance's element into the screen's whole area, or takes it out. */
+  fullscreen(on: boolean): Promise<boolean>
+}
+
+/** A clicked passage leg, as the instance reports it: the stations at its ends and its survey. */
+export interface LegReport {
+  from: StationReport | null
+  to: StationReport | null
+  /** The path of the survey it was measured in, where the format keeps one. */
+  survey: string[] | null
+  pointer: 'mouse' | 'touch' | 'pen'
 }
 
 /** What an instance tells the code that mounted it. */
@@ -89,6 +163,21 @@ export interface HostReports {
   station(report: StationReport): void
   /** Something went wrong outside a load: the drawing context was lost, or drawing failed. */
   problem(code: 'context_lost' | 'internal', detail: string): void
+  /** Which part of a load the driving code asked for is under way; `fraction` where it is known. */
+  progress(openId: number, phase: 'reading' | 'parsing' | 'building', fraction?: number): void
+  /** The model on screen was taken off. */
+  closed(): void
+  /** The first frame of a model has been drawn. */
+  drawn(openId: number | undefined): void
+  leg(report: LegReport): void
+  /** An entrance marker was clicked; `label` is what it says. */
+  entrance(report: StationReport, label: string): void
+  /** The camera has come to rest after a move; the pose in the scene's terms. */
+  view(pose: ScenePose, reason: ViewReason): void
+  /** The options changed, by whatever way. */
+  options(options: ViewerOptions): void
+  /** The instance's element went into the whole screen or came out, or (`requested`) its control asked the host to. */
+  fullscreen(on: boolean, requested?: boolean): void
 }
 
 /**

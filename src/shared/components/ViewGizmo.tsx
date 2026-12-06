@@ -13,11 +13,11 @@ import { GizmoHelper, GizmoViewport } from '@react-three/drei'
  * The helper itself stays mounted with the scene: it draws the scene and then itself on top, and a
  * helper mounted later would draw after a post-processing pass and cover it.
  */
-export function ViewGizmo() {
+export function ViewGizmo({ visible = true }: { visible?: boolean }) {
   const controls = useThree(state => state.controls)
   return (
     <GizmoHelper alignment="bottom-right" margin={[60, 60]}>
-      {controls && <GizmoViewport axisColors={['#ef4444', '#84cc16', '#3b82f6']} labelColor="white" labels={['V', 'H', 'J']} />}
+      {controls && visible && <GizmoViewport axisColors={['#ef4444', '#84cc16', '#3b82f6']} labelColor="white" labels={['V', 'H', 'J']} />}
     </GizmoHelper>
   )
 }

@@ -538,7 +538,7 @@ const CaveViewerNextGen = ({
       ]}>
         <Stations cave={cave} options={o} />
         <SurveyPointPicker cave={cave} options={o} onStationClick={onStationClick} />
-        <CaveLegs cave={cave} options={o} showSplay={o.showSplay} showAltitude={o.traverseAltitude} clippingPlanes={compositeClippingPlanes} isMoving={!isFullyIdle} isLargeModel={isLargeModel} />
+        <CaveLegs cave={cave} options={o} showSplay={o.showSplay} clippingPlanes={compositeClippingPlanes} isMoving={!isFullyIdle} isLargeModel={isLargeModel} />
         <group visible={isFullyIdle}>
           <StationLabels cave={cave} options={o} showNames={o.showStationNames} showAltitudes={o.showStationAlt} />
         </group>

@@ -1,10 +1,16 @@
 import { languages, type Language } from '@shared/i18n'
-import type { HostLink, LoadedReport, StationReport } from '@shared/host/hostLink'
+import type { HostLink, LoadedReport, ShownModel, StationReport } from '@shared/host/hostLink'
+import type { ParsedCave, ViewerOptions, ViewPreset } from '@shared/types'
+import { MoveEnded, type CameraDriver, type ScenePose } from '@shared/components/HostCamera'
 import {
   API_VERSION, ControllerError,
-  type ChromeLevel, type Controller, type ControllerEvents, type ErrorCode, type ErrorInfo,
-  type LoadedInfo, type ReadyInfo, type StationPick, type ViewOptions,
+  type CameraPose, type ChromeLevel, type Controller, type ControllerEvents, type ErrorCode, type ErrorInfo,
+  type LoadedInfo, type ReadyInfo, type StationInfo, type StationPick, type StationRef, type SurveyNode, type ViewName, type ViewOptions,
 } from './api'
+import { indexModel, type ModelIndex } from './modelIndex'
+import {
+  changedOptions, fromViewOptions, HONOURED, readTheme, readViewOptions, sameTheme, SHADINGS, toViewOptions,
+} from './viewOptions'
 
 // The controller a host page holds: the calls it makes and the events it hears, kept apart from the
 // page and from the application so that its rules can be read, and tested, on their own. The
@@ -29,14 +35,35 @@ export const FORMATS: ReadyInfo['formats'] = fixed({
 })
 
 /** The groups of calls and events that work in this build. */
-export const CAPABILITIES: readonly string[] = fixed(['open', 'chrome.full', 'chrome.none', 'language', 'stationPick'])
+export const CAPABILITIES: readonly string[] = fixed([
+  'open', 'chrome.full', 'chrome.none', 'language', 'stationPick',
+  'chrome.compact', 'close', 'progress', 'drawn', 'options', 'theme', 'views', 'camera', 'fullscreen',
+  'surveyTree', 'stationList', 'resolveRef', 'focus', 'mark', 'sections', 'legPick', 'entrancePick',
+])
 
 export const LANGUAGES: readonly Language[] = fixed(Object.keys(languages) as Language[])
 
 const EVENTS: readonly (keyof ControllerEvents)[] = [
-  'ready', 'loaded', 'error', 'station', 'progress', 'closed', 'leg', 'entrance', 'view', 'options',
+  'ready', 'loaded', 'error', 'station', 'progress', 'closed', 'drawn', 'leg', 'entrance', 'view', 'options',
   'fullscreen', 'liveMarker', 'mediaOpen',
 ]
+
+/** What a viewer's options are before its instance runs: the application's own, as a host reads them. */
+export const STARTING_OPTIONS: ViewOptions = fixed({
+  legs: true, splays: false, surfaceLegs: false, stations: true, stationLabels: false, entrances: true,
+  walls: false, scraps: true, box: false, grid: false, hud: true, shading: 'single', projection: 'perspective',
+  autoRotate: false, autoRotateSpeed: 0.5, stationLabelScale: 1,
+  verticalScale: 1, lineWidth: 1, terrain: false,
+  liveMarkerLabels: true, liveMarkerLabelSize: null, liveMarkerLabelBacking: true, liveMarkerMoveTime: 0, liveMarkerClusterLabel: 'count',
+})
+
+/** The level views by the way the camera faces, as the viewer's own presets name them. */
+const VIEWS: Record<ViewName, ViewPreset> = {
+  plan: 'top', north: 'front', east: 'side', south: 'back', west: 'east', below: 'bottom', iso: 'iso',
+}
+
+// How much a close-up takes in, in metres.
+const CLOSE_UP_SPAN = 15
 
 /** The language a host's code stands for: its catalogue, or English where there is none. */
 export function readLanguage(code: unknown): Language {
@@ -45,10 +72,9 @@ export function readLanguage(code: unknown): Language {
   return (LANGUAGES as string[]).includes(short) ? short as Language : 'en'
 }
 
-/** The interface level a host asked for, where this build has it. */
-export function readChrome(level: unknown): 'full' | 'none' {
-  if (level === 'full' || level === 'none') return level
-  if (level === 'compact') throw new ControllerError('unsupported', "this build has no 'compact' interface")
+/** The interface level a host asked for. */
+export function readChrome(level: unknown): ChromeLevel {
+  if (level === 'full' || level === 'compact' || level === 'none') return level
   throw new ControllerError('invalid_argument', "chrome is 'full', 'compact' or 'none'")
 }
 
@@ -67,6 +93,10 @@ export interface ControllerHost {
   version: string
   /** Takes the instance out of the page and gives back everything it held. */
   teardown(): void
+  /** The options as a host gave them at mount, for the moment before the instance runs. */
+  startingOptions?: ViewOptions
+  /** Whether the host named `stationPopup` itself; else it follows the interface level. */
+  stationPopupGiven?: boolean
 }
 
 interface PendingOpen {
@@ -93,7 +123,24 @@ export function createController(host: ControllerHost): Controller {
   let pending: PendingOpen | null = null
   /** The format of the model on screen, for what a click on it may report. */
   let shownFormat: string | null = null
+  /** The open the model on screen came from, and whether its first frame has been drawn. */
+  let shownOpenId: number | null = null
+  let shownDrawn = false
+  /** A first frame reported before the open it belongs to was answered: passed on right after. */
+  let drawnEarly: number | null = null
+  const drawnWaiters: { openId: number | null; resolve(info: { openId: number }): void; reject(error: ControllerError): void }[] = []
   let warnedOfHeight = false
+  /** The options as a host last read them, for telling it what the reader changed. */
+  let knownOptions: ViewOptions | null = null
+  /** Options set before the instance ran, handed to it when it does. */
+  let earlyOptions: Partial<ViewerOptions> = {}
+  let startingOptions: ViewOptions = host.startingOptions ?? STARTING_OPTIONS
+  /** The surveys a host hid, each named once (never one inside another), and the marked station. */
+  const hidden = new Set<number>()
+  let indexedFor: ParsedCave | null = null
+  /** Which camera move is the latest: an earlier one still waiting for the camera is superseded. */
+  let moves = 0
+  const indexes = new WeakMap<ParsedCave, ModelIndex>()
 
   const alive = () => { if (destroyed) throw new ControllerError('destroyed') }
 
@@ -133,8 +180,8 @@ export function createController(host: ControllerHost): Controller {
       capabilities: CAPABILITIES,
       formats: FORMATS,
       languages: LANGUAGES,
-      shadings: [],
-      options: [],
+      shadings: SHADINGS,
+      options: HONOURED,
     })
     warnOfHeight()
     emit('ready', ready)
@@ -173,8 +220,113 @@ export function createController(host: ControllerHost): Controller {
     instance.open(open.openId, file)
   }
 
+  // ── the model on screen ────────────────────────────────────────────────────────
+
+  /** The model on screen with its index, or null. The host's hidden surveys and mark start afresh with each model. */
+  function shown(): { model: ShownModel; index: ModelIndex } | null {
+    const model = link.instance()?.model() ?? null
+    if (!model) return null
+    let index = indexes.get(model.cave)
+    if (!index) {
+      const format = FORMATS[model.format]
+      index = indexModel(model.cave, model.name, format?.stationRefs === true, format?.surveyTree === true)
+      indexes.set(model.cave, index)
+    }
+    if (indexedFor !== model.cave) {
+      indexedFor = model.cave
+      hidden.clear()
+    }
+    return { model, index }
+  }
+
+  function needModel() {
+    const now = shown()
+    if (!now) throw new ControllerError('no_model')
+    return now
+  }
+
+  /** A station a host named, on the model on screen. */
+  function stationOf(ref: StationRef) {
+    const now = shown()
+    if (!now) return null
+    return now.index.station(ref)
+  }
+
+  function sceneToFile(cave: ParsedCave, p: { x: number; y: number; z: number }) {
+    const c = cave.centerOffset
+    return { x: p.x + c.x, y: -p.z + c.y, z: p.y + c.z }
+  }
+
+  function poseOf(cave: ParsedCave, pose: ScenePose): CameraPose {
+    return { azimuth: pose.azimuth, polar: pose.polar, zoom: pose.zoom, target: sceneToFile(cave, pose.target), projection: pose.projection }
+  }
+
+  function settleDrawn(openId: number) {
+    shownDrawn = true
+    emit('drawn', { openId })
+    for (const waiter of drawnWaiters.splice(0)) waiter.resolve({ openId })
+  }
+
+  function endDrawnWaiters(code: 'superseded' | 'cancelled', keep: (openId: number | null) => boolean = () => false) {
+    for (let i = drawnWaiters.length - 1; i >= 0; i--) {
+      if (keep(drawnWaiters[i].openId)) continue
+      drawnWaiters.splice(i, 1)[0].reject(new ControllerError(code))
+    }
+  }
+
+  function modelShown(openId: number, format: string) {
+    shownFormat = format
+    shownOpenId = openId
+    shownDrawn = false
+    hidden.clear()
+    if (drawnEarly === openId) { drawnEarly = null; settleDrawn(openId) }
+  }
+
+  /** Hands the instance the surveys to hide: each hidden one with every survey inside it. */
+  function applyHidden(index: ModelIndex) {
+    const all = new Set<number>()
+    for (const survey of hidden) for (const inner of index.inside(survey)) all.add(inner)
+    link.instance()?.hide(all)
+  }
+
+  /** Waits until the camera of the model on screen is there to be moved: it comes a moment after `loaded`. */
+  function cameraFor(cave: ParsedCave, seq: number): Promise<CameraDriver> {
+    return new Promise((resolve, reject) => {
+      const look = () => {
+        if (destroyed) { reject(new ControllerError('destroyed')); return }
+        if (seq !== moves) { reject(new ControllerError('superseded')); return }
+        const instance = link.instance()
+        if (instance?.model()?.cave !== cave) { reject(new ControllerError('cancelled')); return }
+        const camera = instance.camera()
+        if (camera) resolve(camera)
+        else setTimeout(look, 50)
+      }
+      look()
+    })
+  }
+
+  /** Runs a camera move, answering its end in the controller's codes. */
+  async function moveCamera<T>(cave: ParsedCave, run: (camera: CameraDriver) => Promise<void>, answer: () => T): Promise<T> {
+    const seq = ++moves
+    const camera = await cameraFor(cave, seq)
+    try {
+      await run(camera)
+    } catch (error) {
+      if (error instanceof MoveEnded) throw new ControllerError(destroyed ? 'destroyed' : error.code)
+      throw new ControllerError('internal', error instanceof Error ? error.message : String(error))
+    }
+    return answer()
+  }
+
+  // ── what the instance reports ──────────────────────────────────────────────────
+
   link.reports = {
     attached() {
+      const instance = link.instance()
+      if (instance && Object.keys(earlyOptions).length > 0) {
+        instance.setOptions(earlyOptions)
+        earlyOptions = {}
+      }
       // `ready` never comes inside `mount()`, nor inside the task that started the instance.
       if (!ready) setTimeout(becomeReady, 0)
       else start()
@@ -183,16 +335,18 @@ export function createController(host: ControllerHost): Controller {
       const open = pending
       if (!open || open.openId !== openId) return
       pending = null
-      shownFormat = report.format
+      endDrawnWaiters('superseded', waiting => waiting === openId)
       const info = describe(openId, report)
       warnOfHeight()
       emit('loaded', info)
       open.resolve(info)
+      modelShown(openId, report.format)
     }),
     failed(openId, code, detail) {
       const open = pending
       if (!open || open.openId !== openId) return
       pending = null
+      endDrawnWaiters('superseded', waiting => waiting === null)
       open.reject(fail(code, detail, openId))
     },
     // The reader opened a model with the viewer's own controls (a host that asked for them): it
@@ -205,28 +359,91 @@ export function createController(host: ControllerHost): Controller {
       open.reject(new ControllerError('superseded'))
     },
     readerLoaded: report => afterRendering(() => {
-      shownFormat = report.format
-      emit('loaded', describe(++openIds, report))
+      const openId = ++openIds
+      emit('loaded', describe(openId, report))
+      modelShown(openId, report.format)
     }),
     readerFailed(code, detail) {
       fail(code, detail, ++openIds)
     },
     station(report: StationReport) {
-      // A name a host may store exists only where the format gives full station names.
-      const named = shownFormat !== null && FORMATS[shownFormat]?.stationRefs === true && report.path !== null
-      const pick: StationPick = {
-        ref: named ? report.path!.join('.') : null,
-        path: named ? [...report.path!] : null,
-        name: report.name,
-        x: report.x,
-        y: report.y,
-        z: report.z,
-        pointer: report.pointer,
-      }
-      if (named && report.qualifiedName !== undefined) pick.qualifiedName = report.qualifiedName
-      emit('station', pick)
+      const pick = pickOf(report)
+      if (pick) emit('station', pick)
     },
     problem: (code, detail) => afterRendering(() => { fail(code, detail) }),
+    progress(openId, phase, fraction) {
+      if (pending?.openId !== openId) return
+      emit('progress', fraction === undefined ? { openId, phase } : { openId, phase, fraction })
+    },
+    closed() {
+      const wasShown = shownOpenId !== null
+      shownFormat = null
+      shownOpenId = null
+      shownDrawn = false
+      drawnEarly = null
+      hidden.clear()
+      endDrawnWaiters('cancelled', waiting => waiting === null && pending !== null)
+      if (wasShown) emit('closed', {})
+    },
+    drawn(openId) {
+      const id = openId ?? shownOpenId
+      if (id === null) return
+      afterRendering(() => {
+        if (pending?.openId === id) { drawnEarly = id; return }
+        if (id === shownOpenId && !shownDrawn) settleDrawn(id)
+      })
+    },
+    leg(report) {
+      if (!refsShown() || !report.from?.path || !report.to?.path) return
+      const survey = report.survey ?? []
+      emit('leg', {
+        from: report.from.path.join('.'), to: report.to.path.join('.'),
+        fromPath: [...report.from.path], toPath: [...report.to.path],
+        survey: survey.join('.'), surveyPath: [...survey],
+        pointer: report.pointer,
+      })
+    },
+    entrance(report, label) {
+      if (!refsShown() || !report.path) return
+      emit('entrance', {
+        ref: report.path.join('.'), path: [...report.path], label,
+        x: report.x, y: report.y, z: report.z, pointer: report.pointer,
+      })
+    },
+    view(pose, reason) {
+      const now = shown()
+      if (now) emit('view', { pose: poseOf(now.model.cave, pose), reason })
+    },
+    options(options) {
+      const now = toViewOptions(options)
+      const before = knownOptions
+      knownOptions = now
+      // What changes as a model is read (a mesh shows no stations) is not the reader's doing.
+      if (!before || pending) return
+      const changed = changedOptions(before, now)
+      if (Object.keys(changed).length > 0) emit('options', { changed })
+    },
+    fullscreen(on, requested) {
+      emit('fullscreen', requested ? { on, requested: true } : { on })
+    },
+  }
+
+  const refsShown = () => shownFormat !== null && FORMATS[shownFormat]?.stationRefs === true
+
+  function pickOf(report: StationReport): StationPick {
+    // A name a host may store exists only where the format gives full station names.
+    const named = refsShown() && report.path !== null
+    const pick: StationPick = {
+      ref: named ? report.path!.join('.') : null,
+      path: named ? [...report.path!] : null,
+      name: report.name,
+      x: report.x,
+      y: report.y,
+      z: report.z,
+      pointer: report.pointer,
+    }
+    if (named && report.qualifiedName !== undefined) pick.qualifiedName = report.qualifiedName
+    return pick
   }
 
   if (!host.drawing) {
@@ -244,6 +461,16 @@ export function createController(host: ControllerHost): Controller {
     return promise
   }
 
+  /** A promise call: what it throws at once becomes its rejection. */
+  const later = <T>(run: () => Promise<T>): Promise<T> => {
+    if (destroyed) return Promise.reject(new ControllerError('destroyed'))
+    try {
+      return run()
+    } catch (error) {
+      return Promise.reject(error)
+    }
+  }
+
   /** A member this build does not have yet, answering at once. */
   const unsupported = (name: string) => (): never => {
     alive()
@@ -252,6 +479,28 @@ export function createController(host: ControllerHost): Controller {
   /** The same for a member that returns a promise. */
   const unsupportedLater = (name: string) => (): Promise<never> =>
     Promise.reject(new ControllerError(destroyed ? 'destroyed' : 'unsupported', destroyed ? undefined : `${name} is not in this build`))
+
+  const readAnimate = (options: unknown): boolean => {
+    if (options === undefined) return true
+    if (options === null || typeof options !== 'object') throw new ControllerError('invalid_argument', 'the options are an object')
+    const animate = (options as { animate?: unknown }).animate
+    if (animate !== undefined && typeof animate !== 'boolean') throw new ControllerError('invalid_argument', 'animate is true or false')
+    return animate !== false
+  }
+
+  /** The model on screen, for a call about its stations: one with no names a host may store cannot be asked. */
+  function namedModel() {
+    const now = needModel()
+    if (!refsShown()) throw new ControllerError('unsupported', 'this file gives its stations no names a host may store')
+    return now
+  }
+
+  const cloneNode = (node: SurveyNode): SurveyNode => ({ ...node, path: [...node.path], children: node.children.map(cloneNode) })
+
+  const readRefArgument = (ref: unknown): StationRef => {
+    if (typeof ref === 'string' || (Array.isArray(ref) && ref.every(part => typeof part === 'string'))) return ref as StationRef
+    throw new ControllerError('invalid_argument', 'a station or survey is named by its path: a text, or a list of texts')
+  }
 
   return {
     whenReady() {
@@ -295,15 +544,28 @@ export function createController(host: ControllerHost): Controller {
       const replaced = pending
       pending = null
       replaced?.reject(new ControllerError('superseded'))
+      if (replaced) endDrawnWaiters('superseded', waiting => waiting !== replaced.openId && waiting !== null)
       return quiet(new Promise<LoadedInfo>((resolve, reject) => {
         pending = { openId, file: new File([bytes as BlobPart], file.name), format, resolve, reject }
         start()
       }))
     },
 
+    whenDrawn() {
+      return later(() => {
+        if (shownOpenId !== null && shownDrawn && !pending) return Promise.resolve({ openId: shownOpenId })
+        const waitingFor = pending ? pending.openId : shownOpenId
+        if (waitingFor === null) return Promise.reject(new ControllerError('no_model'))
+        return quiet(new Promise<{ openId: number }>((resolve, reject) => {
+          drawnWaiters.push({ openId: pending ? null : waitingFor, resolve, reject })
+        }))
+      })
+    },
+
     setChrome(level: ChromeLevel) {
       alive()
-      link.update({ chrome: readChrome(level) })
+      const chrome = readChrome(level)
+      link.update(host.stationPopupGiven ? { chrome } : { chrome, stationPopup: chrome !== 'none' })
     },
 
     setLanguage(code: string) {
@@ -322,32 +584,258 @@ export function createController(host: ControllerHost): Controller {
       const open = pending
       pending = null
       open?.reject(new ControllerError('cancelled'))
+      endDrawnWaiters('cancelled')
       if (!ready && !readyFailure) rejectReady(new ControllerError('destroyed'))
       link.reports = {}
       listeners.clear()
       host.teardown()
     },
 
-    close: unsupported('close'),
-    getOptions: unsupported('getOptions'),
-    setOptions: unsupported('setOptions'),
-    setTheme: unsupported('setTheme'),
-    setView: unsupportedLater('setView'),
-    resetView: unsupportedLater('resetView'),
-    getCamera: unsupported('getCamera'),
-    setCamera: unsupported('setCamera'),
-    setFullscreen: unsupportedLater('setFullscreen'),
-    getSurveyTree: unsupported('getSurveyTree'),
-    getStations: unsupported('getStations'),
-    getStation: unsupported('getStation'),
-    resolveRef: unsupported('resolveRef'),
-    focusStation: unsupportedLater('focusStation'),
-    focusSurvey: unsupportedLater('focusSurvey'),
-    markStation: unsupported('markStation'),
-    clearMark: unsupported('clearMark'),
-    setSectionVisible: unsupported('setSectionVisible'),
-    showAllSections: unsupported('showAllSections'),
-    getHiddenSections: unsupported('getHiddenSections'),
+    // ── the model ──────────────────────────────────────────────────────────────
+
+    close() {
+      alive()
+      const open = pending
+      pending = null
+      open?.reject(new ControllerError('cancelled'))
+      endDrawnWaiters('cancelled')
+      link.instance()?.close()
+    },
+
+    getOptions() {
+      alive()
+      const instance = link.instance()
+      if (instance) return toViewOptions(instance.options())
+      return { ...startingOptions }
+    },
+
+    setOptions(options) {
+      alive()
+      const { change, ignored } = readViewOptions(options)
+      const patch = fromViewOptions(change)
+      const instance = link.instance()
+      if (instance) {
+        knownOptions = toViewOptions({ ...instance.options(), ...patch })
+        instance.setOptions(patch)
+      } else {
+        earlyOptions = { ...earlyOptions, ...patch }
+        startingOptions = { ...startingOptions, ...change }
+      }
+      return { ignored }
+    },
+
+    setTheme(theme) {
+      alive()
+      const next = readTheme(theme)
+      if (!sameTheme(next, link.getSettings().theme)) link.update({ theme: next })
+    },
+
+    // ── the camera ─────────────────────────────────────────────────────────────
+
+    setView(name, options) {
+      return later(() => {
+        const animate = readAnimate(options)
+        if (typeof name !== 'string' || !Object.prototype.hasOwnProperty.call(VIEWS, name)) {
+          throw new ControllerError('invalid_argument', `a view is one of ${Object.keys(VIEWS).join(', ')}`)
+        }
+        const { model } = needModel()
+        return quiet(moveCamera(model.cave, camera => camera.goToView(VIEWS[name], animate), () => undefined))
+      })
+    },
+
+    resetView(options) {
+      return later(() => {
+        const animate = readAnimate(options)
+        const { model } = needModel()
+        return quiet(moveCamera(model.cave, camera => camera.goToView('reset', animate), () => undefined))
+      })
+    },
+
+    getCamera() {
+      alive()
+      const now = shown()
+      const pose = now ? link.instance()?.camera()?.getPose() : null
+      return now && pose ? poseOf(now.model.cave, pose) : null
+    },
+
+    setCamera(pose) {
+      alive()
+      if (pose === null || typeof pose !== 'object') throw new ControllerError('invalid_argument', 'a camera pose is an object')
+      const number = (key: string, value: unknown, check: (n: number) => boolean = () => true) => {
+        if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value) || !check(value))) {
+          throw new ControllerError('invalid_argument', `the pose's ${key} is not a usable number`)
+        }
+      }
+      number('azimuth', pose.azimuth)
+      number('polar', pose.polar, n => n >= 0 && n <= Math.PI)
+      number('zoom', pose.zoom, n => n > 0)
+      if (pose.target !== undefined) {
+        if (pose.target === null || typeof pose.target !== 'object') throw new ControllerError('invalid_argument', "the pose's target is { x, y, z }")
+        for (const axis of ['x', 'y', 'z'] as const) number(`target.${axis}`, pose.target[axis])
+        if ([pose.target.x, pose.target.y, pose.target.z].some(v => v === undefined)) throw new ControllerError('invalid_argument', "the pose's target is { x, y, z }")
+      }
+      if (pose.projection !== undefined && pose.projection !== 'perspective' && pose.projection !== 'orthographic') {
+        throw new ControllerError('invalid_argument', "the pose's projection is 'perspective' or 'orthographic'")
+      }
+      const now = shown()
+      const instance = link.instance()
+      const camera = instance?.camera()
+      if (!now || !instance || !camera || !camera.getPose()) return false
+      moves++
+      if (pose.projection !== undefined) {
+        const patch = { cameraProjection: pose.projection }
+        knownOptions = toViewOptions({ ...instance.options(), ...patch })
+        instance.setOptions(patch)
+      }
+      const c = now.model.cave.centerOffset
+      const target = pose.target && { x: pose.target.x - c.x, y: pose.target.z - c.z, z: -(pose.target.y - c.y) }
+      return camera.setPose({
+        ...(pose.azimuth !== undefined ? { azimuth: pose.azimuth } : {}),
+        ...(pose.polar !== undefined ? { polar: pose.polar } : {}),
+        ...(pose.zoom !== undefined ? { zoom: pose.zoom } : {}),
+        ...(target ? { target } : {}),
+      })
+    },
+
+    setFullscreen(on) {
+      return later(() => {
+        if (typeof on !== 'boolean') throw new ControllerError('invalid_argument', 'setFullscreen takes true or false')
+        const mode = link.getSettings().fullscreen
+        if (mode === 'off') return Promise.resolve(false)
+        if (mode === 'host') {
+          emit('fullscreen', { on, requested: true })
+          return Promise.resolve(false)
+        }
+        const instance = link.instance()
+        return instance ? instance.fullscreen(on) : Promise.resolve(false)
+      })
+    },
+
+    // ── stations and surveys ───────────────────────────────────────────────────
+
+    getSurveyTree() {
+      alive()
+      const now = shown()
+      return now?.index.tree ? cloneNode(now.index.tree) : null
+    },
+
+    getStations() {
+      alive()
+      return shown()?.index.stations ?? []
+    },
+
+    getStation(ref) {
+      alive()
+      return stationOf(readRefArgument(ref))?.info ?? null
+    },
+
+    resolveRef(text) {
+      alive()
+      if (typeof text !== 'string') throw new ControllerError('invalid_argument', 'resolveRef takes a text')
+      return shown()?.index.resolve(text) ?? null
+    },
+
+    focusStation(ref, options) {
+      return later(() => {
+        const r = readRefArgument(ref)
+        if (options !== undefined && (options === null || typeof options !== 'object')) throw new ControllerError('invalid_argument', 'the options are an object')
+        const { mark, closeUp, span, animate } = options ?? {}
+        if (span !== undefined && !(typeof span === 'number' && Number.isFinite(span) && span > 0)) {
+          throw new ControllerError('invalid_argument', 'span is a number of metres above 0')
+        }
+        for (const [key, value] of [['mark', mark], ['closeUp', closeUp], ['animate', animate]] as const) {
+          if (value !== undefined && typeof value !== 'boolean') throw new ControllerError('invalid_argument', `${key} is true or false`)
+        }
+        const { model } = namedModel()
+        const found = stationOf(r)
+        if (!found) throw new ControllerError('not_found')
+        const instance = link.instance()!
+        if (mark !== false) instance.mark(found.index)
+        const label = model.cave.stationLabels[found.index]
+        const point = { x: label.pos.x, y: label.pos.z, z: -label.pos.y }
+        const reach = span ?? (closeUp ? CLOSE_UP_SPAN : null)
+        return quiet(moveCamera(model.cave, camera => camera.focusPoint(point, reach, animate !== false), () => found.info))
+      })
+    },
+
+    focusSurvey(ref, options) {
+      return later(() => {
+        const r = readRefArgument(ref)
+        const animate = readAnimate(options)
+        const { model, index } = namedModel()
+        const survey = index.survey(r)
+        if (survey === null) throw new ControllerError('not_found')
+        const node = cloneNode(index.surveyNode(survey))
+        const box = index.sceneBounds(survey)
+        if (!box) return Promise.resolve(node)
+        return quiet(moveCamera(model.cave, camera => camera.frameBox(box.min, box.max, animate), () => node))
+      })
+    },
+
+    markStation(ref) {
+      alive()
+      const found = stationOf(readRefArgument(ref))
+      if (!found || !refsShown()) return false
+      link.instance()?.mark(found.index)
+      return true
+    },
+
+    clearMark() {
+      alive()
+      link.instance()?.mark(null)
+    },
+
+    setSectionVisible(ref, visible) {
+      alive()
+      const r = readRefArgument(ref)
+      if (typeof visible !== 'boolean') throw new ControllerError('invalid_argument', 'visible is true or false')
+      const now = shown()
+      const survey = now && refsShown() ? now.index.survey(r) : null
+      if (!now || survey === null) return false
+      const { index } = now
+      const ancestors: number[] = []
+      for (let s = index.parentOf(survey); s >= 0; s = index.parentOf(s)) ancestors.unshift(s)
+      if (visible) {
+        // The surveys inside it are shown with it.
+        for (const inner of index.inside(survey)) hidden.delete(inner)
+        // A survey above it that is hidden stays hidden but for the way down to this one.
+        const hiddenAbove = ancestors.findIndex(s => hidden.has(s))
+        if (hiddenAbove >= 0) {
+          const way = [...ancestors.slice(hiddenAbove), survey]
+          for (let i = 0; i < way.length - 1; i++) {
+            hidden.delete(way[i])
+            for (const child of index.surveyNode(way[i]).children) {
+              const childIndex = index.survey(child.path)!
+              if (childIndex !== way[i + 1]) hidden.add(childIndex)
+            }
+          }
+        }
+      } else if (!ancestors.some(s => hidden.has(s))) {
+        for (const inner of index.inside(survey)) hidden.delete(inner)
+        hidden.add(survey)
+      }
+      applyHidden(index)
+      return true
+    },
+
+    showAllSections(ref) {
+      alive()
+      const now = shown()
+      if (ref === undefined) {
+        hidden.clear()
+        if (now) applyHidden(now.index)
+        return true
+      }
+      return this.setSectionVisible(ref, true)
+    },
+
+    getHiddenSections() {
+      alive()
+      const now = shown()
+      if (!now) return []
+      return Array.from(hidden).sort((a, b) => a - b).map(s => now.index.surveyPath(s))
+    },
+
     addLiveMarker: unsupported('addLiveMarker'),
     moveLiveMarker: unsupported('moveLiveMarker'),
     removeLiveMarker: unsupported('removeLiveMarker'),
@@ -375,3 +863,5 @@ export function createController(host: ControllerHost): Controller {
     getScreenPosition: unsupported('getScreenPosition'),
   }
 }
+
+export type { StationInfo }

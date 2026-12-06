@@ -7,8 +7,15 @@ self.onmessage = async (e: MessageEvent) => {
 
   try {
     let cave;
-    const progress = (msg: string) => {
-      self.postMessage({ type: 'progress', message: msg });
+    // A step of the reader is told at once; how far it has got, at most every tenth of a second.
+    let told = 0;
+    const progress = (msg: string, fraction?: number) => {
+      if (!msg) {
+        const now = performance.now();
+        if (now - told < 100) return;
+        told = now;
+      }
+      self.postMessage({ type: 'progress', message: msg, fraction });
     };
 
     if (ext === '.ply') {

@@ -13,6 +13,7 @@ import { isHosted } from '@shared/utils/hosted'
 import { getTextureBboxInDtmCrs } from '@shared/utils/surfaceBounds'
 import { 
   Stations, 
+  StationMark,
   StationLabels, 
   CaveLegs, 
   EntranceMarkers, 
@@ -29,7 +30,11 @@ import { EDLPass } from '../../v2/components/EDLPass'
 import { ProjectionController, calculateFitParams } from '@shared/components/ProjectionController'
 import { ViewGizmo } from '@shared/components/ViewGizmo'
 import { elevColor, normZ } from '@shared/utils/colorUtils'
-import type { ParsedCave, StationLabel, CaveSurface, Segment, ViewerCameraSnapshot, Vec3 } from '@shared/types'
+import { legPalette, legShadingOf } from '@shared/utils/legShading'
+import { HostCamera, type CameraLink } from '@shared/components/HostCamera'
+import type { EntranceClick } from '@shared/components/CaveSharedElements'
+import type { LegClick } from '@shared/components/SurveyPointPicker'
+import type { LegShading, ParsedCave, SectionMask, StationLabel, CaveSurface, Segment, ViewerCameraSnapshot, Vec3 } from '@shared/types'
 import type { SelStation } from '../../App'
 import type { ViewerOptions } from '@shared/types'
 
@@ -526,18 +531,17 @@ const CYL_UP = new THREE.Vector3(0, 1, 0)
 // ─── CaveLegs moved to shared ───
 
 // ─── Cave traverse — polygonový ťah (InstancedMesh rúrky s altitude farbami) ──
-const CaveTraverse = React.memo(({ cave, radius, showAltitude, isMoving, ...props }: { cave: ParsedCave; radius: number; showAltitude: boolean, isMoving: boolean, clippingPlanes: any[] }) => {
+const CaveTraverse = React.memo(({ cave, radius, shading, singleColor, hidden, isMoving, ...props }: { cave: ParsedCave; radius: number; shading: LegShading; singleColor?: string; hidden?: SectionMask | null, isMoving: boolean, clippingPlanes: any[] }) => {
   if (isMoving) return null 
   const caveLegs = useMemo(() => cave.segments.filter((s: Segment) => s.type === 'cave'), [cave])
-
-  const zRange = useMemo(() => {
-    let mn = Infinity, mx = -Infinity
-    for (const s of caveLegs) {
-      if (s.from.z < mn) mn = s.from.z; if (s.from.z > mx) mx = s.from.z
-      if (s.to.z   < mn) mn = s.to.z;   if (s.to.z   > mx) mx = s.to.z
-    }
-    return [mn, mx] as [number, number]
-  }, [caveLegs])
+  // Which of them are shown: a hidden survey's are left out of the tubes, not out of the colours.
+  const shownLegs = useMemo(() => {
+    if (!hidden) return null
+    const shown: boolean[] = []
+    cave.segments.forEach((s: Segment, i: number) => { if (s.type === 'cave') shown.push(!hidden.segments[i]) })
+    return shown
+  }, [cave, hidden])
+  const palette = useMemo(() => legPalette(cave, caveLegs, shading), [cave, caveLegs, shading])
 
   const cylGeo = useMemo(() => new THREE.CylinderGeometry(1, 1, 1, 8, 1, false), [])
   const [mesh, setMesh] = useState<THREE.InstancedMesh | null>(null)
@@ -551,9 +555,15 @@ const CaveTraverse = React.memo(({ cave, radius, showAltitude, isMoving, ...prop
     im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3)
 
     const dummy = new THREE.Object3D()
-    const [mnZ, mxZ] = zRange
+    const flat = new THREE.Color(singleColor ?? '#4fc3f7')
 
     caveLegs.forEach((seg: Segment, i: number) => {
+      if (shownLegs && !shownLegs[i]) {
+        dummy.scale.set(0, 0, 0)
+        dummy.updateMatrix()
+        im.setMatrixAt(i, dummy.matrix)
+        return
+      }
       const from = new THREE.Vector3(seg.from.x, seg.from.z, -seg.from.y)
       const to   = new THREE.Vector3(seg.to.x,   seg.to.z,  -seg.to.y)
       const len  = from.distanceTo(to)
@@ -574,12 +584,7 @@ const CaveTraverse = React.memo(({ cave, radius, showAltitude, isMoving, ...prop
       dummy.updateMatrix()
       im.setMatrixAt(i, dummy.matrix)
 
-      if (showAltitude) {
-        const midZ = (seg.from.z + seg.to.z) / 2
-        im.setColorAt(i, elevColor(normZ(midZ, mnZ, mxZ)))
-      } else {
-        im.setColorAt(i, new THREE.Color('#4fc3f7'))
-      }
+      im.setColorAt(i, palette ? palette.colorAt(i, 'mid') : flat)
     })
 
     mat.clippingPlanes = props.clippingPlanes
@@ -592,7 +597,7 @@ const CaveTraverse = React.memo(({ cave, radius, showAltitude, isMoving, ...prop
       im.dispose()
       mat.dispose()
     }
-  }, [caveLegs, zRange, cylGeo, radius, showAltitude, props.clippingPlanes])
+  }, [caveLegs, shownLegs, palette, singleColor, cylGeo, radius, props.clippingPlanes])
 
   useEffect(() => {
     return () => cylGeo.dispose()
@@ -1823,15 +1828,37 @@ interface Props {
   /** Whether the canvas keeps its pixels after a frame; read once, when the canvas is made. */
   preserveDrawingBuffer?: boolean
   onContextLost?: () => void
+  /** The highest pixel ratio the view is drawn at; read once, when the canvas is made. */
+  pixelRatioCap?: number
+  /** Which graphics processor the browser is asked for; read once, when the canvas is made. */
+  powerPreference?: WebGLPowerPreference
+  /** The legs, stations and scraps of hidden surveys. */
+  hidden?: SectionMask | null
+  /** A station marked by the code driving the viewer, by its place in the model's lists. */
+  markedStation?: number | null
+  /** Given where a click on a passage leg or an entrance marker is reported. */
+  onLegClick?: LegClick
+  onEntranceClick?: EntranceClick
+  /** Given where code driving the viewer reaches the camera. */
+  cameraLink?: CameraLink
 }
 
+/**
+ * The pixel ratio the view is drawn at: the screen's, above 1.5 only up to the cap, and 1 on an
+ * ordinary screen and for a large model, the cap below that lowering it further.
+ */
+export function drawingPixelRatio(screen: number, cap: number, largeModel: boolean): number {
+  if (largeModel) return Math.min(1, cap)
+  return Math.min(screen > 1.5 ? Math.max(1.5, Math.min(screen, cap)) : 1, cap)
+}
 
 // ─── EntranceMarkers moved to shared ───
 
 const CaveViewer3D = ({ 
   cave, options: o, onStationClick, onSurfaceClick, onBackgroundClick, onMoveStateChange, onCameraUpdate, 
   onProcessingStart, onProcessingEnd, onStatusChange, onTextureReady, onTextureDownloadInfo, manualConnection, placedCaver, fitTrigger, selectedStations, activeProfilePoints,
-  contourInterval, minorInterval, isMeasuringMode, lang = 'sk', preserveDrawingBuffer = true, onContextLost
+  contourInterval, minorInterval, isMeasuringMode, lang = 'sk', preserveDrawingBuffer = true, onContextLost,
+  pixelRatioCap = 1.5, powerPreference = 'high-performance', hidden = null, markedStation = null, onLegClick, onEntranceClick, cameraLink,
 }: Props) => {
   const [isMoving, setIsMoving] = useState(false)
   const [isFullyIdle, setIsFullyIdle] = useState(true)
@@ -1885,6 +1912,11 @@ const CaveViewer3D = ({
     const scrapCount = cave.scraps?.length || 0
     return legCount > 800 || stationCount > 800 || pointCount > 100000 || scrapCount > 80
   }, [cave])
+
+  // The scraps of a hidden survey are left out of the walls.
+  const scrapCave = useMemo(() => hidden && hidden.scraps.some(Boolean)
+    ? { ...cave, scraps: cave.scraps.filter((_: unknown, i: number) => !hidden.scraps[i]) }
+    : cave, [cave, hidden])
 
   const diag     = Math.sqrt(cave.bounds.size.x ** 2 + cave.bounds.size.y ** 2 + cave.bounds.size.z ** 2)
   const gridSize = Math.max(diag * 1.5, 200)
@@ -1947,12 +1979,12 @@ const CaveViewer3D = ({
       // page around it scrolls, and following that re-runs everything that depends on the size.
       resize={{ scroll: false }}
       frameloop={o.autoRotate || isMoving || !isFullyIdle ? 'always' : 'demand'}
-      dpr={isLargeModel ? 1.0 : (typeof window !== 'undefined' && window.devicePixelRatio > 1.5 ? 1.5 : 1)}
+      dpr={drawingPixelRatio(typeof window !== 'undefined' ? window.devicePixelRatio : 1, pixelRatioCap, isLargeModel)}
       gl={{ 
         antialias: !isLargeModel, 
         alpha: false, 
         preserveDrawingBuffer, 
-        powerPreference: 'high-performance',
+        powerPreference,
         localClippingEnabled: true // Aktivácia rezov
       }}
       raycaster={{ params: { Points: { threshold: 0.1 } } } as any}
@@ -2010,7 +2042,7 @@ const CaveViewer3D = ({
       ]}>
         {/* ── Entrances ── */}
         <group visible={isFullyIdle || !isLargeModel}>
-          <EntranceMarkers cave={cave} options={o} />
+          <EntranceMarkers cave={cave} options={o} hidden={hidden} onEntranceClick={onEntranceClick} />
         </group>
         
         {/* ── Jaskyniar (Mierka) ── */}
@@ -2023,9 +2055,9 @@ const CaveViewer3D = ({
         )}
 
         {/* ── Cave scraps ── */}
-        {(o.showScraps || o.accurateScraps || o.scrapsWireframe) && cave.scraps?.length > 0 && (
+        {(o.showScraps || o.accurateScraps || o.scrapsWireframe) && scrapCave.scraps?.length > 0 && (
           <Scraps
-            cave={cave} opacity={o.scrapsOpacity}
+            cave={scrapCave} opacity={o.scrapsOpacity}
             // Ak beží Surface Nets, vypneme "Solid" v tomto komponente, aby sa neprekrývali
             showSolid={o.showScraps && o.scrapsSolid && !o.useSurfaceNet}
             showWire={o.scrapsWireframe}
@@ -2083,7 +2115,9 @@ const CaveViewer3D = ({
           <CaveTraverse 
             cave={cave} 
             radius={o.traverseRadius} 
-            showAltitude={o.traverseAltitude} 
+            shading={legShadingOf(o)}
+            singleColor={o.colorTraverseTube}
+            hidden={hidden}
             isMoving={!isFullyIdle} 
             clippingPlanes={caveClippingPlanes}
           />
@@ -2093,7 +2127,7 @@ const CaveViewer3D = ({
         <CaveLegs 
           cave={cave} 
           showSplay={o.showSplay} 
-          showAltitude={o.traverseAltitude} 
+          hidden={hidden}
           options={o} 
           clippingPlanes={compositeClippingPlanes}
           isMoving={!isFullyIdle}
@@ -2101,13 +2135,14 @@ const CaveViewer3D = ({
         />
 
         {/* ── Station dots & labels & clickable targets ── */}
-        <Stations cave={cave} options={o} />
-        <SurveyPointPicker cave={cave} options={o} onStationClick={onStationClick} />
+        <Stations cave={cave} options={o} hidden={hidden} />
+        <SurveyPointPicker cave={cave} options={o} onStationClick={onStationClick} onLegClick={onLegClick} hidden={hidden} />
         <group visible={isFullyIdle}>
           {(o.showStationNames || o.showStationAlt) && (
-            <StationLabels cave={cave} showNames={o.showStationNames} showAltitudes={o.showStationAlt} options={o} />
+            <StationLabels cave={cave} showNames={o.showStationNames} showAltitudes={o.showStationAlt} options={o} hidden={hidden} />
           )}
         </group>
+        {markedStation !== null && <StationMark cave={cave} station={markedStation} />}
 
         {isMeasuringMode
           ? <MeasurementOverlay stations={selectedStations ?? []} />
@@ -2128,7 +2163,8 @@ const CaveViewer3D = ({
       <AutoFit cave={cave} trigger={fitTrigger} />
  
       {/* ── Kompas / Gizmo v rohu ── */}
-      <ViewGizmo />
+      <ViewGizmo visible={o.showHud !== false} />
+      {cameraLink && <HostCamera cave={cave} link={cameraLink} />}
 
       <DynamicGrid options={o} cameraData={camData} />
       {o.showBoundingBox && <BoundingBox cave={cave} show={o.showBoundingBox} options={o} />}

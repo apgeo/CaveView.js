@@ -87,6 +87,13 @@ export interface StationLabel {
   gps?: { lat: number; lon: number; zone?: number; epsg?: string } | null
 }
 
+/** What a hidden survey takes off the screen: 1 for each leg, station and scrap that is hidden. */
+export interface SectionMask {
+  segments: Uint8Array
+  stations: Uint8Array
+  scraps: Uint8Array
+}
+
 /** Calibration matrix that maps DTM grid (col i, row j) → world X/Y */
 export interface Calibration {
   xOrigin: number; yOrigin: number
@@ -269,6 +276,8 @@ export interface ViewerOptions {
   showHud?:            boolean
   /** The size of the station labels, as a multiple of their usual size. */
   stationLabelScale?:  number
+  /** Whether only the entrances the file itself flags are marked (not also stations named like one). */
+  entrancesFromFile?:  boolean
   // Terrain surface
   showSurfaceMesh:     boolean
   showSurfaceMeshWire: boolean

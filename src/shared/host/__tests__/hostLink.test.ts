@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ParsedCave, StationLabel } from '@shared/types'
-import { HostLink, LoadFailure } from '../hostLink'
+import { HostLink, hostSettings, LoadFailure } from '../hostLink'
+import { stubInstance } from './stubInstance'
 import { describeModel, describeStation, modelLayers } from '../modelReport'
 
-const settings = { chrome: 'none', language: 'en', fileControls: false, preserveDrawingBuffer: false } as const
+const settings = hostSettings({ chrome: 'none', language: 'en', fileControls: false, preserveDrawingBuffer: false })
 
 describe('the link between an instance and the code that mounted it', () => {
   it('tells its listeners of a setting that changed, and of nothing when none did', () => {
@@ -27,8 +28,8 @@ describe('the link between an instance and the code that mounted it', () => {
     const attached = vi.fn()
     link.reports = { attached }
     expect(link.instance()).toBeNull()
-    const first = { open: vi.fn(), resize: vi.fn() }
-    const second = { open: vi.fn(), resize: vi.fn() }
+    const first = stubInstance()
+    const second = stubInstance()
     const withdrawFirst = link.attach(first)
     expect(link.instance()).toBe(first)
     link.attach(second)
@@ -66,9 +67,11 @@ describe('what an instance reports of a model', () => {
     expect(modelLayers(cave({}))).toEqual([])
     expect(modelLayers(cave({
       segments: [{ from: at, to: at, type: 'cave' }, { from: at, to: at, type: 'splay' }, { from: at, to: at, type: 'surface' }],
-      stationLabels: [label('1'), label('2', { isEntrance: true })],
+      stationLabels: [label('1'), label('2', { isEntrance: true, fileEntrance: true })],
       scrapCount: 3, hasSurface: true,
     }))).toEqual(['legs', 'splays', 'surfaceLegs', 'stations', 'stationLabels', 'entrances', 'walls', 'scraps', 'terrain'])
+    // An entrance only guessed from a station's name is not one a host is told of.
+    expect(modelLayers(cave({ stationLabels: [label('vchod', { isEntrance: true })] }))).toEqual(['stations', 'stationLabels'])
     // Legs alone make no walls; legs with passage dimensions do.
     expect(modelLayers(cave({ segments: [{ from: at, to: at, type: 'cave' }] }))).toEqual(['legs'])
     expect(modelLayers(cave({ segments: [{ from: at, to: at, type: 'cave', fromLrud: { l: 1, r: 1, u: 1, d: 1 } as never }] }))).toEqual(['legs', 'walls'])

@@ -25,7 +25,7 @@ interface StationMeta {
 
 // ─── LOX Parser ────────────────────────────────────────────────────────────────
 
-export function parseLox(buffer: ArrayBuffer, onProgress?: (msg: string) => void): ParsedCave {
+export function parseLox(buffer: ArrayBuffer, onProgress?: (msg: string, fraction?: number) => void): ParsedCave {
   const f       = new DataView(buffer)
   const bytes   = new Uint8Array(buffer)
   const l       = buffer.byteLength
@@ -73,6 +73,8 @@ export function parseLox(buffer: ArrayBuffer, onProgress?: (msg: string) => void
     chunkDataStart = pos + m_totalRecSize   // out-of-line area for this chunk
 
     for (let i = 0; i < m_recCount; i++) {
+      // How far through the file the reader is, now and then: an empty message carries only that.
+      if (onProgress && (i & 4095) === 4095) onProgress('', pos / l)
       switch (m_type) {
         case 1: readSurvey();     break
         case 2: readStation();    break
@@ -400,7 +402,7 @@ function dottedSurveys() {
   return { records, add }
 }
 
-export function parseSvx(buffer: ArrayBuffer, onProgress?: (msg: string) => void): ParsedCave {
+export function parseSvx(buffer: ArrayBuffer, onProgress?: (msg: string, fraction?: number) => void): ParsedCave {
   const data    = new Uint8Array(buffer)
   const dv      = new DataView(buffer)
   const decoder = new TextDecoder()
@@ -544,7 +546,9 @@ export function parseSvx(buffer: ArrayBuffer, onProgress?: (msg: string) => void
   // A v8 0x00 sets the normal style the first time it is met and ends the file once it is set.
   let style = -1
 
+  let itemCount = 0
   items: while (pos < data.length) {
+    if (onProgress && (++itemCount & 16383) === 0) onProgress('', pos / data.length)
     const opt = u8()
 
     if (version >= 8) {

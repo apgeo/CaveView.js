@@ -1,5 +1,5 @@
-import type { ParsedCave, StationLabel } from '@shared/types'
-import type { LoadedReport, StationReport } from './hostLink'
+import type { ParsedCave, Segment, StationLabel } from '@shared/types'
+import type { LegReport, LoadedReport, StationReport } from './hostLink'
 
 // What an instance tells the code driving it about a model and about a clicked station, worked
 // out from what the readers produced.
@@ -16,7 +16,8 @@ export function modelLayers(cave: ParsedCave): string[] {
   if (has('splay')) layers.push('splays')
   if (has('surface')) layers.push('surfaceLegs')
   if (named) layers.push('stations', 'stationLabels')
-  if (cave.stationLabels.some(label => label.isEntrance)) layers.push('entrances')
+  // A host is told of the entrances the file flags, the ones a hosted viewer marks.
+  if (cave.stationLabels.some(label => label.fileEntrance)) layers.push('entrances')
   // Passage walls are built from the survey itself: from passage dimensions or from splays.
   if (cave.segments.some(segment => segment.fromLrud || segment.toLrud) || has('splay')) layers.push('walls')
   if (cave.scrapCount > 0) layers.push('scraps')
@@ -53,6 +54,23 @@ export function describeStation(label: StationLabel, position: { x: number; y: n
     x: position.x,
     y: position.y,
     z: position.z,
+    pointer: POINTERS.find(kind => kind === pointer) ?? 'mouse',
+  }
+}
+
+/** A clicked passage leg: the stations at its ends, in the file's own coordinates, and its survey. */
+export function describeLeg(cave: ParsedCave, segment: Segment, pointer?: string): LegReport {
+  const end = (index: number | undefined): StationReport | null => {
+    const label = index === undefined ? undefined : cave.stationLabels[index]
+    if (!label || !label.name) return null
+    const c = cave.centerOffset
+    return describeStation(label, { x: label.pos.x + c.x, y: label.pos.y + c.y, z: label.pos.z + c.z }, pointer)
+  }
+  const survey = segment.survey === undefined ? undefined : cave.surveys?.[segment.survey]
+  return {
+    from: end(segment.fromStation),
+    to: end(segment.toStation),
+    survey: survey ? [...survey.path] : null,
     pointer: POINTERS.find(kind => kind === pointer) ?? 'mouse',
   }
 }

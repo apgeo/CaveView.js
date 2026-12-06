@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HostLink, type InstanceHandle, type LoadedReport } from '@shared/host/hostLink'
+import { HostLink, hostSettings, type InstanceHandle, type LoadedReport } from '@shared/host/hostLink'
+import { stubInstance } from '@shared/host/__tests__/stubInstance'
 import { API_VERSION, ControllerError, type ErrorInfo } from '../api'
 import { createController, readChrome, readLanguage } from '../controller'
 
@@ -11,11 +12,11 @@ const report = (name: string, format: string): LoadedReport => ({
 })
 
 function setUp(options: { drawing?: boolean; attach?: boolean } = {}) {
-  const link = new HostLink({ chrome: 'none', language: 'en', fileControls: false, preserveDrawingBuffer: false })
+  const link = new HostLink(hostSettings({ chrome: 'none', language: 'en', fileControls: false, preserveDrawingBuffer: false }))
   const element = document.createElement('div')
   const teardown = vi.fn()
   const opened: { openId: number; file: File }[] = []
-  const handle: InstanceHandle = { open: (openId, file) => { opened.push({ openId, file }) }, resize: vi.fn() }
+  const handle: InstanceHandle = stubInstance({ open: (openId, file) => { opened.push({ openId, file }) } })
   const controller = createController({ link, element, drawing: options.drawing ?? true, version: '1.2.3', teardown })
   const errors: ErrorInfo[] = []
   controller.on('error', event => errors.push(event))
@@ -41,7 +42,16 @@ describe('ready', () => {
     expect(heard).toHaveBeenCalledTimes(1)
     const info = heard.mock.calls[0][0]
     expect(info).toMatchObject({ api: API_VERSION, viewer: 'dankez-caveview', version: '1.2.3' })
-    expect(info.capabilities).toEqual(['open', 'chrome.full', 'chrome.none', 'language', 'stationPick'])
+    expect(info.capabilities).toEqual([
+      'open', 'chrome.full', 'chrome.none', 'language', 'stationPick',
+      'chrome.compact', 'close', 'progress', 'drawn', 'options', 'theme', 'views', 'camera', 'fullscreen',
+      'surveyTree', 'stationList', 'resolveRef', 'focus', 'mark', 'sections', 'legPick', 'entrancePick',
+    ])
+    expect(info.shadings).toEqual(['single', 'height', 'depth', 'survey', 'length', 'inclination'])
+    expect(info.options).toEqual([
+      'legs', 'splays', 'surfaceLegs', 'stations', 'stationLabels', 'entrances', 'walls', 'scraps', 'box', 'grid', 'hud',
+      'shading', 'projection', 'autoRotate', 'autoRotateSpeed', 'stationLabelScale',
+    ])
     expect(info.formats['.lox']).toEqual({ stations: true, stationRefs: true, surveyTree: true })
     expect(info.formats['.3d']).toEqual({ stations: true, stationRefs: true, surveyTree: true })
     expect(info.formats['.plt']).toEqual({ stations: true, stationRefs: false, surveyTree: false })
@@ -319,12 +329,22 @@ describe('chrome and language', () => {
     expect(() => readLanguage(5)).toThrowError(expect.objectContaining({ code: 'invalid_argument' }))
   })
 
-  it('the compact interface is not in this build, and anything else is no level at all', () => {
+  it('takes the compact interface, and anything else is no level at all', () => {
     const { controller, link } = setUp()
-    expect(() => controller.setChrome('compact')).toThrowError(expect.objectContaining({ code: 'unsupported' }))
     expect(() => controller.setChrome('tiny' as never)).toThrowError(expect.objectContaining({ code: 'invalid_argument' }))
     expect(link.getSettings().chrome).toBe('none')
+    controller.setChrome('compact')
+    expect(link.getSettings().chrome).toBe('compact')
     expect(readChrome('full')).toBe('full')
+  })
+
+  it('opens the station card with the interface, unless the host named stationPopup itself', () => {
+    const { controller, link } = setUp()
+    expect(link.getSettings().stationPopup).toBe(false)
+    controller.setChrome('compact')
+    expect(link.getSettings().stationPopup).toBe(true)
+    controller.setChrome('none')
+    expect(link.getSettings().stationPopup).toBe(false)
   })
 })
 
@@ -339,10 +359,9 @@ describe('resize', () => {
 })
 
 describe('members this build does not have yet', () => {
-  const later = ['setView', 'resetView', 'setFullscreen', 'focusStation', 'focusSurvey', 'openMany'] as const
+  const later = ['openMany'] as const
   const atOnce = [
-    'close', 'getOptions', 'setOptions', 'setTheme', 'getCamera', 'setCamera', 'getSurveyTree', 'getStations', 'getStation',
-    'resolveRef', 'markStation', 'clearMark', 'setSectionVisible', 'showAllSections', 'getHiddenSections', 'addLiveMarker',
+    'addLiveMarker',
     'moveLiveMarker', 'removeLiveMarker', 'clearLiveMarkers', 'getLiveMarkers', 'setLiveMarkerClusterLabel', 'addTrail',
     'updateTrail', 'setTrailProgress', 'removeTrail', 'clearTrails', 'getTrails', 'setStationMedia', 'setStationMediaSource',
     'clearStationMedia', 'setStationMediaMarkers', 'getSectionBounds', 'getSectionColor', 'beginCapture', 'captureFrame',
@@ -355,7 +374,12 @@ describe('members this build does not have yet', () => {
     for (const name of atOnce) expect(() => members[name](), name).toThrowError(expect.objectContaining({ code: 'unsupported' }))
     for (const name of later) expect(await code(members[name]() as Promise<unknown>), name).toBe('unsupported')
     // Nothing of the interface is left without an answer of one of the two kinds.
-    const first = ['whenReady', 'getCapabilities', 'on', 'open', 'setChrome', 'setLanguage', 'resize', 'destroy']
+    const first = [
+      'whenReady', 'getCapabilities', 'on', 'open', 'setChrome', 'setLanguage', 'resize', 'destroy',
+      'whenDrawn', 'close', 'getOptions', 'setOptions', 'setTheme', 'setView', 'resetView', 'getCamera', 'setCamera', 'setFullscreen',
+      'getSurveyTree', 'getStations', 'getStation', 'resolveRef', 'focusStation', 'focusSurvey', 'markStation', 'clearMark',
+      'setSectionVisible', 'showAllSections', 'getHiddenSections',
+    ]
     expect(Object.keys(controller).sort()).toEqual([...first, ...atOnce, ...later].sort())
   })
 })
@@ -404,14 +428,14 @@ describe('destroy', () => {
 
 describe('a mount element without a height', () => {
   it('is warned of once, when the element is displayed and has a width', async () => {
-    const link = new HostLink({ chrome: 'none', language: 'en', fileControls: false, preserveDrawingBuffer: false })
+    const link = new HostLink(hostSettings({ chrome: 'none', language: 'en', fileControls: false, preserveDrawingBuffer: false }))
     const element = document.createElement('div')
     Object.defineProperty(element, 'clientWidth', { get: () => 400 })
     Object.defineProperty(element, 'clientHeight', { get: () => 0 })
     element.getClientRects = () => [{}] as unknown as DOMRectList
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const controller = createController({ link, element, drawing: true, version: '1', teardown: () => {} })
-    link.attach({ open: () => {}, resize: () => {} })
+    link.attach(stubInstance())
     vi.runAllTimers()
     expect(warn).toHaveBeenCalledTimes(1)
     const open = controller.open(lox())
@@ -423,13 +447,13 @@ describe('a mount element without a height', () => {
   it('is not warned of while the element is not displayed, or has a height', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     for (const [rects, height] of [[0, 0], [1, 300]] as const) {
-      const link = new HostLink({ chrome: 'none', language: 'en', fileControls: false, preserveDrawingBuffer: false })
+      const link = new HostLink(hostSettings({ chrome: 'none', language: 'en', fileControls: false, preserveDrawingBuffer: false }))
       const element = document.createElement('div')
       Object.defineProperty(element, 'clientWidth', { get: () => 400 })
       Object.defineProperty(element, 'clientHeight', { get: () => height })
       element.getClientRects = () => Array.from({ length: rects }, () => ({})) as unknown as DOMRectList
       createController({ link, element, drawing: true, version: '1', teardown: () => {} })
-      link.attach({ open: () => {}, resize: () => {} })
+      link.attach(stubInstance())
       vi.runAllTimers()
     }
     expect(warn).not.toHaveBeenCalled()

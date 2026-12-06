@@ -1,50 +1,21 @@
-import React, { useMemo, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useThree, useFrame } from '@react-three/fiber';
 import { Html, Text, Line } from '@react-three/drei';
-import type { ParsedCave, ViewerOptions, StationLabel, Segment, Scrap } from '@shared/types';
+import type { ParsedCave, ViewerOptions, StationLabel, Segment, Scrap, SectionMask } from '@shared/types';
 import { isHosted } from '@shared/utils/hosted';
+import { legPalette, legShadingOf } from '@shared/utils/legShading';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const CYL_UP = new THREE.Vector3(0, 1, 0);
 
-const ELEV_STOPS: [number, [number, number, number]][] = [
-  [0.00, [0.08, 0.18, 0.65]],
-  [0.18, [0.10, 0.48, 0.85]],
-  [0.35, [0.12, 0.78, 0.72]],
-  [0.50, [0.18, 0.87, 0.38]],
-  [0.65, [0.80, 0.94, 0.10]],
-  [0.80, [0.97, 0.60, 0.05]],
-  [1.00, [0.88, 0.10, 0.10]],
-];
-
-function elevColor(t: number): THREE.Color {
-  const clampedT = Math.max(0, Math.min(1, t));
-  for (let i = 0; i < ELEV_STOPS.length - 1; i++) {
-    const [t0, c0] = ELEV_STOPS[i];
-    const [t1, c1] = ELEV_STOPS[i + 1];
-    if (clampedT >= t0 && clampedT <= t1) {
-      const f = (clampedT - t0) / (t1 - t0);
-      return new THREE.Color(
-        c0[0] + f * (c1[0] - c0[0]),
-        c0[1] + f * (c1[1] - c0[1]),
-        c0[2] + f * (c1[2] - c0[2]),
-      );
-    }
-  }
-  return new THREE.Color(0.88, 0.10, 0.10);
-}
-
-function normZ(z: number, minZ: number, maxZ: number): number {
-  return maxZ === minZ ? 0.5 : Math.max(0, Math.min(1, (z - minZ) / (maxZ - minZ)));
-}
-
 // ─── Components ───────────────────────────────────────────────────────────────
 
-export const Stations = React.memo(({ cave, options: o }: { cave: ParsedCave, options: ViewerOptions }) => {
+export const Stations = React.memo(({ cave, options: o, hidden }: { cave: ParsedCave, options: ViewerOptions, hidden?: SectionMask | null }) => {
   const geos = useMemo(() => {
     let numPoly = 0, numSplay = 0;
     for (let i = 0; i < cave.stations.length; i++) {
+      if (hidden?.stations[i]) continue;
       const lbl = cave.stationLabels?.[i];
       if (lbl && lbl.name !== '') numPoly++;
       else numSplay++;
@@ -55,6 +26,7 @@ export const Stations = React.memo(({ cave, options: o }: { cave: ParsedCave, op
     let idxP = 0, idxS = 0;
 
     for (let i = 0; i < cave.stations.length; i++) {
+      if (hidden?.stations[i]) continue;
       const s = cave.stations[i];
       const lbl = cave.stationLabels?.[i];
       if (lbl && lbl.name !== '') {
@@ -67,11 +39,11 @@ export const Stations = React.memo(({ cave, options: o }: { cave: ParsedCave, op
     gP.setAttribute('position', new THREE.BufferAttribute(pP, 3));
     const gS = new THREE.BufferGeometry();
     gS.setAttribute('position', new THREE.BufferAttribute(pS, 3));
-    const fixedPositions = cave.stationLabels.filter(label => label.isFixed).flatMap(label => [label.pos.x, label.pos.z, -label.pos.y])
+    const fixedPositions = cave.stationLabels.filter((label, i) => label.isFixed && !hidden?.stations[i]).flatMap(label => [label.pos.x, label.pos.z, -label.pos.y])
     const fixedGeo = new THREE.BufferGeometry()
     fixedGeo.setAttribute('position', new THREE.Float32BufferAttribute(fixedPositions, 3))
     return { polyGeo: gP, splayGeo: gS, fixedGeo };
-  }, [cave]);
+  }, [cave, hidden]);
 
   useEffect(() => {
     return () => {
@@ -102,13 +74,15 @@ export const Stations = React.memo(({ cave, options: o }: { cave: ParsedCave, op
   );
 });
 
-export const StationLabels = React.memo(({ cave, showNames, showAltitudes, options: o }: { cave: ParsedCave; showNames: boolean; showAltitudes: boolean, options: ViewerOptions }) => {
+export const StationLabels = React.memo(({ cave, showNames, showAltitudes, options: o, hidden }: { cave: ParsedCave; showNames: boolean; showAltitudes: boolean, options: ViewerOptions, hidden?: SectionMask | null }) => {
   if (!showNames && !showAltitudes) return null;
   if (!cave.stationLabels?.length) return null;
-  const maxLabels = cave.stationLabels.length > 500 ? 50 : 100;
-  const labels = cave.stationLabels.length > maxLabels
-    ? cave.stationLabels.filter((_: any, i: number) => i % Math.ceil(cave.stationLabels.length / maxLabels) === 0)
-    : cave.stationLabels;
+  const shown = hidden ? cave.stationLabels.filter((_: StationLabel, i: number) => !hidden.stations[i]) : cave.stationLabels;
+  const maxLabels = shown.length > 500 ? 50 : 100;
+  const labels = shown.length > maxLabels
+    ? shown.filter((_: any, i: number) => i % Math.ceil(shown.length / maxLabels) === 0)
+    : shown;
+  const scale = o.stationLabelScale ?? 1;
 
   const baseAlt = cave.stationLabels?.[0]?.altitude ?? (cave.stations?.[0] ? (cave.stations[0].z + (cave.centerOffset?.z || 0)) : 0);
   const isRel = o.altitudeMode === 'relative';
@@ -123,7 +97,7 @@ export const StationLabels = React.memo(({ cave, showNames, showAltitudes, optio
             style={{ pointerEvents: 'none', whiteSpace: 'nowrap' }} occlude={false}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', userSelect: 'none' }}>
               {showNames && sl.name !== '' && (
-                <span style={{ fontSize: '9px', fontFamily: '"LochViewer Inter", monospace', color: o.colorStationNames, fontWeight: 600, textShadow: '0 0 3px #000,0 0 6px #000', lineHeight: 1.2 }}>
+                <span style={{ fontSize: `${9 * scale}px`, fontFamily: '"LochViewer Inter", monospace', color: o.colorStationNames, fontWeight: 600, textShadow: '0 0 3px #000,0 0 6px #000', lineHeight: 1.2 }}>
                   {o.stationLabelMode === 'gps' && !__LV_LIBRARY__ && !isHosted()
                     ? sl.gps ? `${sl.gps.lat.toFixed(6)}, ${sl.gps.lon.toFixed(6)}` : '—'
                     : o.stationLabelMode === 'short' ? sl.name.split('@')[0].split('.').pop()
@@ -131,7 +105,7 @@ export const StationLabels = React.memo(({ cave, showNames, showAltitudes, optio
                 </span>
               )}
               {showAltitudes && sl.name !== '' && (
-                <span style={{ fontSize: '8px', fontFamily: '"LochViewer Inter", monospace', color: o.colorStationAlt, textShadow: '0 0 3px #000,0 0 5px #000', lineHeight: 1.2 }}>
+                <span style={{ fontSize: `${8 * scale}px`, fontFamily: '"LochViewer Inter", monospace', color: o.colorStationAlt, textShadow: '0 0 3px #000,0 0 5px #000', lineHeight: 1.2 }}>
                   {sign}{displayAlt.toFixed(1)} m{isRel ? ' (rel)' : ''}
                 </span>
               )}
@@ -143,53 +117,60 @@ export const StationLabels = React.memo(({ cave, showNames, showAltitudes, optio
   );
 });
 
-export const CaveLegs = React.memo(({ cave, showSplay, showAltitude, options: o, clippingPlanes, isMoving, isLargeModel }: { cave: ParsedCave; showSplay: boolean; showAltitude: boolean, options: ViewerOptions, clippingPlanes?: THREE.Plane[], isMoving?: boolean, isLargeModel?: boolean }) => {
-  const caveLegs = useMemo(() => cave.segments.filter((s: Segment) => s.type === 'cave'), [cave]);
-  const splayLegs = useMemo(() => cave.segments.filter((s: Segment) => s.type === 'splay'), [cave]);
-  
-  const zRange = useMemo(() => {
-    let mn = Infinity, mx = -Infinity;
-    for (const s of caveLegs) {
-      if (s.from.z < mn) mn = s.from.z; if (s.from.z > mx) mx = s.from.z;
-      if (s.to.z < mn) mn = s.to.z; if (s.to.z > mx) mx = s.to.z;
-    }
-    return [mn, mx] as [number, number];
-  }, [caveLegs]);
+export const CaveLegs = React.memo(({ cave, showSplay, options: o, clippingPlanes, isMoving, isLargeModel, hidden }: { cave: ParsedCave; showSplay: boolean; options: ViewerOptions, clippingPlanes?: THREE.Plane[], isMoving?: boolean, isLargeModel?: boolean, hidden?: SectionMask | null }) => {
+  // The colours are worked out over every passage leg, so hiding a survey leaves the others' alone.
+  const allCaveLegs = useMemo(() => cave.segments.filter((s: Segment) => s.type === 'cave'), [cave]);
+  const shading = legShadingOf(o);
+  const palette = useMemo(() => legPalette(cave, allCaveLegs, shading), [cave, allCaveLegs, shading]);
+  const shown = useCallback((s: Segment, i: number) => !hidden?.segments[i], [hidden]);
+  const caveLegs = useMemo(() => {
+    const out: { seg: Segment; leg: number }[] = [];
+    let leg = 0;
+    cave.segments.forEach((s: Segment, i: number) => {
+      if (s.type !== 'cave') return;
+      if (shown(s, i)) out.push({ seg: s, leg });
+      leg++;
+    });
+    return out;
+  }, [cave, shown]);
+  const splayLegs = useMemo(() => cave.segments.filter((s: Segment, i: number) => s.type === 'splay' && shown(s, i)), [cave, shown]);
+  const surfaceLegs = useMemo(() => cave.segments.filter((s: Segment, i: number) => s.type === 'surface' && shown(s, i)), [cave, shown]);
 
   const points = useMemo(() => {
     const pts: number[] = [];
     const colors: number[] = [];
-    const [mnZ, mxZ] = zRange;
 
-    caveLegs.forEach(seg => {
+    caveLegs.forEach(({ seg, leg }) => {
       pts.push(seg.from.x, seg.from.z, -seg.from.y);
       pts.push(seg.to.x, seg.to.z, -seg.to.y);
       
-      if (showAltitude) {
-        const c1 = elevColor(normZ(seg.from.z, mnZ, mxZ));
-        const c2 = elevColor(normZ(seg.to.z, mnZ, mxZ));
+      if (palette) {
+        const c1 = palette.colorAt(leg, 0);
+        const c2 = palette.colorAt(leg, 1);
         colors.push(c1.r, c1.g, c1.b, c2.r, c2.g, c2.b);
       }
     });
     
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-    if (showAltitude) {
+    if (palette) {
       geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     }
     return geo;
-  }, [caveLegs, zRange, showAltitude]);
+  }, [caveLegs, palette]);
 
-  const splayPoints = useMemo(() => {
+  const lineGeometry = (legs: Segment[]) => {
     const pts: number[] = [];
-    splayLegs.forEach(seg => {
+    legs.forEach(seg => {
       pts.push(seg.from.x, seg.from.z, -seg.from.y);
       pts.push(seg.to.x, seg.to.z, -seg.to.y);
     });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
     return geo;
-  }, [splayLegs]);
+  };
+  const splayPoints = useMemo(() => lineGeometry(splayLegs), [splayLegs]);
+  const surfacePoints = useMemo(() => lineGeometry(surfaceLegs), [surfaceLegs]);
 
   useEffect(() => {
     return () => {
@@ -203,12 +184,14 @@ export const CaveLegs = React.memo(({ cave, showSplay, showAltitude, options: o,
     };
   }, [splayPoints]);
 
+  useEffect(() => () => { surfacePoints.dispose(); }, [surfacePoints]);
+
   return (
     <group renderOrder={10}>
       {o.showCenterline !== false && <lineSegments geometry={points}>
         <lineBasicMaterial 
-          color={o.colorTraverse} 
-          vertexColors={showAltitude} 
+          color={palette ? o.colorTraverse : (o.colorTraverseTube ?? o.colorTraverse)} 
+          vertexColors={palette !== null} 
           clippingPlanes={clippingPlanes}
           transparent={false}
           depthTest={true}
@@ -219,20 +202,37 @@ export const CaveLegs = React.memo(({ cave, showSplay, showAltitude, options: o,
           <lineBasicMaterial color={o.colorSplay} transparent opacity={0.45} depthTest={true} />
         </lineSegments>
       )}
+      {o.showSurfaceLegs && surfaceLegs.length > 0 && (
+        <lineSegments geometry={surfacePoints}>
+          <lineBasicMaterial color={o.colorTerrainWire} transparent opacity={0.8} depthTest={true} clippingPlanes={clippingPlanes} />
+        </lineSegments>
+      )}
     </group>
   );
 });
 
-export const EntranceMarkers = React.memo(({ cave, options: o }: { cave: ParsedCave, options: ViewerOptions }) => {
+/** `pointer` is what the click was made with: 'mouse', 'touch' or 'pen'. */
+export type EntranceClick = (station: number, label: string, pointer: string) => void
+
+export const EntranceMarkers = React.memo(({ cave, options: o, hidden, onEntranceClick }: { cave: ParsedCave, options: ViewerOptions, hidden?: SectionMask | null, onEntranceClick?: EntranceClick }) => {
+  const pointer = useRef('mouse');
   if (!o.showEntrances) return null;
-  const entrances = cave.stationLabels.filter((l: StationLabel) => l.isEntrance);
+  // A viewer driven by a host marks only the entrances the file flags; the application by itself
+  // also takes a station for one by its name.
+  const entrances = cave.stationLabels
+    .map((label: StationLabel, index: number) => ({ ent: label, index }))
+    .filter(({ ent, index }) => (o.entrancesFromFile ? ent.fileEntrance : ent.isEntrance) && !hidden?.stations[index]);
   
   return (
     <group>
-      {entrances.map((ent, i) => (
+      {entrances.map(({ ent, index }, i) => (
         <group key={i} position={[ent.pos.x, ent.pos.z, -ent.pos.y]}>
           <Html center occlude={false}>
-            <div style={{
+            <div
+              className={onEntranceClick ? 'lv-entrance-marker' : undefined}
+              onPointerDown={onEntranceClick ? event => { pointer.current = event.pointerType || 'mouse' } : undefined}
+              onClick={onEntranceClick ? event => { event.stopPropagation(); onEntranceClick(index, ent.name, pointer.current) } : undefined}
+              style={{
               background: '#ef4444',
               color: 'white',
               padding: '2px 6px',
@@ -311,5 +311,17 @@ export const ManualConnection = React.memo(({ p1, p2 }: { p1: {x:number, y:numbe
         </div>
       </Html>
     </group>
+  );
+});
+
+/** The one station a host marked: a ring drawn over it, above everything else. */
+export const StationMark = React.memo(({ cave, station }: { cave: ParsedCave; station: number }) => {
+  const label = cave.stationLabels[station];
+  if (!label) return null;
+  return (
+    <Html position={[label.pos.x, label.pos.z, -label.pos.y]} center occlude={false} zIndexRange={[60, 50]}
+      pointerEvents="none">
+      <div className="lv-station-mark" aria-hidden="true" />
+    </Html>
   );
 });

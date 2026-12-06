@@ -1,0 +1,31 @@
+/* The compact strip, over the 3D view at its top or its bottom, at the right. */
+.lv-strip-box { position:absolute; left:0; right:0; display:flex; justify-content:flex-end; padding:0 8px; pointer-events:none; z-index:120; }
+.lv-strip-top { top:8px; }
+.lv-strip-bottom { bottom:8px; }
+.lv-strip { display:flex; gap:2px; padding:2px; max-width:100%; overflow-x:auto; scrollbar-width:thin; pointer-events:auto;
+  border:1px solid var(--cv-border); border-radius:8px; background:color-mix(in srgb, var(--cv-surface) 86%, transparent);
+  box-shadow:0 4px 16px rgba(0,0,0,.25); }
+.lv-strip-button { display:grid; place-items:center; width:32px; height:32px; flex-shrink:0; padding:0; border:1px solid transparent; border-radius:6px;
+  color:var(--cv-text-muted); background:transparent; cursor:pointer; font:inherit; }
+.lv-strip-button[data-size="coarse"] { width:44px; height:44px; }
+.lv-strip-button:hover { color:var(--cv-text); background:var(--cv-surface-low); border-color:var(--cv-border); }
+.lv-strip-button[aria-pressed="true"], .lv-strip-button[aria-checked="true"], .lv-strip-button[aria-expanded="true"] {
+  color:var(--cv-primary); background:color-mix(in srgb, var(--cv-primary) 14%, transparent); border-color:color-mix(in srgb, var(--cv-primary) 35%, transparent); }
+.lv-strip-button:focus-visible, .lv-strip-choice:focus-visible { outline:2px solid var(--cv-primary); outline-offset:2px; }
+.lv-strip-menu-anchor { position:relative; display:flex; }
+.lv-strip-menu { position:fixed; z-index:130; display:flex; gap:2px; padding:4px; border:1px solid var(--cv-border); border-radius:8px;
+  background:var(--cv-surface); color:var(--cv-text); box-shadow:0 8px 28px rgba(0,0,0,.35); }
+.lv-strip-top .lv-strip-menu { top:calc(8px + var(--lv-strip-height, 40px)); }
+.lv-strip-bottom .lv-strip-menu { bottom:calc(8px + var(--lv-strip-height, 40px)); }
+.lv-strip-menu { right:8px; max-width:calc(100cqw - 16px); }
+.lv-strip-menu-row { flex-direction:row; flex-wrap:wrap; }
+.lv-strip-menu-list { flex-direction:column; min-width:200px; }
+.lv-strip-choice { display:flex; align-items:center; gap:8px; min-height:32px; padding:4px 10px 4px 6px; border:0; border-radius:5px; text-align:left;
+  background:transparent; color:inherit; font:13px var(--cv-font-sans); cursor:pointer; }
+.lv-strip-choice:hover { background:var(--cv-surface-low); }
+.lv-strip-check { visibility:hidden; color:var(--cv-primary); }
+.lv-strip-choice[aria-checked="true"] .lv-strip-check { visibility:visible; }
+@media (pointer: coarse) { .lv-strip-choice { min-height:44px; font-size:15px; } }
+/* The mark a host puts on one station. */
+.lv-station-mark { width:22px; height:22px; border-radius:50%; border:3px solid #f43f5e; box-shadow:0 0 0 2px #fff, 0 0 10px #f43f5e; box-sizing:border-box; }
+.lv-entrance-marker { cursor:pointer; }

@@ -2,7 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { holdDocumentFonts } from './shared/fonts/documentFonts'
-import { applicationStyles } from './applicationStyles'
+import { applicationStyles, ownStyles } from './applicationStyles'
 import { markMountedByHost } from '@shared/utils/hosted'
 import type { HostLink } from '@shared/host/hostLink'
 import { registerInstance, unregisterInstance, type HandedModel, type KeyboardScope } from '@shared/utils/instanceRoot'
@@ -40,7 +40,7 @@ let sheet: CSSStyleSheet | null = null
 function styleSheet() {
   if (!sheet) {
     sheet = new CSSStyleSheet()
-    sheet.replaceSync(rootStyles + applicationStyles)
+    sheet.replaceSync(ownStyles + rootStyles + applicationStyles)
   }
   return sheet
 }

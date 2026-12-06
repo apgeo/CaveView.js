@@ -2,10 +2,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import './shared/fonts/fonts.css'
-import { applicationStyles } from './applicationStyles'
+import { applicationStyles, ownStyles } from './applicationStyles'
 
 const styles = document.createElement('style')
-styles.textContent = applicationStyles
+styles.textContent = `${applicationStyles}\n${ownStyles}`
 document.head.appendChild(styles)
 
 // The application sizes itself, and switches to its phone layout, against the box of the element

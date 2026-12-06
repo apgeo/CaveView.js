@@ -1,7 +1,12 @@
 import { NavigationSidebar } from '@shared/components/NavigationSidebar/NavigationSidebar';
 import { activeRecorders, drawingSurfaces, instanceElement, type HandedModel, instanceEvents, instanceRoot, instanceSize, isInShadowRoot, isTyping, keyboardEvents, requestView, SET_VIEW_EVENT, type SetViewDetail } from '@shared/utils/instanceRoot'
-import { LoadFailure, type HostLink, type HostSettings } from '@shared/host/hostLink'
-import { describeModel, describeStation } from '@shared/host/modelReport'
+import { LoadFailure, type HostLink, type HostSettings, type ShownModel } from '@shared/host/hostLink'
+import { describeLeg, describeModel, describeStation, modelLayers } from '@shared/host/modelReport'
+import { themeColours } from '@shared/host/theme'
+import { sectionMask } from '@shared/utils/sectionMask'
+import { legPalette, legShadingOf } from '@shared/utils/legShading'
+import type { CameraDriver, CameraLink } from '@shared/components/HostCamera'
+import { CompactStrip, stripHeight } from '@shared/components/CompactStrip'
 import { startWorker } from '@shared/utils/workers'
 import { askReader, NOTICE_EVENT, type NoticeDetail } from '@shared/utils/pageDialogs'
 import { ViewerToolbar } from '@shared/components/ViewerToolbar'
@@ -843,7 +848,7 @@ const MemoizedStatusBadge = React.memo(({ isMoving }: { isMoving: boolean }) => 
 
 
 // ─── Scale Bar UI Component (Stabilná — mimo Canvasu) ─────────────────────────
-const ScaleBar = ({ cameraData }: { cameraData: { dist: number, fov: number, height: number } | null }) => {
+const ScaleBar = ({ cameraData, bottom = 12 }: { cameraData: { dist: number, fov: number, height: number } | null, bottom?: number }) => {
   if (!cameraData) return null
   const { dist, fov, height } = cameraData
   const fovRad = fov * Math.PI / 180
@@ -857,7 +862,7 @@ const ScaleBar = ({ cameraData }: { cameraData: { dist: number, fov: number, hei
   const width = best * pixelsPerUnit
   const label = best < 1 ? `${best * 100} cm` : `${best} m`
   return (
-    <div style={{ position: 'fixed', bottom: 12, left: '50%', transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', pointerEvents: 'none', zIndex: 100 }}>
+    <div style={{ position: 'fixed', bottom, left: '50%', transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', pointerEvents: 'none', zIndex: 100 }}>
       <div style={{ fontSize: 9, color: '#fff', marginBottom: 1, textShadow: '0 1px 2px #000', fontWeight: 600 }}>{label}</div>
       <div style={{ width: `${width}px`, height: 3, border: '1px solid white', borderTop: 'none', background: 'rgba(255,255,255,0.2)' }} />
     </div>
@@ -865,14 +870,17 @@ const ScaleBar = ({ cameraData }: { cameraData: { dist: number, fov: number, hei
 }
 
 // ─── Color Scale Legend (Zobrazenie výšok pre farby) ─────────────────────────
-const ColorScaleLegend = ({ caveLegend, surfLegend, lang, baseAltitude, altitudeMode }: { 
+const ColorScaleLegend = ({ caveLegend, surfLegend, shadingLegend = null, lang, baseAltitude, altitudeMode, bottom = 12 }: { 
   caveLegend: { minAlt: number, maxAlt: number } | null, 
   surfLegend: { minAlt: number, maxAlt: number } | null,
+  /** The scale of a colouring of the legs other than by height, with its name. */
+  shadingLegend?: { min: number, max: number, unit: string, title: string } | null,
   lang: string,
   baseAltitude?: number,
   altitudeMode?: 'absolute' | 'relative'
+  bottom?: number
 }) => {
-  if (!caveLegend && !surfLegend) return null
+  if (!caveLegend && !surfLegend && !shadingLegend) return null
   
   const gradient = 'linear-gradient(to top, #142ea6 0%, #197ad9 18%, #1fc7b8 35%, #2ede61 50%, #ccf01a 65%, #f7990d 80%, #e01a1a 100%)'
   const isRel = altitudeMode === 'relative'
@@ -886,10 +894,22 @@ const ColorScaleLegend = ({ caveLegend, surfLegend, lang, baseAltitude, altitude
 
   return (
     <div style={{
-      position: 'fixed', bottom: 12, left: 12, 
+      position: 'fixed', bottom, left: 12, 
       display: 'flex', gap: 16, alignItems: 'flex-end',
       pointerEvents: 'none', zIndex: 100
     }}>
+      {shadingLegend && (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          <div style={{ fontSize: 9, color: '#fff', textShadow: '0 1px 2px #000', marginBottom: 4, fontWeight: 600 }}>
+             {Math.round(shadingLegend.max)} {shadingLegend.unit}
+          </div>
+          <div style={{ width: 12, height: 100, background: gradient, borderRadius: 2, border: '1px solid rgba(255,255,255,0.3)' }} />
+          <div style={{ fontSize: 9, color: '#fff', textShadow: '0 1px 2px #000', marginTop: 4, fontWeight: 600 }}>
+             {Math.round(shadingLegend.min)} {shadingLegend.unit}
+          </div>
+          <div style={{ fontSize: 8, color: '#fff', textShadow: '0 1px 2px #000', marginTop: 2, fontWeight: 700, letterSpacing: '0.02em' }}>{shadingLegend.title}</div>
+        </div>
+      )}
       {caveLegend && (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <div style={{ fontSize: 9, color: '#fff', textShadow: '0 1px 2px #000', marginBottom: 4, fontWeight: 600 }}>
@@ -946,9 +966,6 @@ const ProcessingOverlay = ({ info, lang }: { info: string | null, lang: string }
         <div style={{ color: '#e2e8f0', fontSize: 14, fontWeight: 600, letterSpacing: '0.02em' }}>{info}</div>
         <div style={{ color: '#64748b', fontSize: 11 }}>{lang === 'sk' ? 'Toto môže trvať chvíľu pri veľkých modeloch...' : 'This may take a while for large models...'}</div>
       </div>
-      <style>{`
-        @keyframes spin { to { transform: rotate(360deg); } }
-      `}</style>
     </div>
   )
 }
@@ -977,13 +994,18 @@ const neverChanges = () => () => {}
 export default function App({ mounted }: AppProps = {}) {
   // The application's first element, always rendered: from it the application finds the instance
   // it belongs to (the page itself, or a shadow root on a host page) and keeps to it.
-  const anchorRef = useRef<HTMLStyleElement>(null)
+  const anchorRef = useRef<HTMLTemplateElement>(null)
   // What the code driving this instance asked for; nothing as the page, and nothing for an
   // instance that was only mounted.
   const link = mounted?.link
   const hostSettings: HostSettings | null = useSyncExternalStore(link ? link.subscribe : neverChanges, link ? link.getSettings : noSettings)
   // The toolbar, the sidebar and the cards and panels over the 3D view.
-  const showChrome = hostSettings?.chrome !== 'none'
+  const showChrome = !hostSettings || hostSettings.chrome === 'full'
+  // The one small strip of controls over the 3D view.
+  const compactChrome = hostSettings?.chrome === 'compact'
+  // Whether a click on a station opens the station card.
+  const stationPopup = hostSettings ? hostSettings.stationPopup : true
+  const fullscreenMode = hostSettings?.fullscreen ?? 'self'
   // The application's own ways of opening a model, and of closing the one on screen.
   const fileControls = hostSettings ? hostSettings.fileControls : true
   // The screen a model is chosen on. A driven instance without file controls waits for its model
@@ -1094,7 +1116,15 @@ export default function App({ mounted }: AppProps = {}) {
 
   const [isModelMoving, setIsModelMoving] = useState(false)
 
+  // Under a host's fullscreen of its own, the control asks the host; under none, it does nothing.
+  const hostFullscreenAsked = useRef(false)
   const toggleFullscreen = useCallback(() => {
+    if (fullscreenMode === 'off') return
+    if (fullscreenMode === 'host') {
+      hostFullscreenAsked.current = !hostFullscreenAsked.current
+      link?.reports.fullscreen?.(hostFullscreenAsked.current, true)
+      return
+    }
     const root = instanceRoot(anchorRef.current)
     if (root instanceof ShadowRoot) {
       // Mounted in a host page, the element the host gave the viewer fills the screen, not the page.
@@ -1111,7 +1141,7 @@ export default function App({ mounted }: AppProps = {}) {
     } else {
       document.exitFullscreen().catch(() => {})
     }
-  }, [])
+  }, [fullscreenMode, link])
   const [cameraData, setCameraData] = useState<ViewerCameraSnapshot | null>(null)
   const [processingInfo, setProcessingInfo] = useState<string | null>(null)
   const [appStatus, setAppStatus] = useState<{ msg: string; type: 'info' | 'error' | 'success' | 'progress'; progress?: number } | null>(null)
@@ -1207,7 +1237,7 @@ export default function App({ mounted }: AppProps = {}) {
     if (dist < 3000) return { major: 50,  minor: 10 };
     return { major: 100, minor: 25 };
   }, [cameraData])
-  const [opts, setOpts] = useState<ViewerOptions>({
+  const [opts, setOpts] = useState<ViewerOptions>(() => ({
     engine:              'v1',
     enableScrapsBatching: true,
     enableSplayWalls:    false,
@@ -1328,8 +1358,14 @@ export default function App({ mounted }: AppProps = {}) {
     recordingDuration:   10, // 0 = manual
     excludeModelFromClipping: false,
     caveCalibrationOffset: { x: 0, y: 0, z: 0 },
-    terrainCalibrationMode: false
-  })
+    terrainCalibrationMode: false,
+    // What the code driving the instance starts it with.
+    ...hostSettings?.initialOptions,
+  }))
+  // The options as they are now, a change just asked for included, for code that reads them back
+  // before the application has drawn again.
+  const optsRef = useRef(opts)
+  optsRef.current = opts
 
   useEffect(() => {
     setDownloadableTexture(null);
@@ -1951,6 +1987,18 @@ export default function App({ mounted }: AppProps = {}) {
     setOpts(prev => ({ ...prev, ...THEMES[name] }))
   }
 
+  // The look the code driving the instance asked for: the dark one or the light one, with colours
+  // of its own over it. The instance's own box takes the look too, before a model is shown.
+  const hostTheme = hostSettings?.theme
+  useEffect(() => {
+    if (!hostTheme) return
+    const name = hostTheme.base === 'light' ? 'light' : 'precision'
+    setCurrentTheme(name)
+    setOpts(prev => ({ ...prev, ...THEMES[name], colorTraverseTube: undefined, ...themeColours(hostTheme) }))
+    const anchor = anchorRef.current
+    if (isInShadowRoot(anchor)) instanceElement(anchor).classList.toggle('theme-light', name === 'light')
+  }, [hostTheme])
+
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textureFileInputRef = useRef<HTMLInputElement>(null)
   const tiffFileInputRef = useRef<HTMLInputElement>(null)
@@ -2487,7 +2535,7 @@ export default function App({ mounted }: AppProps = {}) {
   // one before.
   const parserWorkerRef = useRef<Worker | null>(null)
   useEffect(() => () => { parserWorkerRef.current?.terminate(); parserWorkerRef.current = null }, [])
-  const runParserWorker = useCallback((buffer: ArrayBuffer, ext: string, onProgress: (msg: string) => void): Promise<ParsedCave> => {
+  const runParserWorker = useCallback((buffer: ArrayBuffer, ext: string, onProgress: (msg: string, fraction?: number) => void, onFraction?: (fraction: number) => void): Promise<ParsedCave> => {
     return new Promise((resolve, reject) => {
       parserWorkerRef.current?.terminate()
       let worker: Worker
@@ -2504,7 +2552,7 @@ export default function App({ mounted }: AppProps = {}) {
       };
       worker.onmessage = (e) => {
         if (e.data.type === 'done') resolve(e.data.cave);
-        else if (e.data.type === 'progress') onProgress(e.data.message);
+        else if (e.data.type === 'progress') { if (e.data.message) onProgress(e.data.message, e.data.fraction); else onFraction?.(e.data.fraction) }
         // The reader gave up on the bytes: the file's fault.
         else reject(new LoadFailure('unreadable', e.data.error || 'Worker parsing failed'));
         if (e.data.type === 'done' || e.data.type === 'error') end();
@@ -2600,6 +2648,10 @@ export default function App({ mounted }: AppProps = {}) {
     if (before?.openId !== undefined && openId === undefined) link?.reports.overtaken?.(before.openId)
   }, [link])
   const [shownLoad, setShownLoad] = useState(0)
+  // What the code driving the instance reads back at once: whether a model is shown, and which.
+  const appStateRef = useRef(appState)
+  appStateRef.current = appState
+  const shownModelRef = useRef<ShownModel | null>(null)
 
   const handleFile = useCallback(async (file: File, openId?: number) => {
     const ext = getExt(file.name)
@@ -2649,6 +2701,13 @@ export default function App({ mounted }: AppProps = {}) {
     const seq = ++loadSeqRef.current
     const latest = () => seq === loadSeqRef.current
     startReportedLoad(seq, openId)
+    // The model on screen goes as the next one starts loading.
+    if (appStateRef.current === 'viewer') link?.reports.closed?.()
+    shownModelRef.current = null
+    // Which part of a load the driving code asked for is under way.
+    const phase = (name: 'reading' | 'parsing' | 'building', fraction?: number) => {
+      if (openId !== undefined && latest()) link?.reports.progress?.(openId, name, fraction)
+    }
 
     setErrorMsg(null)
     setLoadedFile({ name: file.name, size: file.size, ext })
@@ -2657,16 +2716,19 @@ export default function App({ mounted }: AppProps = {}) {
 
     try {
       setLoadingStatus('loading_file')
+      phase('reading')
 
       const buf = await file.arrayBuffer()
       if (!latest()) return
       setLastLoadedBuffer(buf)
       setProgress(50)
+      phase('parsing')
 
       // We use a clone for the worker because it will be transferred
       const workerBuf = buf.slice(0)
-      const parsed = await runParserWorker(workerBuf, ext, setLoadingStatus)
+      const parsed = await runParserWorker(workerBuf, ext, setLoadingStatus, fraction => phase('parsing', fraction))
       if (!latest()) return
+      phase('building')
 
       setLoadingStatus('finalizing')
       setProgress(95)
@@ -2676,6 +2738,7 @@ export default function App({ mounted }: AppProps = {}) {
       }
 
       processCaveData(parsed, buf)
+      shownModelRef.current = { openId, name: file.name, format: ext, cave: parsed }
       if (hostOpenRef.current?.seq === seq) hostOpenRef.current.report = describeModel(file.name, ext, parsed)
       setTimeout(() => {
         if (!latest()) return
@@ -2708,14 +2771,107 @@ export default function App({ mounted }: AppProps = {}) {
     else link?.reports.loaded?.(hostOpen.openId, hostOpen.report)
   }, [shownLoad])
 
+  // What the driving code has asked to be marked and hidden on the model shown. Both start afresh
+  // with each model.
+  const [markedStation, setMarkedStation] = useState<number | null>(null)
+  const [hiddenSurveys, setHiddenSurveys] = useState<ReadonlySet<number>>(() => new Set())
+  useEffect(() => {
+    setMarkedStation(null)
+    setHiddenSurveys(new Set())
+  }, [cave])
+  const sectionHidden = useMemo(() => cave && hiddenSurveys.size > 0 ? sectionMask(cave, hiddenSurveys) : null, [cave, hiddenSurveys])
+
+  // The camera of the model drawn, while there is one.
+  const cameraDriverRef = useRef<CameraDriver | null>(null)
+  const cameraLink = useMemo<CameraLink | undefined>(() => link ? {
+    register: driver => { cameraDriverRef.current = driver },
+    rested: (pose, reason) => link.reports.view?.(pose, reason),
+    readerMoved: () => {
+      // The slow turn stops when the reader moves the model.
+      if (optsRef.current.autoRotate) {
+        optsRef.current = { ...optsRef.current, autoRotate: false }
+        setOpts(prev => ({ ...prev, autoRotate: false }))
+      }
+    },
+    drawn: () => link.reports.drawn?.(shownModelRef.current?.openId),
+  } : undefined, [link])
+  const reportLeg = useMemo(() => link ? (segment: number, pointer: string) => {
+    const shownCave = shownModelRef.current?.cave
+    if (shownCave?.segments[segment]) link.reports.leg?.(describeLeg(shownCave, shownCave.segments[segment], pointer))
+  } : undefined, [link])
+  const reportEntrance = useMemo(() => link ? (station: number, label: string, pointer: string) => {
+    const shownCave = shownModelRef.current?.cave
+    const sl = shownCave?.stationLabels[station]
+    if (!shownCave || !sl) return
+    const c = shownCave.centerOffset
+    link.reports.entrance?.(describeStation(sl, { x: sl.pos.x + c.x, y: sl.pos.y + c.y, z: sl.pos.z + c.z }, pointer), label)
+  } : undefined, [link])
+
+  // The options, whenever they change, so that the driving code can tell what the reader changed.
+  useEffect(() => { link?.reports.options?.(opts) }, [link, opts])
+
+  // The mount element in the whole screen: asked for, and followed when it changes by any way.
+  const hostElement = useCallback(() => {
+    const root = instanceRoot(anchorRef.current)
+    return root instanceof ShadowRoot ? root.host as HTMLElement : null
+  }, [])
+  const isHostFullscreen = useCallback(() => {
+    const element = hostElement()
+    if (!element) return false
+    // The tree the element sits in names it: the document names only the outermost element of
+    // its own tree, which is another shadow root's host when the page put the element inside one.
+    const scope = element.getRootNode() as Document | ShadowRoot
+    return (scope.fullscreenElement ?? document.fullscreenElement) === element
+  }, [hostElement])
+  const setHostFullscreen = useCallback(async (on: boolean): Promise<boolean> => {
+    const element = hostElement()
+    if (!element) return false
+    if (isHostFullscreen() === on) return true
+    try {
+      if (on) await element.requestFullscreen()
+      else await document.exitFullscreen()
+    } catch {
+      return false
+    }
+    return isHostFullscreen() === on
+  }, [hostElement, isHostFullscreen])
+  const [fullscreenOn, setFullscreenOn] = useState(false)
+  useEffect(() => {
+    if (!link) return
+    let on = isHostFullscreen()
+    const follow = () => {
+      const now = isHostFullscreen()
+      if (now === on) return
+      on = now
+      setFullscreenOn(now)
+      link.reports.fullscreen?.(now)
+    }
+    document.addEventListener('fullscreenchange', follow)
+    return () => document.removeEventListener('fullscreenchange', follow)
+  }, [link, isHostFullscreen])
+
+  // Takes the model off, and ends a load under way.
+  const closeModelRef = useRef<() => void>(() => {})
+
   // What the driving code may ask of this instance, for as long as it runs.
   useEffect(() => {
     if (!link) return
     return link.attach({
       open: (openId, file) => { void handleFile(file, openId) },
       resize: () => { for (const surface of drawingSurfaces(instanceRoot(anchorRef.current))) surface.resize() },
+      close: () => closeModelRef.current(),
+      model: () => appStateRef.current === 'viewer' ? shownModelRef.current : null,
+      options: () => optsRef.current,
+      setOptions: change => {
+        optsRef.current = { ...optsRef.current, ...change }
+        setOpts(prev => ({ ...prev, ...change }))
+      },
+      camera: () => cameraDriverRef.current,
+      mark: station => setMarkedStation(station),
+      hide: surveys => setHiddenSurveys(new Set(surveys)),
+      fullscreen: setHostFullscreen,
     })
-  }, [link, handleFile])
+  }, [link, handleFile, setHostFullscreen])
 
   // A page embedding the viewer may hand it a file's bytes rather than an address
   // (see shared/embed/embedMessages.ts), and is told how the model it sent fared. From the host's
@@ -3085,6 +3241,20 @@ export default function App({ mounted }: AppProps = {}) {
     if (files[0]) handleFile(files[0])
   }, [handleFile, cave])
 
+  closeModelRef.current = () => {
+    // A load under way ends, and is not reported.
+    loadSeqRef.current++
+    parserWorkerRef.current?.terminate()
+    parserWorkerRef.current = null
+    hostOpenRef.current = null
+    const wasShown = appStateRef.current === 'viewer'
+    shownModelRef.current = null
+    setSelectedStations([])
+    setMeasurementMode('off')
+    handleReset()
+    if (wasShown) link?.reports.closed?.()
+  }
+
   const handleReset = () => {
     setAppState('welcome'); setLoadedFile(null)
     revokeCaveObjectUrls(lidarOriginalCaveRef.current)
@@ -3452,8 +3622,9 @@ export default function App({ mounted }: AppProps = {}) {
     setOpts(prev => ({ ...prev, [key]: !prev[key], ...(['showStationNames', 'showStationAlt'].includes(key) ? { stationLabelMode: undefined } : {}) }))
 
   // Compute stats for Legend
+  const legsByHeight = legShadingOf(opts) === 'height'
   const legendCave = useMemo(() => {
-    if (!cave || (!opts.scrapsAltitude && !opts.traverseAltitude && !(opts.splayAltitude && opts.enableSplayWalls))) return null
+    if (!cave || (!opts.scrapsAltitude && !legsByHeight && !(opts.splayAltitude && opts.enableSplayWalls))) return null
     let minZ = Infinity, maxZ = -Infinity
     if (cave.scraps?.length) {
       for (const sc of cave.scraps) {
@@ -3471,7 +3642,18 @@ export default function App({ mounted }: AppProps = {}) {
       minAlt: minZ + (cave.centerOffset?.z || 0),
       maxAlt: maxZ + (cave.centerOffset?.z || 0)
     }
-  }, [cave, opts.scrapsAltitude, opts.traverseAltitude])
+  }, [cave, opts.scrapsAltitude, legsByHeight])
+
+  // The scale of a colouring of the legs that runs along one, other than height.
+  const legShading = legShadingOf(opts)
+  const shadingLegend = useMemo(() => {
+    if (!cave || !['depth', 'length', 'inclination'].includes(legShading)) return null
+    const range = legPalette(cave, cave.segments.filter(s => s.type === 'cave'), legShading)?.range
+    return range ? { ...range, title: t(`compact.shading_${legShading}`) } : null
+  }, [cave, legShading, t])
+  const modelLayersShown = useMemo(() => cave ? modelLayers(cave) : [], [cave])
+  // What lies at the bottom of the view sits above a strip laid out there.
+  const legendBottom = compactChrome && hostSettings?.toolbarPlacement === 'bottom' ? stripHeight() + 8 : 12
 
   const legendSurf = useMemo(() => {
     if (!cave || (!opts.showSurfaceNetwork && !(opts.showSurfaceMesh && !opts.showSurfaceTexture))) return null
@@ -3593,459 +3775,9 @@ export default function App({ mounted }: AppProps = {}) {
 
   return (
     <>
-      <style ref={anchorRef}>{`
-        .material-symbols-outlined {
-          font-family: 'LochViewer Material Symbols';
-          font-weight: normal;
-          font-style: normal;
-          font-size: 24px;
-          line-height: 1;
-          letter-spacing: normal;
-          text-transform: none;
-          display: inline-block;
-          white-space: nowrap;
-          word-wrap: normal;
-          direction: ltr;
-          font-feature-settings: 'liga';
-          -webkit-font-feature-settings: 'liga';
-          -webkit-font-smoothing: antialiased;
-        }
-        :root, .lv-root {
-          --cv-bg: #0b0f17;
-          --cv-surface: #0f131c;
-          --cv-surface-low: #181c24;
-          --cv-surface-card: #1c2028;
-          --cv-surface-high: #262a33;
-          --cv-surface-highest: #31353e;
-          --cv-text: #dfe2ee;
-          --cv-text-muted: #94a3b8;
-          --cv-primary: #00d2ff;
-          --cv-primary-dim: #a5e7ff;
-          --cv-secondary: #10b981;
-          --cv-border: rgba(255, 255, 255, 0.08);
-          --cv-border-strong: #334155;
-          --cv-font-sans: 'LochViewer Inter', system-ui, -apple-system, sans-serif;
-          --cv-font-mono: 'LochViewer JetBrains Mono', monospace;
-        }
-
-        .theme-light {
-          --cv-bg: #f7f3eb;
-          --cv-surface: #ffffff;
-          --cv-surface-low: #f2ece2;
-          --cv-surface-card: #ffffff;
-          --cv-surface-high: #e8ded0;
-          --cv-surface-highest: #d9cdbd;
-          --cv-text: #1c1917;
-          --cv-text-muted: #78716c;
-          --cv-primary: #0284c7;
-          --cv-primary-dim: #0369a1;
-          --cv-secondary: #059669;
-          --cv-border: rgba(60, 45, 30, 0.12);
-          --cv-border-strong: #d5c4ad;
-        }
-
-        *{margin:0;padding:0;box-sizing:border-box}
-        body{font-family:var(--cv-font-sans);background:var(--cv-bg);color:var(--cv-text);overflow:hidden}
-        .bg-canvas{position:fixed;inset:0;pointer-events:none;z-index:0}
-
-        .cad-card{background:var(--cv-surface-card);border:1px solid var(--cv-border);border-radius:8px;padding:12px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
-        .theme-light .cad-card{background:#fff;box-shadow:0 2px 8px rgba(15,23,42,.06)}
-        .cad-metric-box{background:var(--cv-surface-low);border:1px solid var(--cv-border);border-radius:6px;padding:5.6px 8px;text-align:center}
-        .theme-light .cad-metric-box{background:#f8fafc}
-        .cad-metric-label{display:block;font-size:9px;font-family:var(--cv-font-mono);text-transform:uppercase;letter-spacing:.05em;color:var(--cv-text-muted)}
-        .cad-metric-val{font-size:12px;font-weight:700;font-family:var(--cv-font-mono);font-variant-numeric:tabular-nums;color:var(--cv-primary)}
-
-        /* WELCOME */
-        .app{position:relative;z-index:1;width:100cqw;height:100cqh;display:flex;align-items:center;justify-content:center}
-        .welcome{display:flex;flex-direction:row;align-items:stretch;width:100cqw;height:100cqh;background:#020617;overflow:hidden;position:fixed;top:0;left:0;z-index:1000}
-        .welcome-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 48px; padding: 64px; overflow-y: auto; background: radial-gradient(circle at center, #111827 0%, #020617 100%); position: relative; min-width: 0; }
-        .welcome-main::before { content: ""; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 800px; height: 800px; background: radial-gradient(circle at center, rgba(59, 130, 246, 0.03) 0%, transparent 70%); pointer-events: none; }
-        .welcome-sidebar { width: 350px; background: rgba(15,23,42,0.5); border-left: 1px solid #1e293b; padding: 40px; overflow-y: auto; display: flex; flex-direction: column; gap: 24px; text-align: left; backdrop-filter: blur(10px); }
-
-        .welcome-version { font-size: 12.48px; color: #a5b4fc; font-weight: 800; background: rgba(99,102,241,0.12); padding: 4px 12px; border-radius: 6px; display: inline-block; margin-top: 12px; border: 1px solid rgba(99,102,241,0.24); letter-spacing:.06em; }
-        .changelog-title { font-size: 12px; font-weight: 800; color: #f8fafc; text-transform: uppercase; letter-spacing: .2em; margin-bottom: 24px; display: flex; align-items: center; gap: 10px; }
-        .changelog-ver { font-size: 13px; font-weight: 700; color: #6366f1; margin-top: 32px; margin-bottom: 12.8px; border-bottom: 1px solid rgba(99,102,241,0.1); padding-bottom: 6px; display: flex; align-items: center; justify-content: space-between; }
-        .changelog-ver:first-of-type { margin-top: 0; }
-        .changelog-badge { font-size: 8px; background: #1d4ed8; color: white; padding: 2px 5px; border-radius: 3px; text-transform: uppercase; letter-spacing:.08em; }
-        .changelog-list { list-style: none; padding: 0; margin: 0; }
-        .changelog-item { font-size: 11.5px; color: #94a3b8; margin-bottom: 11.2px; line-height: 1.6; display: flex; gap: 10px; }
-        .changelog-item:before { content: "→"; color: #6366f1; flex-shrink: 0; font-weight: bold; }
-        .changelog-group { font-size: 9px; font-weight: 800; color: #94a3b8; text-transform: uppercase; margin: 16px 0 8px 0; letter-spacing: 0.1em; background: rgba(255,255,255,0.05); padding: 2px 6px; border-radius: 3px; display: inline-block; }
-        .logo-icon{font-size:64px;filter:drop-shadow(0 0 28px rgba(99,179,237,.55));animation:float 4s ease-in-out infinite}
-        @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
-        .logo-title{font-size:44.8px;font-weight:800;letter-spacing:-.02em;background:linear-gradient(135deg,#63b3ed 0%,#9f7aea 50%,#63b3ed 100%);background-size:200% auto;-webkit-background-clip:text;-webkit-text-fill-color:transparent;animation:shimmer 4s linear infinite}
-        @keyframes shimmer{0%{background-position:0% center}100%{background-position:200% center}}
-        .logo-sub{font-size:13.6px;color:#718096;margin-top:4.8px;letter-spacing:.08em;text-transform:uppercase}
-
-        .welcome-main > div { width: 100%; max-width: 920px; }
-        .dropzone{width:100%; max-width: 920px; border:2px dashed rgba(99,179,237,.3);border-radius:20px;padding:40px 32px;text-align:center;cursor:pointer;transition-property:border-color,background-color,transform,box-shadow;transition-duration:.25s;transition-timing-function:ease;background:rgba(99,179,237,.03);position:relative;overflow:hidden}
-        .dropzone:hover,.dropzone.over{border-color:rgba(99,179,237,.7);background:rgba(99,179,237,.08);transform:scale(1.01);box-shadow:0 0 40px rgba(99,179,237,.15)}
-        .dz-icon{font-size:40px;margin-bottom:11.2px;display:block}
-        .dz-title{font-size:16.8px;font-weight:600;margin-bottom:4.8px}
-        .dz-sub{font-size:13.12px;color:#718096}
-        .dz-or{margin:14.4px 0;color:#4a5568;font-size:13.12px}
-        .btn-open{display:inline-flex;align-items:center;gap:7.2px;background:linear-gradient(135deg,#4299e1,#9f7aea);color:#fff;border:none;border-radius:10px;padding:10.4px 24px;font-size:14px;font-weight:600;cursor:pointer;transition-property:transform,box-shadow;transition-duration:.2s;font-family:inherit;box-shadow:0 4px 20px rgba(66,153,225,.3)}
-        .btn-open:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(66,153,225,.45)}
-
-        .formats{display:grid;grid-template-columns:repeat(3,1fr);gap:11.2px;width:100%}
-        .fmt-card{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:12.8px;text-align:center;transition:all .2s}
-        .fmt-card:hover{background:rgba(99,179,237,.06);border-color:rgba(99,179,237,.25);transform:translateY(-2px)}
-        .fmt-icon{font-size:22.4px;margin-bottom:4px}
-        .fmt-label{font-size:12.32px;font-weight:600;color:#a0aec0}
-        .fmt-ext{font-size:11.52px;color:#4a5568;margin-top:1.6px}
-
-        .err-msg{width:100%;background:rgba(245,101,101,.12);border:1px solid rgba(245,101,101,.3);border-radius:10px;padding:12px 16px;font-size:13.6px;color:#fc8181;display:flex;align-items:flex-start;gap:8px}
-        input[type="file"]{display:none}
-
-        /* LOADING */
-        .loading-screen{display:flex;flex-direction:column;align-items:center;gap:22.4px;padding:32px;text-align:center}
-        .load-icon{font-size:56px;animation:pulse 1.4s ease-in-out infinite}
-        @keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.1);opacity:.7}}
-        .load-title{font-size:21.6px;font-weight:700}
-        .load-file{font-size:13.12px;color:#718096;margin-top:2.4px}
-        .prog-wrap{width:320px;background:rgba(255,255,255,.05);border-radius:100px;height:7px;overflow:hidden}
-        .prog-bar{height:100%;border-radius:100px;background:linear-gradient(90deg,#4299e1,#9f7aea);transition:width .1s linear;box-shadow:0 0 10px rgba(99,179,237,.6)}
-        .prog-pct{font-size:13.12px;color:#718096}
-
-        /* VIEWER */
-        .viewer-shell{width:100cqw;height:100cqh;display:flex;flex-direction:column;overflow:hidden;background:var(--cv-bg);color:var(--cv-text)}
-        .topbar{height:48px;background:rgba(15,19,28,0.92);border-bottom:1px solid var(--cv-border);display:flex;align-items:center;gap:13.6px;padding:0 17.6px;flex-shrink:0;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-        .theme-light .topbar{background:rgba(255,255,255,0.94);border-bottom:1px solid var(--cv-border)}
-        .tb-logo{font-size:16px;font-weight:800;color:var(--cv-primary);white-space:nowrap;letter-spacing:-0.02em}
-        .tb-file{font-size:12.32px;color:var(--cv-text);background:var(--cv-surface-low);padding:4px 10.4px;border-radius:6px;border:1px solid var(--cv-border);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--cv-font-mono)}
-        .tb-badge{font-size:11.2px;font-weight:700;font-family:var(--cv-font-mono);padding:3.2px 8px;border-radius:4px;background:rgba(0,210,255,0.12);color:var(--cv-primary);border:1px solid rgba(0,210,255,0.25)}
-        .tb-space{flex:1; display: flex; align-items: center; justify-content: center;}
-        .status-bar { display: flex; align-items: center; gap: 10px; background: rgba(15, 23, 42, 0.4); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 2px 10px; max-width: 500px; min-width: 200px; height: 30px; margin: 0 10px; transition: all 0.3s ease; overflow: hidden; }
-        .status-msg { font-size: 11px; font-weight: 600; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; display: flex; align-items: center; gap: 6px; }
-        .status-msg .material-symbols-outlined { font-size: 14px; }
-        .status-progress-bg { width: 80px; height: 5px; background: rgba(255, 255, 255, 0.1); border-radius: 10px; overflow: hidden; flex-shrink: 0; }
-        .status-progress-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #818cf8); box-shadow: 0 0 8px rgba(59, 130, 246, 0.5); transition: width 0.3s ease; }
-        .status-error { color: #fca5a5 !important; border-color: rgba(239, 68, 68, 0.3) !important; background: rgba(239, 68, 68, 0.1) !important; }
-        .status-success { color: #6ee7b7 !important; border-color: rgba(16, 185, 129, 0.3) !important; background: rgba(16, 185, 129, 0.1) !important; }
-        .status-progress { color: #93c5fd !important; }
-        .tb-stat{font-size:12px;color:var(--cv-text-muted);font-family:var(--cv-font-mono);font-variant-numeric:tabular-nums}
-        .btn-back{display:flex;align-items:center;gap:6.4px;background:var(--cv-surface-low);border:1px solid var(--cv-border);color:var(--cv-text);border-radius:6px;padding:6.08px 12px;font-size:12.48px;font-weight:500;cursor:pointer;font-family:inherit;transition:all .18s;white-space:nowrap}
-        .btn-back:hover{background:var(--cv-surface-high);border-color:var(--cv-primary);color:#fff}
-
-        .viewer-body{flex:1;display:flex;overflow:hidden;position:relative}
-        .canvas-wrap{flex:1;position:relative;min-width:0}
-
-        /* Sidebar */
-        .sidebar-container { display: flex; flex-shrink: 0; z-index: 100; height: 100%; max-height: 100%; overflow: hidden; }
-        .sidebar{width:320px;background:var(--cv-surface);border-left:1px solid var(--cv-border);display:flex;flex-direction:column;height:100%;max-height:100%;flex-shrink:0;overflow:hidden;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-        .theme-light .sidebar{background:var(--cv-surface);border-left:1px solid var(--cv-border);color:var(--cv-text)}
-        .sidebar-pinned-header{flex-shrink:0;position:sticky;top:0;background:var(--cv-surface);border-bottom:1px solid var(--cv-border);padding:13.6px 16px 10.4px;display:flex;flex-direction:column;gap:10.4px;z-index:50}
-        .sidebar-dataset-banner{display:flex;flex-direction:column;gap:7.2px}
-        .sidebar-dataset-top{display:flex;align-items:center;justify-content:space-between}
-        .sidebar-dataset-title{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--cv-text-muted)}
-        .sidebar-close-btn{background:transparent;border:1px solid transparent;color:var(--cv-text-muted);cursor:pointer;border-radius:4px;padding:2px 4px;display:flex;align-items:center;justify-content:center;transition:all .15s ease}
-        .sidebar-close-btn:hover{background:var(--cv-surface-high);color:var(--cv-text);border-color:var(--cv-border)}
-        .sidebar-dataset-grid{display:grid;gap:6px}
-        .sidebar-stat-card{background:var(--cv-surface-card);border:1px solid var(--cv-border);border-radius:6px;padding:5px 4px;text-align:center}
-        .sidebar-stat-label{display:block;font-size:8.5px;text-transform:uppercase;letter-spacing:0.04em;color:var(--cv-text-muted);font-family:var(--cv-font-mono)}
-        .sidebar-stat-val{display:block;font-size:11.5px;font-weight:700;color:var(--cv-text);font-family:var(--cv-font-mono);font-variant-numeric:tabular-nums;margin-top:1px}
-        .sidebar-stat-val.accent{color:var(--cv-primary)}
-        .sidebar-tab-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--cv-surface-low);border:1px solid var(--cv-border);padding:3px;border-radius:8px}
-        .sidebar-tab-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 4px;border-radius:6px;border:none;background:transparent;color:var(--cv-text-muted);font-size:10px;font-weight:600;cursor:pointer;transition:all .15s ease}
-        .sidebar-tab-btn:hover{color:var(--cv-text);background:rgba(255,255,255,0.04)}
-        .theme-light .sidebar-tab-btn:hover{background:rgba(0,0,0,0.04)}
-        .sidebar-tab-btn.active{background:var(--cv-surface-card);color:var(--cv-primary);font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,0.2);border:1px solid var(--cv-border)}
-        .theme-light .sidebar-tab-btn.active{box-shadow:0 1px 4px rgba(15,23,42,0.08)}
-        .sidebar-scrollable-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:13.6px 16px 40px;display:flex;flex-direction:column;gap:12px}
-        .sidebar-scrollable-body::-webkit-scrollbar{width:5px}
-        .sidebar-scrollable-body::-webkit-scrollbar-track{background:transparent}
-        .sidebar-scrollable-body::-webkit-scrollbar-thumb{background:var(--cv-border);border-radius:10px}
-        .sidebar-scrollable-body::-webkit-scrollbar-thumb:hover{background:var(--cv-primary)}
-
-        /* Unified CAD Card Styles */
-        .cad-card{background:var(--cv-surface-card);border:1px solid var(--cv-border);border-radius:8px;padding:11px 12px;box-shadow:0 2px 8px rgba(0,0,0,0.12);transition:border-color .18s ease,box-shadow .18s ease}
-        .theme-light .cad-card{background:#ffffff;border-color:rgba(60,45,30,0.12);box-shadow:0 1px 3px rgba(60,45,30,0.06),0 4px 12px rgba(60,45,30,0.04)}
-        .cad-card:hover{border-color:rgba(0,210,255,0.22)}
-        .theme-light .cad-card:hover{border-color:rgba(2,132,199,0.35)}
-        .cad-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
-        .cad-card-title{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--cv-text)}
-        .cad-card-title .material-symbols-outlined{font-size:16px;color:var(--cv-primary)}
-        .cad-subcard{background:var(--cv-surface-low);border:1px solid var(--cv-border);border-radius:6px;padding:8px 10px;margin-top:8px}
-        .theme-light .cad-subcard{background:#f5efe6;border-color:#dfd5c6}
-        .theme-light .sidebar-stat-card{background:#f5efe6;border-color:#dfd5c6}
-        .cad-control-row{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:600;color:var(--cv-text);margin-bottom:5px}
-        .cad-control-label{font-size:11px;color:var(--cv-text);font-weight:600;display:flex;align-items:center;gap:6px}
-        .cad-control-value{font-family:var(--cv-font-mono);font-size:11px;font-weight:700;color:var(--cv-primary);font-variant-numeric:tabular-nums}
-        .cad-slider{width:100%;height:4px;background:var(--cv-surface-high);border-radius:4px;appearance:none;-webkit-appearance:none;cursor:pointer;accent-color:var(--cv-primary)}
-        .theme-light .cad-slider{background:#d5c4ad}
-        .cad-slider::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--cv-primary);cursor:pointer;box-shadow:0 0 6px var(--cv-primary-glow)}
-        .cad-tool-btn{background:var(--cv-surface-low);border:1px solid var(--cv-border);color:var(--cv-text-muted);padding:5px 8px;border-radius:5px;font-size:10px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;transition:all .15s ease}
-        .cad-tool-btn:hover{background:var(--cv-surface-high);color:var(--cv-text);border-color:rgba(0,210,255,0.3)}
-        .cad-tool-btn.active{background:rgba(0,210,255,0.16);border-color:var(--cv-primary);color:var(--cv-primary);font-weight:700}
-        .theme-light .cad-tool-btn.active{background:rgba(2,132,199,0.12);border-color:var(--cv-primary);color:var(--cv-primary)}
-        .cad-select{background:var(--cv-surface-high);color:var(--cv-text);border:1px solid var(--cv-border);border-radius:4px;font-size:10px;padding:3px 6px;outline:none;font-family:inherit}
-        .theme-light .cad-select{background:#fff;border-color:var(--cv-border);color:var(--cv-text)}
-        .btn-mini{background:var(--cv-surface-low);border:1px solid var(--cv-border);color:var(--cv-text);border-radius:4px;padding:3px 7px;font-size:10px;font-weight:600;cursor:pointer;transition:all .15s ease;display:inline-flex;align-items:center;justify-content:center;gap:3px}
-        .btn-mini:hover{background:var(--cv-surface-high);color:var(--cv-primary);border-color:var(--cv-primary)}
-        .btn-mini.active{background:rgba(0,210,255,0.16);border-color:var(--cv-primary);color:var(--cv-primary);font-weight:700}
-        .theme-light .btn-mini.active{background:rgba(2,132,199,0.12);border-color:var(--cv-primary);color:var(--cv-primary)}
-
-        .mobile-sidebar-close{display:none;align-items:center;justify-content:center;gap:7.2px;position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:10001;min-height:48px;max-width:calc(100cqw - 32px);padding:0 16px;border:1px solid rgba(248,113,113,.5);border-radius:8px;background:rgba(220,38,38,.94);color:#fff;font-size:15.2px;font-weight:800;font-family:inherit;cursor:pointer;box-shadow:0 14px 36px rgba(0,0,0,.48);backdrop-filter:blur(8px);transition:background .2s,transform .2s,box-shadow .2s}
-        .mobile-sidebar-close:hover{background:#dc2626;box-shadow:0 16px 42px rgba(0,0,0,.58)}
-        .mobile-sidebar-close:active{transform:translateY(1px)}
-        .mobile-sidebar-close-icon{width:20px;height:20px;flex-shrink:0}
-        .lidar-edit-panel{margin:0 0 12px;padding:10px;border:1px solid rgba(20,184,166,.22);border-radius:8px;background:rgba(15,23,42,.72);box-shadow:0 10px 28px rgba(0,0,0,.2)}
-        .lidar-edit-panel.active{border-color:rgba(45,212,191,.55);box-shadow:0 0 0 1px rgba(45,212,191,.1),0 12px 34px rgba(0,0,0,.28)}
-        .lidar-edit-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;color:#ccfbf1}
-        .lidar-edit-title{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:0}
-        .lidar-edit-title svg{width:16px;height:16px}
-        .lidar-edit-count{font-variant-numeric:tabular-nums;font-size:10px;color:#5eead4;background:rgba(20,184,166,.1);border:1px solid rgba(20,184,166,.18);border-radius:6px;padding:3px 6px}
-        .lidar-edit-toolbar{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
-        .lidar-edit-toolbar.secondary{margin:8px 0 0}
-        .lidar-edit-btn,.lidar-icon-btn{min-height:40px;border:1px solid rgba(148,163,184,.22);border-radius:8px;background:rgba(30,41,59,.7);color:#dbeafe;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition-property:background,border-color,color,transform,opacity;transition-duration:.16s}
-        .lidar-edit-btn svg,.lidar-icon-btn svg{width:16px;height:16px;flex-shrink:0}
-        .lidar-edit-btn:hover:not(:disabled),.lidar-icon-btn:hover:not(:disabled){background:rgba(51,65,85,.9);border-color:rgba(148,163,184,.42)}
-        .lidar-edit-btn:active:not(:disabled),.lidar-icon-btn:active:not(:disabled){transform:scale(.96)}
-        .lidar-edit-btn:disabled,.lidar-icon-btn:disabled{opacity:.42;cursor:not-allowed}
-        .lidar-edit-btn.danger.active{background:rgba(220,38,38,.22);border-color:rgba(248,113,113,.62);color:#fecaca}
-        .lidar-edit-btn.keep.active,.lidar-edit-btn.keep:not(:disabled):hover{background:rgba(13,148,136,.2);border-color:rgba(45,212,191,.56);color:#99f6e4}
-        .lidar-brush-row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;margin-top:4px;color:#94a3b8;font-size:10px;font-weight:800}
-        .lidar-brush-row input{width:100%;accent-color:#14b8a6}
-        .lidar-brush-row span{font-variant-numeric:tabular-nums;color:#5eead4}
-        .lidar-keep-row{display:grid;grid-template-columns:1fr auto 40px;align-items:center;gap:6px;margin-top:8px}
-        .lidar-keep-row>span{font-variant-numeric:tabular-nums;color:#5eead4;font-size:11px;font-weight:900;background:rgba(2,6,23,.7);border:1px solid rgba(20,184,166,.18);border-radius:8px;padding:8px 10px;min-height:40px;display:flex;align-items:center}
-        .lidar-icon-btn{width:40px;padding:0}
-        .lidar-edit-overlay{position:absolute;inset:0;z-index:35;cursor:none;touch-action:none;user-select:none}
-        .lidar-edit-overlay.busy{cursor:progress}
-        .lidar-edit-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-        .lidar-edit-brush{fill:rgba(20,184,166,.1);stroke:#5eead4;stroke-width:2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 8px rgba(20,184,166,.45))}
-        .lidar-edit-overlay.mode-erase .lidar-edit-brush{fill:rgba(239,68,68,.1);stroke:#fca5a5;filter:drop-shadow(0 0 8px rgba(239,68,68,.45))}
-        .lidar-edit-trail{fill:none;stroke:#5eead4;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;opacity:.86}
-        .lidar-edit-overlay.mode-erase .lidar-edit-trail{stroke:#fca5a5}
-        .lidar-edit-floating{position:absolute;left:12px;bottom:12px;display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 10px;border:1px solid rgba(20,184,166,.34);border-radius:8px;background:rgba(2,6,23,.82);color:#ccfbf1;font-size:11px;font-weight:900;backdrop-filter:blur(8px);box-shadow:0 12px 30px rgba(0,0,0,.32)}
-        .lidar-edit-overlay.mode-erase .lidar-edit-floating{border-color:rgba(248,113,113,.4);color:#fecaca}
-        .lidar-edit-floating span{font-variant-numeric:tabular-nums;color:#5eead4}
-        .sidebar::-webkit-scrollbar{width:5px}
-        .sidebar::-webkit-scrollbar-track{background:rgba(0,0,0,0.1)}
-        .sidebar::-webkit-scrollbar-thumb{background:rgba(0,210,255,0.25);border-radius:10px}
-        .sidebar::-webkit-scrollbar-thumb:hover{background:rgba(0,210,255,0.45)}
-        .s-label{font-size:11px;font-weight:700;font-family:var(--cv-font-mono);color:var(--cv-text);text-transform:uppercase;letter-spacing:.08em;margin-bottom:9.6px;margin-top:17.6px;border-left:3px solid var(--cv-primary);padding-left:8px;display:flex;align-items:center;background:rgba(0,210,255,0.04);padding-top:3px;padding-bottom:3px;border-radius:0 4px 4px 0}
-        .theme-light .s-label{color:#0f172a;background:rgba(2,132,199,0.06);border-left-color:var(--cv-primary)}
-        .s-label:first-of-type { margin-top: 4.8px; }
-        .info-row{display:flex;justify-content:space-between;font-size:12px;padding:5.12px 0;border-bottom:1px solid var(--cv-border);color:var(--cv-text-muted);font-family:var(--cv-font-sans)}
-        .info-val{color:var(--cv-primary);font-weight:600;font-family:var(--cv-font-mono);font-variant-numeric:tabular-nums}
-
-        .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:5.6px 0;border-bottom:1px solid var(--cv-border)}
-        .toggle-label{display:flex;align-items:center;gap:8px;font-size:12.48px;color:var(--cv-text);cursor:pointer}
-        .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
-        .switch{width:32px;height:16px;padding:0;appearance:none;background:var(--cv-surface-high);border-radius:9999px;position:relative;cursor:pointer;transition:all .2s cubic-bezier(0.16,1,0.3,1);border:1px solid var(--cv-border);flex-shrink:0}
-        .switch:focus-visible{outline:2px solid var(--cv-primary);outline-offset:3px}
-        .switch.on{background:var(--cv-primary);border-color:var(--cv-primary);box-shadow:0 0 8px rgba(0,210,255,0.35)}
-        .switch::after{content:'';position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fff;transition:transform .2s cubic-bezier(0.16,1,0.3,1);box-shadow:0 1px 3px rgba(0,0,0,.4)}
-        .switch.on::after{transform:translateX(16px)}
-
-        .slider-row{padding:7.2px 0;border-bottom:1px solid var(--cv-border)}
-        .slider-top{display:flex;justify-content:space-between;font-size:12.16px;color:var(--cv-text-muted);margin-bottom:4.8px}
-        .slider-val{color:var(--cv-primary);font-weight:600;font-family:var(--cv-font-mono);font-variant-numeric:tabular-nums}
-        input[type=range]{width:100%;height:4px;-webkit-appearance:none;background:var(--cv-surface-high);border-radius:9999px;outline:none;cursor:pointer}
-        input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--cv-primary);cursor:pointer;box-shadow:0 0 8px rgba(0,210,255,0.45);transition:transform .1s}
-        input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.15)}
-
-        .welcome-samples{width:100%;display:flex;flex-direction:column;gap:24px;max-width:720px}
-        .demo-title{font-size:9.92px;font-weight:700;color:#4a5568;text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px;text-align:center}
-        .demo-title.danger{color:#f56565}
-        .demo-grid{display:flex;gap:9.6px;justify-content:center}
-        .btn-demo{background:rgba(99,179,237,.08);border:1px solid rgba(99,179,237,.25);color:#63b3ed;border-radius:8px;padding:7.2px 16px;font-size:12.8px;font-weight:600;cursor:pointer;font-family:inherit;transition-property:background-color,border-color,transform;transition-duration:.2s;min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:5.6px;text-align:center}
-        .btn-demo:hover{background:rgba(99,179,237,.18);border-color:rgba(99,179,237,.5);transform:translateY(-1px)}
-        .btn-demo:active,.btn-open:active{transform:scale(.96)}
-
-        @container lv (max-width: 900px) {
-          .app{align-items:stretch;justify-content:flex-start;height:100cqh}
-          .welcome { display:block; overflow-y:auto; overflow-x:hidden; height:100cqh; min-height:0; position:fixed; inset:0; -webkit-overflow-scrolling:touch; }
-          .welcome-main { padding:17.6px 16px 20px; gap:16px; flex:none; width:100%; justify-content:flex-start; overflow:visible; min-height:auto; }
-          .welcome-main::before { display:none; }
-          .welcome-main > div { max-width:100%; }
-          .welcome-sidebar { width:100%; border-left:none; border-top:1px solid #1e293b; padding:17.6px 16px 22.4px; flex:none; background:#020617; overflow:visible; gap:16px; }
-          .logo-icon{font-size:37.6px;animation:none;margin-top:1.6px}
-          .logo-title{font-size:clamp(32px,9cqw,39.2px);line-height:1;text-wrap:balance}
-          .logo-sub{font-size:10.88px;line-height:1.35;margin-top:8.8px!important;text-wrap:balance}
-          .dropzone{padding:16px 14.4px;border-radius:14px;min-height:0!important}
-          .dropzone:hover,.dropzone.over{transform:none}
-          .dz-icon{font-size:26.4px;margin-bottom:5.6px}
-          .dz-title{font-size:15.2px;margin-bottom:3.2px}
-          .dz-sub{font-size:11.52px;line-height:1.4;text-wrap:pretty}
-          .dz-or{display:none}
-          .btn-open{width:100%;min-height:44px;justify-content:center;padding:11.2px 16px;margin-top:12.8px}
-          .welcome-samples{gap:13.6px;max-width:100%}
-          .demo-title{text-align:left;margin-bottom:7.2px;color:#64748b;letter-spacing:.08em}
-          .demo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;justify-content:stretch}
-          .demo-grid-stress{grid-template-columns:minmax(0,1fr)}
-          .btn-demo{width:100%;min-height:44px;padding:10.4px 7.2px;font-size:12.48px;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
-          .changelog-title{margin-bottom:16px}
-          .changelog-ver{margin-top:17.6px}
-          .changelog-item{font-size:11px;line-height:1.5;margin-bottom:8.8px}
-        }
-
-        @container lv (max-width: 360px) {
-          .demo-grid{grid-template-columns:minmax(0,1fr)}
-          .logo-title{font-size:30.4px}
-        }
-
-        @container lv (max-width: 900px) and (orientation: landscape) and (max-height: 520px) {
-          .welcome{display:flex;flex-direction:row}
-          .welcome-main{width:62%;padding:13.6px;gap:10.4px}
-          .welcome-sidebar{width:38%;border-top:none;border-left:1px solid #1e293b;overflow-y:auto;padding:13.6px}
-          .logo-icon{display:none}
-          .logo-sub{display:none}
-          .dropzone{padding:12px}
-          .welcome-samples{gap:8.8px}
-        }
-
-        .help-text{font-size:11.52px;color:#2d3748;line-height:1.6}
-        .loading-3d{font-size:13.6px;color:#4a5568}
-        
-        .btn-record {
-          width: 100%;
-          margin-top: 12px;
-          padding: 10px;
-          border-radius: 10px;
-          border: 1px solid rgba(239, 68, 68, 0.2);
-          background: rgba(239, 68, 68, 0.1);
-          color: #fca5a5;
-          font-size: 11px;
-          font-weight: 600;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 10px;
-          cursor: pointer;
-          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .btn-record:hover:not(:disabled) {
-          background: rgba(239, 68, 68, 0.2);
-          border-color: rgba(239, 68, 68, 0.4);
-          transform: translateY(-1px);
-        }
-        .btn-record.recording {
-          background: rgba(239, 68, 68, 0.25);
-          border-color: #ef4444;
-          color: #fff;
-        }
-        .record-dot {
-          width: 8px;
-          height: 8px;
-          background: #ef4444;
-          border-radius: 50%;
-          box-shadow: 0 0 10px rgba(239, 68, 68, 0.5);
-        }
-        .recording .record-dot {
-          animation: pulse-red 1s infinite;
-        }
-        @keyframes pulse-red {
-          0% { transform: scale(1); opacity: 1; }
-          50% { transform: scale(1.4); opacity: 0.5; }
-          100% { transform: scale(1); opacity: 1; }
-        }
-        .debug-btn {
-          background: rgba(255,255,255,0.08);
-          border: 1px solid rgba(255,255,255,0.12);
-          color: #fff;
-          border-radius: 6px;
-          width: 24px;
-          height: 24px;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 14px;
-          font-weight: 500;
-          transition: all 0.2s;
-        }
-        .debug-btn:hover {
-          background: rgba(255,255,255,0.15);
-          border-color: rgba(255,255,255,0.25);
-          transform: translateY(-1px);
-        }
-        .debug-btn:active {
-          transform: translateY(0);
-        }
-
-        /* ── EMBED MODE ── */
-        .embed-topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 999; display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: rgba(8,12,24,0.85); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(255,255,255,0.06); }
-        .embed-logo { font-size: 12px; font-weight: 800; color: #63b3ed; letter-spacing: .05em; }
-        .embed-name { font-size: 11px; color: #94a3b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 200px; }
-        .embed-spacer { flex: 1; }
-        .embed-btn { background: rgba(99,179,237,0.12); border: 1px solid rgba(99,179,237,0.25); border-radius: 6px; color: #63b3ed; font-size: 10px; font-weight: 600; padding: 4px 8px; cursor: pointer; text-decoration: none; display: flex; align-items: center; gap: 4px; }
-        .embed-btn:hover { background: rgba(99,179,237,0.22); }
-
-        /* ── SHARE DIALOG ── */
-        .share-overlay { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,0.75); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 16px; }
-        .share-dialog { background: #0f172a; border: 1px solid #1e293b; border-radius: 16px; padding: 24px; max-width: 560px; width: 100%; box-shadow: 0 24px 80px rgba(0,0,0,0.7); position: relative; }
-        .share-title { font-size: 17.6px; font-weight: 700; margin-bottom: 4px; color: #f1f5f9; padding-right: 30px; }
-        .share-sub { font-size: 12.8px; color: #64748b; margin-bottom: 19.2px; }
-        .share-code { background: #020617; border: 1px solid #1e293b; border-radius: 8px; padding: 13.6px; font-family: monospace; font-size: 11px; color: #7dd3fc; word-break: break-all; line-height: 1.6; margin-bottom: 12px; max-height: 120px; overflow-y: auto; }
-        .share-preview-label { font-size: 10px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 8px; }
-        .share-actions { display: flex; gap: 8px; margin-top: 12px; }
-        .share-copy-btn { flex: 1; background: linear-gradient(135deg,#4299e1,#6366f1); color: #fff; border: none; border-radius: 8px; padding: 9.6px 16px; font-size: 13px; font-weight: 600; cursor: pointer; transition: opacity .2s; }
-        .share-copy-btn:hover { opacity: 0.9; }
-        .share-close-btn { position: absolute; top: 19.2px; right: 19.2px; background: #ef4444; border: none; color: #fff; border-radius: 8px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; cursor: pointer; transition: background .2s; z-index: 10; }
-        .share-close-btn:hover { background: #dc2626; }
-        .share-open-link { display: block; font-size: 10px; color: #6366f1; text-align: center; margin-top: 12px; text-decoration: none; }
-        .share-open-link:hover { text-decoration: underline; }
-        .plan-map-dialog { position:relative; background:#0f172a; border:1px solid #1e293b; border-radius:12px; width:min(96cqw, 980px); max-height:92cqh; padding:16px; box-shadow:0 24px 80px rgba(0,0,0,.7); display:flex; flex-direction:column; gap:12px; }
-        .plan-map-title { display:flex; align-items:center; justify-content:space-between; gap:12px; color:#f8fafc; font-size:16px; font-weight:800; }
-        .plan-map-image-wrap { background:#f6f4ee; border:1px solid #334155; border-radius:8px; overflow:auto; display:flex; justify-content:center; align-items:flex-start; max-height:68cqh; }
-        .plan-map-image { display:block; max-width:100%; height:auto; image-rendering:auto; }
-        .plan-map-meta { display:flex; flex-wrap:wrap; gap:8px; color:#94a3b8; font-size:11px; }
-        .plan-map-meta span { background:#020617; border:1px solid #1e293b; border-radius:6px; padding:5.6px 8px; }
-        .plan-map-actions { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
-
-        .share-input-row { display: flex; gap: 8px; margin-bottom: 19.2px; }
-        .share-url-input { flex: 1; background: #020617; border: 1px solid #1e293b; border-radius: 8px; padding: 9.6px 12.8px; font-size: 13px; color: #f1f5f9; outline: none; }
-        .share-url-input:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,0.2); }
-        .btn-verify { background: #1e293b; border: 1px solid #334155; color: #94a3b8; border-radius: 8px; padding: 9.6px 16px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: all 0.2s; }
-        .btn-verify:hover:not(:disabled) { background: #334155; color: #fff; }
-        .btn-verify:disabled { opacity: 0.5; cursor: not-allowed; }
-        .btn-verify.valid { border-color: #10b981; color: #10b981; }
-        .btn-verify.invalid { border-color: #ef4444; color: #ef4444; }
-
-        .validation-msg { font-size: 11px; margin-top: -12.8px; margin-bottom: 16px; display: flex; align-items: center; gap: 4px; }
-        .validation-msg.valid { color: #10b981; }
-        .validation-msg.invalid { color: #ef4444; }
-        .validation-msg.checking { color: #63b3ed; }
-
-        .share-size-row { display: flex; align-items: center; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
-        .share-size-preset { background: #1e293b; border: 1px solid #334155; border-radius: 6px; color: #94a3b8; font-size: 10px; font-weight: 600; padding: 4px 8px; cursor: pointer; transition: all 0.15s; }
-        .share-size-preset:hover, .share-size-preset.active { background: #334155; color: #f1f5f9; border-color: #6366f1; }
-        .share-size-input { width: 60px; background: #020617; border: 1px solid #1e293b; border-radius: 6px; padding: 4px 6px; font-size: 12px; color: #f1f5f9; outline: none; text-align: center; }
-        .share-size-input:focus { border-color: #3b82f6; }
-        .share-toggle-row { display: flex; align-items: center; gap: 10px; padding: 9.6px 12.8px; background: rgba(99,102,241,0.06); border: 1px solid rgba(99,102,241,0.15); border-radius: 8px; margin-bottom: 14.4px; }
-        .share-toggle-label { flex: 1; font-size: 12px; color: #c7d2fe; }
-        .share-toggle-label small { display: block; font-size: 10px; color: #64748b; margin-top: 2px; }
-        .embed-fullscreen-btn { background: rgba(99,179,237,0.12); border: 1px solid rgba(99,179,237,0.25); border-radius: 6px; color: #63b3ed; font-size: 14px; padding: 4px 8px; cursor: pointer; text-decoration: none; display: flex; align-items: center; justify-content: center; transition: background 0.2s; }
-        .embed-fullscreen-btn:hover { background: rgba(99,179,237,0.25); }
-
-        @container lv (max-width: 768px) {
-          .sidebar-container { display: none; }
-          .sidebar-container.open { 
-            display: flex; position: fixed; inset: 0; z-index: 9999; width: 100cqw; height: 100cqh;
-            background: rgba(8,12,24,.96); backdrop-filter: blur(12px);
-          }
-          .sidebar { width: 100%; height: 100%; border-left: none; padding: 32px 24px 96px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-          .sidebar-container.open .mobile-sidebar-close { display: inline-flex; }
-          .btn-menu { display: flex !important; }
-          .tb-file, .tb-badge, .tb-stat { display: none; }
-          .s-label { font-size: 14.4px; margin-top: 16px; color: #a0aec0; }
-          .toggle-row, .slider-row, .info-row { padding: 12.8px 0; font-size: 16px; }
-          .toggle-label { font-size: 16.8px; }
-          .switch { width: 44px; height: 24px; }
-          .switch::after { width: 18px; height: 18px; top: 2px; left: 2px; }
-          .switch.on::after { transform: translateX(20px); }
-          .btn-back { font-size: 16px; padding: 8px 9.6px; }
-          .hide-mobile { display: none !important; }
-          .hide-mobile-flex { display: none !important; }
-          .btn-fit { display: none !important; }
-          .show-mobile-flex { display: flex !important; }
-          .mobile-drawer-header { display: block !important; }
-        }
-        .show-mobile-flex { display: none; }
-        .mobile-drawer-header { display: none; }
-      `}</style>
+      {/* The first element, always there: the instance is found from it. Its rules are in the
+          application's stylesheet, which whoever mounts the application puts where it renders. */}
+      <template ref={anchorRef} />
 
       {/* The start screen sizes this canvas as it draws on it. A driven instance may show no start
           screen and still shows the background, so there the canvas is stretched over the instance. */}
@@ -4320,6 +4052,13 @@ export default function App({ mounted }: AppProps = {}) {
                         lang={lang}
                         preserveDrawingBuffer={preserveDrawingBuffer}
                         onContextLost={reportContextLost}
+                        pixelRatioCap={hostSettings?.pixelRatioCap}
+                        powerPreference={hostSettings?.powerPreference}
+                        hidden={sectionHidden}
+                        markedStation={markedStation}
+                        onLegClick={reportLeg}
+                        onEntranceClick={reportEntrance}
+                        cameraLink={cameraLink}
                       />
                     ) : (
                       <CaveViewerNextGen
@@ -4405,7 +4144,7 @@ export default function App({ mounted }: AppProps = {}) {
                 )}
 
                 {/* Station detail card overlay (Single Station Inspection) */}
-                {measurementMode === 'off' && selectedStations.length > 0 && showStationCard && showChrome && (
+                {measurementMode === 'off' && selectedStations.length > 0 && showStationCard && stationPopup && (
                     <StationDetailCard
                       stations={selectedStations}
                       onClose={() => setShowStationCard(false)}
@@ -4425,14 +4164,29 @@ export default function App({ mounted }: AppProps = {}) {
                 )}
 
                 {/* ─── Speleo Compass Rose (Severka & Azimuth) ─── */}
-                <div style={{ position: 'absolute', top: isEmbedMode ? '50px' : '18px', left: '18px', zIndex: 30, transition: 'top 0.25s ease, left 0.25s ease' }}>
+                {opts.showHud !== false && <div style={{ position: 'absolute', top: isEmbedMode ? '50px' : compactChrome && hostSettings?.toolbarPlacement !== 'bottom' ? `${stripHeight() + 10}px` : '18px', left: '18px', zIndex: 30, transition: 'top 0.25s ease, left 0.25s ease' }}>
                   <CompassRose
                     cameraData={cameraData}
                     lang={lang}
                     size={54}
                     onResetNorth={() => requestView(anchorRef.current, 'top')}
                   />
-                </div>
+                </div>}
+
+                {compactChrome && hostSettings && (
+                  <CompactStrip
+                    t={t}
+                    opts={opts}
+                    setOpts={setOpts}
+                    layers={modelLayersShown}
+                    controls={hostSettings.compactControls}
+                    placement={hostSettings.toolbarPlacement}
+                    fullscreen={hostSettings.fullscreen}
+                    fullscreenOn={fullscreenOn}
+                    onFullscreen={toggleFullscreen}
+                    onView={preset => { void cameraDriverRef.current?.goToView(preset, true).catch(() => {}) }}
+                  />
+                )}
 
                 {/* ─── Floating Z-Slice Overlay Slider ─── */}
                 {showChrome && <FloatingClippingSlider
@@ -4455,14 +4209,18 @@ export default function App({ mounted }: AppProps = {}) {
       system: <SystemSection bindings={navigationBindings} />,
     }} />
   )}
-            <ScaleBar cameraData={cameraData} />
+            {opts.showHud !== false && <>
+            <ScaleBar cameraData={cameraData} bottom={legendBottom} />
             <ColorScaleLegend 
               caveLegend={legendCave} 
               surfLegend={legendSurf} 
+              shadingLegend={shadingLegend}
               lang={lang} 
               baseAltitude={baseAltitude}
               altitudeMode={opts.altitudeMode}
+              bottom={legendBottom}
             />
+            </>}
             <ProcessingOverlay info={processingInfo} lang={lang} />
           </div>
         </div>

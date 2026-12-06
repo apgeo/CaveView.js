@@ -1,10 +1,11 @@
 import packageJson from '../../package.json'
 import { renderInShadowRoot } from '../shadowInstance'
-import { HostLink } from '@shared/host/hostLink'
+import { HostLink, hostSettings } from '@shared/host/hostLink'
 import { drawingSurfaces, scriptAddressFolder } from '@shared/utils/instanceRoot'
 import { ControllerError, type Controller, type MountOptions } from './api'
 import { checkScriptFolder, readAssetBase } from './assetBase'
-import { createController, readChrome, readLanguage } from './controller'
+import { createController, readChrome, readLanguage, STARTING_OPTIONS } from './controller'
+import { fromViewOptions, HOSTED_DEFAULTS, readDisplayOptions, readViewOptions } from './viewOptions'
 
 // Elements that hold a viewer at this moment: one element takes one viewer at a time.
 const occupied = new WeakSet<HTMLElement>()
@@ -38,12 +39,24 @@ export function mount(el: HTMLElement, options: MountOptions = {}): Controller {
   for (const flag of ['preserveDrawingBuffer', 'fileControls'] as const) {
     if (options[flag] !== undefined && typeof options[flag] !== 'boolean') throw new ControllerError('invalid_argument', `${flag} is true or false`)
   }
-  const link = new HostLink({
-    chrome: readChrome(options.chrome ?? 'none'),
+  const chrome = readChrome(options.chrome ?? 'none')
+  const display = readDisplayOptions(options)
+  // The options the viewer starts with: a hosted viewer's own, then the host's.
+  const view = options.view === undefined ? { change: {} } : readViewOptions(options.view)
+  const link = new HostLink(hostSettings({
+    chrome,
     language: options.language === undefined ? 'en' : readLanguage(options.language),
     fileControls: options.fileControls ?? false,
     preserveDrawingBuffer: options.preserveDrawingBuffer ?? false,
-  })
+    compactControls: display.compactControls,
+    toolbarPlacement: display.toolbarPlacement,
+    fullscreen: display.fullscreen,
+    stationPopup: display.stationPopup ?? chrome !== 'none',
+    pixelRatioCap: display.pixelRatioCap,
+    powerPreference: display.powerPreference,
+    theme: display.theme,
+    initialOptions: { ...HOSTED_DEFAULTS, ...fromViewOptions(view.change) },
+  }))
   const assetBase = readAssetBase(options.assetBase)
   checkScriptFolder(scriptAddressFolder())
   const drawing = canDraw()
@@ -55,6 +68,8 @@ export function mount(el: HTMLElement, options: MountOptions = {}): Controller {
     drawing,
     version: GIT_COMMIT ? `${packageJson.version}+${GIT_COMMIT}` : packageJson.version,
     teardown: () => { occupied.delete(el); teardown() },
+    startingOptions: { ...STARTING_OPTIONS, ...view.change },
+    stationPopupGiven: display.stationPopup !== undefined,
   })
   if (drawing) {
     let instance

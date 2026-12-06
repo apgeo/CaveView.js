@@ -123,22 +123,6 @@ export const CalibrationModal: React.FC<Props> = ({ svgText, cave, onCalibrate, 
           </div>
         </div>
       </div>
-      <style>{`
-        .calibration-overlay { position: fixed; top: 0; left: 0; width: 100cqw; height: 100cqh; background: rgba(0,0,0,0.85); z-index: 10000; display: flex; align-items: center; justify-content: center; color: white; font-family: sans-serif; }
-        .calibration-content { background: #1a1a1a; width: 95cqw; height: 95cqh; border-radius: 12px; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,0.5); border: 1px solid #333; overflow: hidden; }
-        header { padding: 16px 24px; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; }
-        .btn-close { background: none; border: none; color: #888; font-size: 32px; cursor: pointer; }
-        .calibration-body { flex: 1; display: flex; overflow: hidden; padding: 16px; gap: 16px; }
-        .svg-container { flex: 3; overflow: auto; background: #eee; border-radius: 8px; display: flex; flex-direction: column; position: relative; }
-        .instruction { background: rgba(0,0,0,0.7); color: #4fc3f7; padding: 8px 16px; margin: 0; border-bottom: 1px solid #333; font-size: 14.4px; }
-        .controls { flex: 1; display: flex; flex-direction: column; gap: 16px; min-width: 250px; }
-        .station-picker select { width: 100%; padding: 9.6px; background: #2a2a2a; color: white; border: 1px solid #444; border-radius: 6px; margin-top: 8px; }
-        .points-list { flex: 1; overflow-y: auto; background: #222; border-radius: 8px; padding: 16px; }
-        .points-list ul { list-style: none; padding: 0; margin: 0; }
-        .points-list li { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #333; font-size: 13.6px; }
-        .btn-primary { background: #2196f3; color: white; border: none; padding: 16px; border-radius: 8px; font-weight: bold; cursor: pointer; }
-        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-      `}</style>
     </div>
   );
 };
