@@ -220,8 +220,10 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
   const dragRef = useRef<{ startX: number; startY: number; isDragging: boolean }>({ startX: 0, startY: 0, isDragging: false })
   const [copied, setCopied] = useState(false)
   // A hosted viewer's card says nothing that places the station on the earth: no latitude or
-  // longitude, worked out or guessed, no map links and no terrain download. The station's name, the
-  // file's own coordinates and the depths stay.
+  // longitude, worked out or guessed, no map links and no terrain download. Nor does it offer what
+  // only the standalone application does with a station: standing or crawling a caver figure there,
+  // or cutting a profile through the stations chosen. The station's name, the file's own
+  // coordinates, the depths and the measurements between chosen stations stay.
   const hosted = isHosted()
   
   // State for manual GPS entry
@@ -711,7 +713,7 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
       )}
 
       {/* Mierka - Jaskyniar */}
-      {stations.length === 1 && !editGps && (
+      {stations.length === 1 && !editGps && !hosted && (
         <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', gap: 8 }}>
             <button 
@@ -738,7 +740,7 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
         </div>
       )}
 
-      {stations.length >= 2 && (
+      {stations.length >= 2 && !hosted && (
         <button 
           onClick={() => onSetProfile(stations)}
           style={{ marginTop: 8, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '10px', background: '#3b82f6', border: 'none', borderRadius: 8, color: 'white', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}

@@ -4,7 +4,9 @@ import { cameraState, openModel, openModelFromHost, pressViewerKey, SIMPLE_MODEL
 // A station's card in a viewer hosted by another page shows the station's name, the file's own
 // coordinates and the depth, and nothing that places it on the earth: no latitude or longitude, no
 // link to a map, no terrain download. The links are not requests, so the check on outbound requests
-// does not see them; this one looks at the card itself. The standalone application keeps them all.
+// does not see them; this one looks at the card itself. Nor does it offer what only the standalone
+// application does with a station: a caver figure stood or crawling there. The standalone
+// application keeps them all.
 
 test.use({ locale: 'en-US', timezoneId: 'UTC' })
 test.skip(({ isMobile }) => isMobile, 'Precise picking on the model is a desktop check.')
@@ -38,6 +40,8 @@ async function openCard(page: Page, query?: string): Promise<Locator> {
   return card
 }
 
+const CAVER = /Standing \(|Crawling \(|^REMOVE CAVER$/
+
 for (const model of [SIMPLE_MODEL, SURFACE_MODEL]) {
   for (const [label, query] of [
     ['embedded', `model=${model}&embed=true`],
@@ -54,6 +58,7 @@ for (const model of [SIMPLE_MODEL, SURFACE_MODEL]) {
       await expect(card.getByRole('button', { name: /^(Add|Edit)$/ })).toHaveCount(0)
       await expect(card.getByRole('button', { name: /DMR/ })).toHaveCount(0)
       await expect(card).not.toContainText(/\d+\.\d{6}°/)
+      await expect(card.getByRole('button', { name: CAVER })).toHaveCount(0)
     })
   }
 }
@@ -65,4 +70,5 @@ test('standalone: the station card shows where the station is on the earth, with
   await expect(card).toContainText('Longitude')
   await expect(card.getByRole('link', { name: /Google Maps/ })).toHaveAttribute('href', /^https:\/\/maps\.google\.com\/\?q=/)
   await expect(card.getByRole('link', { name: /ZBGIS/ })).toHaveCount(1)
+  await expect(card.getByRole('button', { name: CAVER })).toHaveCount(3)
 })
