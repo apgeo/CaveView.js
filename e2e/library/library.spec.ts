@@ -1,0 +1,193 @@
+import fs from 'node:fs'
+import { test, expect, type Page } from '@playwright/test'
+import {
+  box, canvas, events, kept, leftBehind, mountViewer, NOTHING_LEFT, openModel, showModel, waitForStillBox, whenReady,
+} from '../host/controllerHost'
+import { linksNotAllowed, offOriginLinks, pressEverything, watchOutbound } from './walk'
+
+// The built library, as a host gets it: the folder scripts/build-library.mjs made, served as plain
+// files, and a host page that imports `mount` from it. What is checked here is what only the built
+// files can show: that they find one another wherever the folder is served from, that a viewer
+// made from them sends nothing off its server whatever is pressed in it, and that it runs under
+// the content security policy a careful host sets.
+
+test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 1400, height: 900 } })
+
+const LIBRARY = '/lib/lochviewer.js'
+const PAGE = '/e2e/host/controller.html'
+const SIMPLE = '/test_simple.lox'
+// Walls and a terrain surface calibrated to S-JTSK: the only kind of model a map source applies
+// to. With the simple one alone, a viewer that would fetch map tiles has nothing to fetch them for.
+const SURFACE = '/test_model2.lox'
+
+async function openHostPage(page: Page, query = '') {
+  await page.goto(`${PAGE}?lib=${LIBRARY}${query ? `&${query}` : ''}`)
+  await expect(page.locator('body')).toHaveAttribute('data-library', 'loaded', { timeout: 60_000 })
+}
+
+/** Fails the test if the page opens a message box of the browser, by any route. */
+function recordDialogs(page: Page) {
+  const seen: string[] = []
+  page.on('dialog', dialog => { seen.push(`${dialog.type()}: ${dialog.message()}`); void dialog.dismiss() })
+  return seen
+}
+
+test('the module gives a host mount, the interface number and the error class, and nothing else', async ({ page }) => {
+  await openHostPage(page)
+  const given = await page.evaluate(() => {
+    const { library } = (window as unknown as { __lv: { library: Record<string, unknown> } }).__lv
+    return { names: Object.keys(library).sort(), api: library.API_VERSION, mount: typeof library.mount, error: typeof library.ControllerError }
+  })
+  expect(given).toEqual({ names: ['API_VERSION', 'ControllerError', 'mount'], api: 1, mount: 'function', error: 'function' })
+})
+
+test('a viewer made from the built files shows a model, fetching its worker and its fonts from beside its script', async ({ page, context, baseURL }) => {
+  const watch = await watchOutbound(context, baseURL!)
+  await openHostPage(page)
+  await mountViewer(page, 'box-a', { chrome: 'full' })
+  const ready = await whenReady(page, 'box-a')
+  expect(ready).toMatchObject({ failed: false, value: { api: 1, viewer: 'dankez-caveview' } })
+  const loaded = await showModel(page, 'box-a', SURFACE)
+  expect(loaded).toMatchObject({ openId: 1, format: '.lox', stations: 5, stationRefs: true })
+  expect(loaded.layers).toEqual(expect.arrayContaining(['scraps', 'terrain']))
+  expect((await waitForStillBox(page, 'box-a')).length).toBeGreaterThan(20_000)
+  await page.evaluate(() => document.fonts.ready)
+  // The icons are drawn with the icon font, not as the words that name them.
+  expect(await page.evaluate(() => Array.from(document.fonts).map(face => `${face.family.replace(/"/g, '')}:${face.status}`).sort()))
+    .toEqual(['LochViewer Inter:loaded', 'LochViewer JetBrains Mono:loaded', 'LochViewer Material Symbols:loaded'])
+  const requested = watch.requested()
+  expect(requested.filter(path => /worker/.test(path))).toEqual([expect.stringMatching(/^\/lib\/assets\/parser\.worker-[\w-]+\.js$/)])
+  expect(requested.filter(path => /\.woff2$/.test(path)).sort()).toEqual([
+    expect.stringMatching(/^\/lib\/assets\/InterVariable-[\w-]+\.woff2$/),
+    expect.stringMatching(/^\/lib\/assets\/JetBrainsMono-[\w-]+\.woff2$/),
+    expect.stringMatching(/^\/lib\/assets\/MaterialSymbolsOutlined-subset-[\w-]+\.woff2$/),
+  ])
+  // Everything the page asked for is the host page, the model the page fetched, or the library's own.
+  expect(requested.filter(path => !path.startsWith('/lib/') && !path.startsWith('/e2e/host/') && path !== SURFACE)).toEqual([])
+  expect(await watch.sweep(page)).toEqual([])
+})
+
+test.describe('assetBase', () => {
+  test('a viewer told where its files are fetches its worker, its fonts and its texture from there', async ({ page, context, baseURL }) => {
+    const watch = await watchOutbound(context, baseURL!)
+    await openHostPage(page)
+    await mountViewer(page, 'box-a', { chrome: 'full', assetBase: '/files' })
+    await showModel(page, 'box-a', SIMPLE)
+    await page.evaluate(() => document.fonts.ready)
+    // The wall texture is fetched when the textured walls are switched on.
+    const viewer = box(page, 'box-a')
+    await viewer.getByRole('navigation', { name: 'Control categories' }).getByRole('button', { name: 'Layers & data' }).click()
+    const textured = viewer.getByRole('switch', { name: /Cave texture|Textured|Render/i }).first()
+    if (await textured.count()) await textured.click()
+    await page.waitForTimeout(1500)
+    const requested = watch.requested()
+    const own = requested.filter(path => /worker|\.woff2$|cave_limestone/.test(path))
+    expect(own.filter(path => path.startsWith('/lib/'))).toEqual([])
+    expect(own.filter(path => /worker/.test(path))).toEqual([expect.stringMatching(/^\/files\/assets\/parser\.worker-[\w-]+\.js$/)])
+    expect(own.filter(path => /\.woff2$/.test(path))).toHaveLength(3)
+    fs.writeFileSync(test.info().outputPath('requested.txt'), requested.join('\n') + '\n')
+  })
+
+  test('a folder that does not hold them: the open fails with worker_failed, which is not the file\'s fault', async ({ page }) => {
+    await openHostPage(page)
+    await mountViewer(page, 'box-a', { assetBase: '/nowhere/' })
+    await whenReady(page, 'box-a')
+    const outcome = await openModel(page, 'box-a', SIMPLE)
+    expect(outcome).toMatchObject({ failed: true, name: 'ControllerError', code: 'worker_failed' })
+    expect((await events(page, 'box-a', 'error')).map(error => [error.code, error.openId])).toEqual([['worker_failed', 1]])
+    // A viewer beside it, left to find its files by itself, is not affected.
+    await mountViewer(page, 'box-b')
+    await showModel(page, 'box-b', SIMPLE)
+  })
+})
+
+for (const model of [SIMPLE, SURFACE]) {
+  test(`a viewer with its full interface (${model}): no request leaves the origin whatever is pressed, no message box, nothing stored`, async ({ page, context, baseURL, browserName }) => {
+    // The model with walls and a terrain surface, drawn in software, takes WebKit most of an hour to walk.
+    test.setTimeout((model === SURFACE ? 75 : 40) * 60_000)
+    const watch = await watchOutbound(context, baseURL!)
+    const dialogs = recordDialogs(page)
+    await openHostPage(page)
+    // Everything a host can switch on that the default leaves off.
+    await mountViewer(page, 'box-a', { chrome: 'full', fileControls: true, language: 'en' })
+    await showModel(page, 'box-a', model)
+    await waitForStillBox(page, 'box-a')
+    const viewer = box(page, 'box-a')
+
+    // The station card, or the card of a point of the model: pressed for in a few places of the plan.
+    const area = (await canvas(page, 'box-a').boundingBox())!
+    await page.mouse.click(area.x + area.width * 0.85, area.y + area.height * 0.5)
+    await page.keyboard.press('1')
+    await waitForStillBox(page, 'box-a')
+    for (const [fx, fy] of [[0.5, 0.5], [0.45, 0.55], [0.55, 0.45], [0.5, 0.6], [0.4, 0.5]]) {
+      if (await viewer.locator('.station-detail-card').count()) break
+      await page.mouse.click(area.x + area.width * fx, area.y + area.height * fy)
+      await page.waitForTimeout(browserName === 'webkit' ? 1500 : 500)
+    }
+    // Every view preset and shortcut the keyboard offers, each toggle pressed twice.
+    for (const key of ['1', '2', '3', '4', 'o', 'o', 'c', 'c', 'h', 'h']) await page.keyboard.press(key)
+
+    const links = new Set<string>()
+    const { pressed, missed } = await pressEverything(page, 'box-a', links)
+    fs.writeFileSync(test.info().outputPath('controls-pressed.txt'), [...pressed, '', 'not pressed:', ...missed, '', 'links off the origin:', ...links].join('\n') + '\n')
+    expect(pressed.length, 'controls pressed').toBeGreaterThan(40)
+    // The language, by every switch that offers it.
+    for (const lang of ['SK', 'DE', 'FR', 'EN']) {
+      const buttons = viewer.getByRole('button', { name: lang, exact: true })
+      for (let i = 0; i < await buttons.count(); i++) await buttons.nth(i).click({ timeout: 1500 }).catch(() => {})
+    }
+
+    await page.waitForTimeout(3000)
+    await offOriginLinks(page, 'box-a', links)
+    expect.soft(await watch.sweep(page), 'requests that left the origin').toEqual([])
+    expect.soft(linksNotAllowed(links), 'links to another site').toEqual([])
+    expect.soft(dialogs, 'message boxes of the browser').toEqual([])
+    expect.soft((await kept(page)).dialogs, 'message boxes asked for').toEqual([])
+    expect.soft(await page.evaluate(async () => ({
+      local: Object.keys(localStorage), session: Object.keys(sessionStorage), databases: ((await indexedDB.databases?.()) ?? []).map(db => db.name), cookies: document.cookie,
+    })), 'what the viewer stored in the browser').toEqual({ local: [], session: [], databases: [], cookies: '' })
+    // No map source is offered at all, nor a share link.
+    expect.soft(await viewer.locator('option[value^="wms-"]').count(), 'map sources offered').toBe(0)
+    expect.soft(await viewer.getByRole('button', { name: 'Share', exact: true }).count(), 'share buttons').toBe(0)
+  })
+}
+
+test('under a content security policy that allows the page\'s own server only, the viewer loads, draws and breaks no rule', async ({ page }) => {
+  const violations: string[] = []
+  await page.exposeFunction('__violation', (text: string) => { violations.push(text) })
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', event => {
+      void (window as unknown as { __violation(text: string): void }).__violation(`${event.violatedDirective} ${event.blockedURI}`)
+    })
+  })
+  const response = await page.goto(`${PAGE}?lib=${LIBRARY}&csp=1`)
+  expect(response!.headers()['content-security-policy']).toContain("default-src 'none'")
+  await expect(page.locator('body')).toHaveAttribute('data-library', 'loaded', { timeout: 60_000 })
+  await mountViewer(page, 'box-a', { chrome: 'full' })
+  const loaded = await showModel(page, 'box-a', SURFACE)
+  expect(loaded.stations).toBe(5)
+  const viewer = box(page, 'box-a')
+  await expect(viewer.getByRole('group', { name: 'Quick tools' })).toBeVisible()
+  // The viewer's own rules took effect: its toolbar is laid out as a row, not as unstyled text.
+  expect((await viewer.locator('.topbar').boundingBox())!.height).toBeLessThan(80)
+  await page.evaluate(() => document.fonts.ready)
+  expect(await page.evaluate(() => Array.from(document.fonts).filter(face => face.status !== 'loaded').map(face => face.family))).toEqual([])
+  expect((await waitForStillBox(page, 'box-a')).length).toBeGreaterThan(20_000)
+  expect(violations).toEqual([])
+})
+
+test('mounted, shown a model and destroyed five times from the built files, the page is left with what it started with', async ({ page }) => {
+  await openHostPage(page)
+  const before = await kept(page)
+  for (let round = 0; round < 5; round++) {
+    await mountViewer(page, 'box-a', { chrome: round % 2 ? 'none' : 'full' })
+    await showModel(page, 'box-a', round % 2 ? SIMPLE : SURFACE)
+    const live = await page.evaluate(() => {
+      const w = window as unknown as { __lv: { destroy(id: string): void }; __kept: { contexts(): number } }
+      w.__lv.destroy('box-a')
+      return w.__kept.contexts()
+    })
+    expect(live, `drawing contexts right after destroy ${round + 1}`).toBe(0)
+  }
+  expect(leftBehind(before, await kept(page))).toEqual(NOTHING_LEFT)
+})
