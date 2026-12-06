@@ -83,9 +83,10 @@ export function linksNotAllowed(links: Set<string>) {
   return [...links].filter(link => !ALLOWED_LINKS.some(allowed => allowed.link.test(link)))
 }
 
-// Controls the walk does not press: the ones that take the whole screen, fold the sidebar away,
-// record a video, or switch the language (a switch renames everything already pressed).
-const NOT_PRESSED = [/fullscreen/i, /^(sk|en|de|fr)$/i, /record/i, /collapse to icons/i, /select \.tif/i]
+// Controls the walk does not press: the ones that close the model or open another (a host may ask
+// for them), take the whole screen, fold the sidebar away, record a video, or switch the language
+// (a switch renames everything already pressed).
+const NOT_PRESSED = [/close model/i, /open model/i, /fullscreen/i, /^(sk|en|de|fr)$/i, /record/i, /collapse to icons/i, /select \.tif/i]
 // A window open on top of the viewer: its controls are walked first, then it is put away.
 const WINDOWS = '[role="dialog"], [aria-modal="true"], .share-overlay, dialog[open]'
 const LANGUAGE_GROUPS = '[aria-label="Language"], .viewer-language-bar'

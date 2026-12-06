@@ -164,6 +164,34 @@ describe('open', () => {
   })
 })
 
+describe('a model the reader opens with the viewer\'s own controls', () => {
+  it('is reported as loaded under the next number, and takes the place of an open of the host\'s under way', async () => {
+    const { controller, link, errors } = setUp()
+    vi.runAllTimers()
+    const loaded = vi.fn()
+    controller.on('loaded', loaded)
+    const open = code(controller.open(lox('host.lox')))
+    link.reports.overtaken!(1)
+    expect(await open).toBe('superseded')
+    expect(errors).toEqual([])
+    link.reports.readerLoaded!(report('own.plt', '.plt'))
+    await Promise.resolve()
+    expect(loaded.mock.calls.map(call => [call[0].openId, call[0].name, call[0].stationRefs])).toEqual([[2, 'own.plt', false]])
+    // The next open of the host's carries on from there.
+    void controller.open(lox('next.lox'))
+    link.reports.loaded!(3, report('next.lox', '.lox'))
+    await Promise.resolve()
+    expect(loaded.mock.calls.map(call => call[0].openId)).toEqual([2, 3])
+  })
+
+  it('and could not be read is reported as an error under the next number', () => {
+    const { link, errors } = setUp()
+    vi.runAllTimers()
+    link.reports.readerFailed!('unreadable', 'cut short')
+    expect(errors).toEqual([{ code: 'unreadable', openId: 1, detail: 'cut short' }])
+  })
+})
+
 describe('the station event', () => {
   const click = { name: '25c', path: ['p8', 'christmas_aven', '25c'], qualifiedName: '25c@christmas_aven.p8', x: 1, y: 2, z: 3, pointer: 'touch' as const }
 

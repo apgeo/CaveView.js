@@ -218,6 +218,7 @@ test.describe('the error event, and the codes an open fails with', () => {
     const errors = await events(page, 'box-a', 'error')
     expect(errors.map(error => [error.code, error.openId])).toEqual([['unsupported_format', 1], ['unreadable', 2], ['unreadable', 3], ['empty_model', 4]])
     for (const error of errors) expect(typeof error.detail).toBe('string')
+    expect(errors[3].detail).toBe('the file holds no leg, station or point')
     expect(await events(page, 'box-a', 'loaded')).toEqual([])
     // The viewer shows no message of its own about it, and is still good for a model.
     await expect(box(page, 'box-a').locator('.err-msg, .welcome')).toHaveCount(0)
@@ -554,6 +555,16 @@ test.describe('fileControls', () => {
     await viewer.getByRole('navigation', { name: 'Control categories' }).getByRole('button', { name: 'Files & projects' }).click()
     await expect(viewer.getByRole('button', { name: 'Close model' })).toBeVisible()
     await expect(viewer.getByLabel('Open model')).toHaveCount(2)
+    // A model the reader opens there is reported to the host like one the host opened, under the next number.
+    const plot = ['M 0 0 0 SA1', 'D 300 0 0 SA2', 'D 300 300 20 SA3', ''].join('\r\n')
+    await viewer.locator('input[type="file"][accept*=".lox"]').first().setInputFiles({ name: 'own.plt', mimeType: 'text/plain', buffer: Buffer.from(plot) })
+    await expect.poll(() => events(page, 'box-a', 'loaded').then(list => list.map(event => [event.openId, event.name, event.stationRefs])))
+      .toEqual([[1, 'test_simple.lox', true], [2, 'own.plt', false]])
+    await expect(viewer.locator('.topbar')).toContainText('own.plt')
+    // And one that cannot be read, as an error.
+    await viewer.locator('input[type="file"][accept*=".lox"]').first().setInputFiles({ name: 'broken.lox', mimeType: 'application/octet-stream', buffer: Buffer.from('not a survey') })
+    await expect.poll(() => events(page, 'box-a', 'error').then(list => list.map(event => [event.openId, event.code]))).toEqual([[3, 'unreadable']])
+    await showModel(page, 'box-a', SIMPLE)
     await expect(viewer.getByRole('button', { name: /LOX · Simple/ })).toHaveCount(0)
     // With the 3D view alone there is nothing to choose a file with, whatever the option says.
     await call(page, 'box-a', 'setChrome', 'none')

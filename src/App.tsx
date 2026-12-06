@@ -2473,7 +2473,11 @@ export default function App({ mounted }: AppProps = {}) {
       id = requestAnimationFrame(draw)
     }
     draw()
-    return () => { cancelAnimationFrame(id); window.removeEventListener('resize', resize); ctx.clearRect(0, 0, canvas.width, canvas.height) }
+    return () => {
+      cancelAnimationFrame(id); window.removeEventListener('resize', resize)
+      // A driven instance may go on showing this canvas with nothing over it.
+      if (link) ctx.clearRect(0, 0, canvas.width, canvas.height)
+    }
   }, [appState, showStart])
 
   const getExt = (name: string) => '.' + name.split('.').pop()!.toLowerCase()
@@ -2585,8 +2589,15 @@ export default function App({ mounted }: AppProps = {}) {
   // Each load takes the next number. A load that is no longer the latest stops where it stands
   // and changes nothing more, so that of two models asked for in a row the second is the one shown.
   const loadSeqRef = useRef(0)
-  // The load the driving code asked for and has not been told the outcome of.
-  const hostOpenRef = useRef<{ seq: number; openId: number; report?: ReturnType<typeof describeModel> } | null>(null)
+  // The load the driving code is told the outcome of: one it asked for (with its number), or one
+  // the reader started with the application's own controls.
+  const hostOpenRef = useRef<{ seq: number; openId?: number; report?: ReturnType<typeof describeModel> } | null>(null)
+  // A load of the driving code's that another one takes the place of is answered, not left waiting.
+  const startReportedLoad = useCallback((seq: number, openId?: number) => {
+    const before = hostOpenRef.current
+    hostOpenRef.current = link ? { seq, openId } : null
+    if (before?.openId !== undefined && openId === undefined) link?.reports.overtaken?.(before.openId)
+  }, [link])
   const [shownLoad, setShownLoad] = useState(0)
 
   const handleFile = useCallback(async (file: File, openId?: number) => {
@@ -2636,7 +2647,7 @@ export default function App({ mounted }: AppProps = {}) {
 
     const seq = ++loadSeqRef.current
     const latest = () => seq === loadSeqRef.current
-    hostOpenRef.current = openId === undefined ? null : { seq, openId }
+    startReportedLoad(seq, openId)
 
     setErrorMsg(null)
     setLoadedFile({ name: file.name, size: file.size, ext })
@@ -2660,7 +2671,7 @@ export default function App({ mounted }: AppProps = {}) {
       setProgress(95)
 
       if (parsed.segments.length === 0 && parsed.stations.length === 0 && parsed.pointCount === 0) {
-        throw new LoadFailure('empty_model', 'Súbor neobsahuje žiadne merania, stanice ani mračno bodov.')
+        throw new LoadFailure('empty_model', 'Súbor neobsahuje žiadne merania, stanice ani mračno bodov.', 'the file holds no leg, station or point')
       }
 
       processCaveData(parsed, buf)
@@ -2678,7 +2689,10 @@ export default function App({ mounted }: AppProps = {}) {
       const hostOpen = hostOpenRef.current
       if (hostOpen?.seq === seq) {
         hostOpenRef.current = null
-        link?.reports.failed?.(hostOpen.openId, e instanceof LoadFailure ? e.code : 'internal', e?.message || String(e))
+        const code = e instanceof LoadFailure ? e.code : 'internal'
+        const detail = e instanceof LoadFailure ? e.detail : e?.message || String(e)
+        if (hostOpen.openId === undefined) link?.reports.readerFailed?.(code, detail)
+        else link?.reports.failed?.(hostOpen.openId, code, detail)
       }
     }
   }, [])
@@ -2689,7 +2703,8 @@ export default function App({ mounted }: AppProps = {}) {
     const hostOpen = hostOpenRef.current
     if (!hostOpen || hostOpen.seq !== shownLoad || !hostOpen.report) return
     hostOpenRef.current = null
-    link?.reports.loaded?.(hostOpen.openId, hostOpen.report)
+    if (hostOpen.openId === undefined) link?.reports.readerLoaded?.(hostOpen.report)
+    else link?.reports.loaded?.(hostOpen.openId, hostOpen.report)
   }, [shownLoad])
 
   // What the driving code may ask of this instance, for as long as it runs.
@@ -2737,6 +2752,9 @@ export default function App({ mounted }: AppProps = {}) {
     
     const seq = ++loadSeqRef.current
     const latest = () => seq === loadSeqRef.current
+    // A model fetched by its address takes the place of a load the driving code asked for, and is
+    // not one it is told about.
+    startReportedLoad(seq)
     hostOpenRef.current = null
 
     setErrorMsg(null)

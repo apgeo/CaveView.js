@@ -21,11 +21,17 @@ export interface HostSettings {
 /** Why a model could not be shown. */
 export type LoadFailureCode = 'unreadable' | 'empty_model' | 'worker_failed' | 'internal'
 
-/** A failure to load a model, carrying its kind beside the sentence the application shows. */
+/**
+ * A failure to load a model, carrying its kind beside the sentence the application shows.
+ * `detail` says the same in English for a log, where the sentence is in another language.
+ */
 export class LoadFailure extends Error {
-  constructor(readonly code: LoadFailureCode, message: string) {
+  readonly detail: string
+
+  constructor(readonly code: LoadFailureCode, message: string, detail?: string) {
     super(message)
     this.name = 'LoadFailure'
+    this.detail = detail ?? message
   }
 }
 
@@ -75,6 +81,11 @@ export interface HostReports {
   attached(): void
   loaded(openId: number, report: LoadedReport): void
   failed(openId: number, code: LoadFailureCode, detail: string): void
+  /** A load the driving code asked for was overtaken by one the reader started with the instance's own controls. */
+  overtaken(openId: number): void
+  /** A model the reader opened with the instance's own controls is shown, or could not be. */
+  readerLoaded(report: LoadedReport): void
+  readerFailed(code: LoadFailureCode, detail: string): void
   station(report: StationReport): void
   /** Something went wrong outside a load: the drawing context was lost, or drawing failed. */
   problem(code: 'context_lost' | 'internal', detail: string): void

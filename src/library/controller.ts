@@ -135,6 +135,22 @@ export function createController(host: ControllerHost): Controller {
     start()
   }
 
+  /** What a host is told of a model that is shown: the application's report, with the format's claims. */
+  function describe(openId: number, report: LoadedReport): LoadedInfo {
+    const format = FORMATS[report.format]
+    return {
+      openId,
+      name: report.name,
+      format: report.format,
+      stations: format?.stations ? report.stations : 0,
+      segments: report.segments,
+      stationRefs: format?.stationRefs ?? false,
+      surveyTree: format?.surveyTree ?? false,
+      layers: report.layers as (keyof ViewOptions)[],
+      bounds: report.bounds,
+    }
+  }
+
   // The application reports a model shown, and a drawing failure, from inside its own rendering. A
   // host's listener may answer by destroying the viewer or opening another model, which must not
   // happen in the middle of that: such a report is passed on once the rendering has finished.
@@ -161,18 +177,7 @@ export function createController(host: ControllerHost): Controller {
       if (!open || open.openId !== openId) return
       pending = null
       shownFormat = report.format
-      const format = FORMATS[report.format]
-      const info: LoadedInfo = {
-        openId,
-        name: report.name,
-        format: report.format,
-        stations: format?.stations ? report.stations : 0,
-        segments: report.segments,
-        stationRefs: format?.stationRefs ?? false,
-        surveyTree: format?.surveyTree ?? false,
-        layers: report.layers as (keyof ViewOptions)[],
-        bounds: report.bounds,
-      }
+      const info = describe(openId, report)
       warnOfHeight()
       emit('loaded', info)
       open.resolve(info)
@@ -182,6 +187,22 @@ export function createController(host: ControllerHost): Controller {
       if (!open || open.openId !== openId) return
       pending = null
       open.reject(fail(code, detail, openId))
+    },
+    // The reader opened a model with the viewer's own controls (a host that asked for them): it
+    // takes the place of an open of the host's that was under way, and is reported like one, under
+    // the next number.
+    overtaken(openId) {
+      const open = pending
+      if (!open || open.openId !== openId) return
+      pending = null
+      open.reject(new ControllerError('superseded'))
+    },
+    readerLoaded: report => afterRendering(() => {
+      shownFormat = report.format
+      emit('loaded', describe(++openIds, report))
+    }),
+    readerFailed(code, detail) {
+      fail(code, detail, ++openIds)
     },
     station(report: StationReport) {
       // A name a host may store exists only where the format gives full station names.

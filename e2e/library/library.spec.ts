@@ -19,6 +19,8 @@ const SIMPLE = '/test_simple.lox'
 // Walls and a terrain surface calibrated to S-JTSK: the only kind of model a map source applies
 // to. With the simple one alone, a viewer that would fetch map tiles has nothing to fetch them for.
 const SURFACE = '/test_model2.lox'
+// The switch that draws the walls with the rock texture the viewer is published with.
+const RENDERED_WALLS = '3D Render model'
 
 async function openHostPage(page: Page, query = '') {
   await page.goto(`${PAGE}?lib=${LIBRARY}${query ? `&${query}` : ''}`)
@@ -76,14 +78,15 @@ test.describe('assetBase', () => {
     await page.evaluate(() => document.fonts.ready)
     // The wall texture is fetched when the textured walls are switched on.
     const viewer = box(page, 'box-a')
-    await viewer.getByRole('navigation', { name: 'Control categories' }).getByRole('button', { name: 'Layers & data' }).click()
-    const textured = viewer.getByRole('switch', { name: /Cave texture|Textured|Render/i }).first()
-    if (await textured.count()) await textured.click()
-    await page.waitForTimeout(1500)
+    await viewer.getByRole('navigation', { name: 'Control categories' }).getByRole('button', { name: 'Cave & Model' }).click()
+    const details = viewer.locator('.nav-panel').getByRole('button', { name: /Details/ })
+    for (let i = 0; i < await details.count(); i++) await details.nth(i).click()
+    await viewer.getByRole('switch', { name: RENDERED_WALLS }).click()
+    await expect.poll(() => watch.requested().filter(path => /cave_limestone/.test(path))).toEqual(['/files/assets/cave_limestone.png'])
     const requested = watch.requested()
     const own = requested.filter(path => /worker|\.woff2$|cave_limestone/.test(path))
     expect(own.filter(path => path.startsWith('/lib/'))).toEqual([])
-    expect(own.filter(path => /worker/.test(path))).toEqual([expect.stringMatching(/^\/files\/assets\/parser\.worker-[\w-]+\.js$/)])
+    expect(own.filter(path => /parser\.worker/.test(path))).toEqual([expect.stringMatching(/^\/files\/assets\/parser\.worker-[\w-]+\.js$/)])
     expect(own.filter(path => /\.woff2$/.test(path))).toHaveLength(3)
     fs.writeFileSync(test.info().outputPath('requested.txt'), requested.join('\n') + '\n')
   })
@@ -108,8 +111,7 @@ for (const model of [SIMPLE, SURFACE]) {
     const watch = await watchOutbound(context, baseURL!)
     const dialogs = recordDialogs(page)
     await openHostPage(page)
-    // Everything a host can switch on that the default leaves off.
-    await mountViewer(page, 'box-a', { chrome: 'full', fileControls: true, language: 'en' })
+    await mountViewer(page, 'box-a', { chrome: 'full', language: 'en' })
     await showModel(page, 'box-a', model)
     await waitForStillBox(page, 'box-a')
     const viewer = box(page, 'box-a')

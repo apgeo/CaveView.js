@@ -43,6 +43,9 @@ describe('the link between an instance and the code that mounted it', () => {
     expect(failure).toBeInstanceOf(Error)
     expect(failure.code).toBe('empty_model')
     expect(failure.message).toBe('nothing in it')
+    // What goes to a log is the sentence itself, unless the sentence is not English.
+    expect(failure.detail).toBe('nothing in it')
+    expect(new LoadFailure('empty_model', 'nič v ňom', 'nothing in it').detail).toBe('nothing in it')
   })
 })
 
