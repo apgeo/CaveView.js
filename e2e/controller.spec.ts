@@ -1353,8 +1353,9 @@ test.describe('fullscreen', () => {
     await showModel(page, 'box-a', SIMPLE)
     await showModel(page, 'box-b', SIMPLE)
     await box(page, 'box-a').getByRole('button', { name: 'Fullscreen' }).click()
+    // The host has not answered: the screen is not full, so there is nothing to ask to leave.
     expect(await later(page, 'box-a', 'setFullscreen', false)).toEqual({ failed: false, value: false })
-    expect(await events(page, 'box-a', 'fullscreen')).toEqual([{ on: true, requested: true }, { on: false, requested: true }])
+    expect(await events(page, 'box-a', 'fullscreen')).toEqual([{ on: true, requested: true }])
     expect(await page.evaluate(() => document.fullscreenElement)).toBeNull()
     await expect(box(page, 'box-b').getByRole('toolbar')).toBeVisible()
     await expect(box(page, 'box-b').getByRole('button', { name: 'Fullscreen' })).toHaveCount(0)
@@ -1484,5 +1485,233 @@ test.describe('the full interface in a host', () => {
     expect(reachable.every(Boolean)).toBe(true)
     await menu.getByRole('button', { name: 'Close' }).click()
     await expect(menu).toHaveCount(0)
+  })
+})
+
+test.describe('theme colours', () => {
+  test('a colour is a plain one: a form that would fetch, or that needs an element to mean anything, is refused, and a themed viewer fetches nothing off the page', async ({ page, baseURL }) => {
+    const origin = new URL(baseURL!).origin
+    const offPage: string[] = []
+    await page.context().route(url => !/^(data|blob|about):/.test(url.href) && url.origin !== origin, route => {
+      offPage.push(route.request().url())
+      return route.abort('blockedbyclient')
+    })
+    await openControllerPage(page)
+    const refused = (options: Record<string, unknown>) => mountViewer(page, 'box-a', options).then(failure => failure?.code ?? 'mounted')
+    const theme = (colors: Record<string, string>) => ({ chrome: 'full', theme: { base: 'dark', colors } })
+    expect(await refused(theme({ background: 'var(--zz, url(https://lochviewer-test.invalid/mount-background.png))' }))).toBe('invalid_argument')
+    expect(await refused(theme({ legs: 'var(--zz, url(https://lochviewer-test.invalid/legs.png))' }))).toBe('invalid_argument')
+    for (const colour of ['currentColor', 'color-mix(in srgb, red, blue)', 'oklch(0.7 0.1 200)', 'transparent']) {
+      expect(await refused(theme({ stations: colour })), colour).toBe('invalid_argument')
+    }
+    // Every plain form, each passed on as the colour it names.
+    expect(await mountViewer(page, 'box-a', theme({
+      background: 'rgb(10 20 30)', legs: 'tomato', splays: '#0F0', stations: 'hsl(200, 80%, 50%)', stationLabels: '#ABCDEF', scraps: 'rgba(1,2,3,0.5)', box: '#123',
+    }))).toBeNull()
+    await showModel(page, 'box-a', SIMPLE)
+    expect(failure(await call(page, 'box-a', 'setTheme', { base: 'light', colors: { background: 'var(--zz, url(https://lochviewer-test.invalid/set.png))' } })).code).toBe('invalid_argument')
+    await waitForStillBox(page, 'box-a')
+    const drawn = await page.evaluate(() => {
+      const shadow = document.getElementById('box-a')!.shadowRoot!
+      const background = shadow.querySelector('.bg-canvas') as HTMLElement
+      const swatches = Array.from(shadow.querySelectorAll<HTMLElement>('.dot')).map(dot => dot.getAttribute('style') ?? '')
+      return { colour: background.style.backgroundColor, image: background.style.backgroundImage, swatches }
+    })
+    expect(drawn.colour).toBe('rgb(10, 20, 30)')
+    expect(drawn.image).toBe('')
+    expect(drawn.swatches.join(' ')).toContain('background-color: rgb(255, 99, 71)')
+    expect(drawn.swatches.some(style => /url\(|var\(/.test(style))).toBe(false)
+    await page.waitForTimeout(1000)
+    const loaded = await page.evaluate(() => performance.getEntriesByType('resource').map(entry => entry.name))
+    expect([...offPage, ...loaded.filter(name => !name.startsWith(origin) && !/^(data|blob):/.test(name))]).toEqual([])
+  })
+
+  test('a theme changes colours only: entrances turned off stay off through the mount, an open and setTheme, and no options event is raised', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a', { view: { entrances: false }, theme: 'light' })
+    await whenReady(page, 'box-a')
+    await page.waitForTimeout(300)
+    expect(value<{ entrances: boolean }>(await call(page, 'box-a', 'getOptions')).entrances).toBe(false)
+    await showModel(page, 'box-a', NESTED)
+    expect(value<{ entrances: boolean }>(await call(page, 'box-a', 'getOptions')).entrances).toBe(false)
+    await call(page, 'box-a', 'setTheme', 'dark')
+    await call(page, 'box-a', 'setTheme', { base: 'light', colors: { legs: '#ff0000' } })
+    await page.waitForTimeout(500)
+    expect(value<{ entrances: boolean }>(await call(page, 'box-a', 'getOptions')).entrances).toBe(false)
+    expect(await events(page, 'box-a', 'options')).toEqual([])
+  })
+})
+
+test.describe('the model in a listener of loaded', () => {
+  test('is already there: a focus, a mark, its first frame and its sections can be asked for from inside the listener', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a')
+    await whenReady(page, 'box-a')
+    const inside = await page.evaluate(async address => {
+      const lv = (window as unknown as { __lv: { bytes(a: string): Promise<ArrayBuffer>; controller(id: string): Record<string, (...a: unknown[]) => unknown> } }).__lv
+      const c = lv.controller('box-a')
+      const out: Record<string, unknown> = {}
+      const settled: Promise<unknown>[] = []
+      const answer = (p: unknown) => (p as Promise<unknown>).then(() => 'resolved', (e: { code: string }) => e.code)
+      ;(c.on as (type: string, listener: () => void) => void)('loaded', () => {
+        const first = (c.getStations() as { ref: string }[])[0]
+        out.mark = c.markStation(first.ref)
+        const tree = c.getSurveyTree() as { children: { ref: string }[] }
+        out.hide = c.setSectionVisible(tree.children[0].ref, false)
+        settled.push(answer(c.whenDrawn()).then(v => { out.drawn = v }))
+        settled.push(answer(c.focusStation(first.ref, { animate: false })).then(v => { out.focus = v }))
+      })
+      await c.open({ name: 'zadiel.lox', bytes: await lv.bytes(address) })
+      await Promise.all(settled)
+      out.hiddenAfter = (c.getHiddenSections() as string[][]).length
+      return out
+    }, NESTED)
+    expect(inside).toEqual({ mark: true, hide: true, drawn: 'resolved', focus: 'resolved', hiddenAfter: 1 })
+  })
+})
+
+test.describe('the camera, further', () => {
+  test('a pose set with a projection is the pose the new camera has: getCamera then setCamera is a round trip across the switch', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a')
+    await showModel(page, 'box-a', SURVEX)
+    await later(page, 'box-a', 'whenDrawn')
+    const same = (a: Pose, b: Pose) => near(a.azimuth, b.azimuth, 1e-3) && near(a.polar, b.polar, 1e-3) && near(a.zoom / b.zoom, 1, 1e-3)
+      && (['x', 'y', 'z'] as const).every(axis => near(a.target[axis], b.target[axis], 0.01))
+    const start = value<Pose>(await call(page, 'box-a', 'getCamera'))
+    const wanted = { azimuth: 1, polar: 0.5, zoom: start.zoom * 2, target: start.target, projection: 'orthographic' }
+    expect(value(await call(page, 'box-a', 'setCamera', wanted))).toBe(true)
+    await expect.poll(async () => value<Pose>(await call(page, 'box-a', 'getCamera')).projection).toBe('orthographic')
+    await page.waitForTimeout(500)
+    const ortho = value<Pose>(await call(page, 'box-a', 'getCamera'))
+    expect(same(ortho, wanted as Pose), JSON.stringify(ortho)).toBe(true)
+    // Back to perspective with the pose it was read as.
+    expect(value(await call(page, 'box-a', 'setCamera', { ...ortho, projection: 'perspective' }))).toBe(true)
+    await expect.poll(async () => value<Pose>(await call(page, 'box-a', 'getCamera')).projection).toBe('perspective')
+    await page.waitForTimeout(500)
+    const back = value<Pose>(await call(page, 'box-a', 'getCamera'))
+    expect(same(back, ortho), JSON.stringify(back)).toBe(true)
+    expect(await events(page, 'box-a', 'view')).toEqual([])
+  })
+
+  test('a drag held still in the middle is not its end: its end is told once, after the release, at the pose the camera stops at', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a')
+    await showModel(page, 'box-a', SIMPLE)
+    await later(page, 'box-a', 'whenDrawn')
+    await waitForStillBox(page, 'box-a')
+    const area = (await canvas(page, 'box-a').boundingBox())!
+    const x = area.x + area.width / 2, y = area.y + area.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 40, y + 10, { steps: 4 })
+    // Held still until the camera's slowing down has ended, and a moment longer.
+    let before = JSON.stringify(value<Pose>(await call(page, 'box-a', 'getCamera')))
+    for (let still = 0; still < 2;) {
+      await page.waitForTimeout(400)
+      const now = JSON.stringify(value<Pose>(await call(page, 'box-a', 'getCamera')))
+      still = now === before ? still + 1 : 0
+      before = now
+    }
+    await page.waitForTimeout(600)
+    expect(await events(page, 'box-a', 'view')).toEqual([])
+    await page.mouse.move(x + 140, y + 50, { steps: 6 })
+    await page.mouse.up()
+    await expect.poll(async () => (await events(page, 'box-a', 'view')).length, { timeout: 60_000 }).toBeGreaterThan(0)
+    await waitForStillBox(page, 'box-a')
+    await page.waitForTimeout(500)
+    const views = await events(page, 'box-a', 'view') as unknown as { pose: Pose; reason: string }[]
+    const now = value<Pose>(await call(page, 'box-a', 'getCamera'))
+    const last = views.at(-1)!
+    expect(last.reason).toBe('user')
+    expect(near(last.pose.azimuth, now.azimuth, 1e-3) && near(last.pose.polar, now.polar, 1e-3) && near(last.pose.zoom / now.zoom, 1, 1e-3), JSON.stringify({ last: last.pose, now })).toBe(true)
+  })
+
+  test('on a slow device, a view preset of the full interface is told at the pose it ends at', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a', { chrome: 'full' })
+    await showModel(page, 'box-a', SIMPLE)
+    await later(page, 'box-a', 'whenDrawn')
+    await waitForStillBox(page, 'box-a')
+    // Frames a third of a second apart: longer than any pause the end of a move could be told by.
+    await page.evaluate(() => {
+      const frame = window.requestAnimationFrame.bind(window)
+      window.requestAnimationFrame = callback => window.setTimeout(() => frame(callback), 300)
+    })
+    await box(page, 'box-a').getByRole('group', { name: 'Quick tools' }).getByRole('button', { name: /^Plan view/ }).click()
+    await expect.poll(async () => (await events(page, 'box-a', 'view')).length, { timeout: 60_000 }).toBeGreaterThan(0)
+    await page.waitForTimeout(3000)
+    const views = await events(page, 'box-a', 'view') as unknown as { pose: Pose; reason: string }[]
+    const now = value<Pose>(await call(page, 'box-a', 'getCamera'))
+    expect(views.map(v => v.reason)).toEqual(['view'])
+    expect(near(views[0].pose.polar, now.polar, 1e-3) && near(views[0].pose.zoom / now.zoom, 1, 1e-3), JSON.stringify({ told: views[0].pose, now })).toBe(true)
+    expect(near(now.polar, 0, 0.01)).toBe(true)
+  })
+})
+
+test.describe('what a load and the reader\'s own controls change', () => {
+  test('a point cloud turns stations off and says so after loaded; the next survey model has them back, and says so too', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a')
+    await showModel(page, 'box-a', '/vetrna_dira.ply')
+    await expect.poll(() => events(page, 'box-a', 'options'), { timeout: 30_000 }).toEqual([expect.objectContaining({ changed: expect.objectContaining({ stations: false }) })])
+    const kinds = (await eventKinds(page, 'box-a')).filter(k => k === 'loaded' || k === 'options')
+    expect(kinds).toEqual(['loaded', 'options'])
+    expect(value<{ stations: boolean }>(await call(page, 'box-a', 'getOptions')).stations).toBe(false)
+    await showModel(page, 'box-a', SIMPLE)
+    await expect.poll(async () => (await events(page, 'box-a', 'options')).length, { timeout: 30_000 }).toBe(2)
+    expect((await events(page, 'box-a', 'options'))[1]).toEqual({ changed: expect.objectContaining({ stations: true }) })
+    expect(value<{ stations: boolean }>(await call(page, 'box-a', 'getOptions')).stations).toBe(true)
+  })
+
+  test('the reader\'s own Close model is the same close as the host\'s: closed is told, and no first frame is waited for', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a', { chrome: 'full', fileControls: true })
+    await showModel(page, 'box-a', SIMPLE)
+    await later(page, 'box-a', 'whenDrawn')
+    const viewer = box(page, 'box-a')
+    await viewer.getByRole('navigation', { name: 'Control categories' }).getByRole('button', { name: 'Files & projects' }).click()
+    await viewer.getByRole('button', { name: 'Close model' }).click()
+    await expect.poll(() => events(page, 'box-a', 'closed')).toEqual([{}])
+    expect(failure(await later(page, 'box-a', 'whenDrawn')).code).toBe('no_model')
+    expect(value(await call(page, 'box-a', 'getStations'))).toEqual([])
+  })
+
+  test('under fullscreen off, the full interface offers no fullscreen control; under self, it does', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a', { chrome: 'full', fullscreen: 'off' })
+    await mountViewer(page, 'box-b', { chrome: 'full' })
+    await showModel(page, 'box-a', SIMPLE)
+    await showModel(page, 'box-b', SIMPLE)
+    await expect(box(page, 'box-b').getByRole('group', { name: 'Quick tools' }).getByRole('button', { name: 'Fullscreen' })).toHaveCount(1)
+    await expect(box(page, 'box-a').getByRole('group', { name: 'Quick tools' })).toBeVisible()
+    await expect(box(page, 'box-a').getByRole('button', { name: 'Fullscreen' })).toHaveCount(0)
+  })
+})
+
+test.describe('fullscreen under host, answered by the host', () => {
+  test('the state is the screen\'s: two calls in a row ask once, a call for the state the screen is in asks nothing, and an element of the host\'s around the viewer counts', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'The headless WebKit here grants no fullscreen.')
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a', { chrome: 'compact', fullscreen: 'host' })
+    await showModel(page, 'box-a', SIMPLE)
+    // The host answers a request by putting its own stage, which holds the viewer, in the whole screen.
+    await page.evaluate(() => {
+      const c = (window as unknown as { __lv: { controller(id: string): { on(t: string, l: (e: { on: boolean; requested?: boolean }) => void): void; setFullscreen(on: boolean): Promise<boolean> } } }).__lv.controller('box-a')
+      c.on('fullscreen', event => {
+        if (!event.requested) return
+        if (event.on) void document.getElementById('host-stage')!.requestFullscreen()
+        else void document.exitFullscreen()
+      })
+      document.getElementById('host-title')!.addEventListener('click', () => { void c.setFullscreen(true); void c.setFullscreen(true) }, { once: true })
+    })
+    await page.locator('#host-title').click()
+    await expect.poll(() => events(page, 'box-a', 'fullscreen')).toEqual([{ on: true, requested: true }, { on: true }])
+    expect(await page.evaluate(() => document.fullscreenElement?.id)).toBe('host-stage')
+    await expect(box(page, 'box-a').getByRole('button', { name: 'Fullscreen' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await later(page, 'box-a', 'setFullscreen', true)).toEqual({ failed: false, value: false })
+    expect(await events(page, 'box-a', 'fullscreen')).toHaveLength(2)
+    expect(await later(page, 'box-a', 'setFullscreen', false)).toEqual({ failed: false, value: false })
+    await expect.poll(() => events(page, 'box-a', 'fullscreen')).toEqual([{ on: true, requested: true }, { on: true }, { on: false, requested: true }, { on: false }])
   })
 })
