@@ -132,9 +132,12 @@ async function walk(page: Page, step: string, pressed: Set<string>, info: TestIn
         if (!shown(el) || el.closest('.viewer-language-bar, .nav-language')) continue
         // The section switches are walked one by one, each with what it shows.
         if (el.closest(`[aria-label="${categories}"]`)) continue
-        const label = (el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80)
+        const labelledBy = (el.getAttribute('aria-labelledby') || '').split(/\s+/).map(id => id && document.getElementById(id)?.textContent).filter(Boolean).join(' ')
+        const label = (el.getAttribute('aria-label') || labelledBy || el.getAttribute('title') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80)
         if (patterns.some(p => p.test(label))) continue
-        const region = el.closest('[aria-label]')?.getAttribute('aria-label') || ''
+        // A card's own title tells its "Details" button from the next card's.
+        const card = el.closest('.cad-card')?.querySelector('.cad-card-title')?.textContent?.trim() || ''
+        const region = `${el.closest('[aria-label]')?.getAttribute('aria-label') || ''}|${card}`
         const base = `${el.tagName}|${el.getAttribute('role') || ''}|${region}|${label}`
         const n = (counts.get(base) || 0) + 1
         counts.set(base, n)
@@ -240,7 +243,7 @@ test.describe('the interface in Romanian', () => {
     }
     // The walk did reach the windows and the panels it is meant to cover.
     const reached = [...pressed].join('\n')
-    for (const expected of [ro.ui.help, ro.navigation.details, ro.help.tabTerrain, ro.share.verify, ro.toolbar.image]) {
+    for (const expected of [ro.ui.help, ro.navigation.details, ro.help.tabTerrain, ro.project.share, ro.toolbar.image]) {
       expect(reached, `the walk pressed "${expected}"`).toContain(expected)
     }
   })
