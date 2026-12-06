@@ -135,7 +135,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
         active={b.measurementMode !== 'off' && !b.profilePicking} action={b.cycleMeasurementMode} reveal={['analysis', 'measurement']} />
       <Tool icon={Scissors} label={t('toolbar.profile')} active={opts.showProfileClipping}
         action={() => opts.showProfileClipping ? b.setProfileClipping(false) : b.startProfilePick()} reveal={['analysis', 'profile']} />
-      <Tool icon={Maximize} label={t('navigation.fullscreen')} action={b.toggleFullscreen} />
+      {b.toggleFullscreen && <Tool icon={Maximize} label={t('navigation.fullscreen')} action={b.toggleFullscreen} />}
     </div>
     <div className="viewer-tool-group viewer-language-bar" style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '3px', paddingLeft: '8px' }}>
       {(['sk', 'en', 'de', 'fr'] as const).map(l => (

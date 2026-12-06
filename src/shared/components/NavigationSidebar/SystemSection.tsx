@@ -6,7 +6,7 @@ import { SidebarAccordion } from './SidebarAccordion';
 export function SystemSection({ bindings }: { bindings: Pick<NavigationBindings, 'toggleFullscreen' | 'lang' | 'applyTheme' | 'currentTheme' | 't' | 'setLang' | 'setHelpDialogOpen'> }) {
   const { toggleFullscreen, lang, applyTheme, currentTheme, t, setLang, setHelpDialogOpen } = bindings
   return <>
-<button type="button" className="btn-back" onClick={toggleFullscreen}>{t('navigation.fullscreen')}</button>
+{toggleFullscreen && <button type="button" className="btn-back" onClick={toggleFullscreen}>{t('navigation.fullscreen')}</button>}
       <SidebarAccordion infoTopic="system" lang={lang} heading={<h3>{t('navigation.appearance')}</h3>} detailsLabel={t('navigation.details')}><div className="" style={{ display: 'flex', gap: '2px', background: 'var(--cv-surface-low)', padding: '2px', borderRadius: '6px', border: '1px solid var(--cv-border)' }}>
                   {(['classic', 'precision', 'light'] as const).map(th => (
                     <button type="button" key={th} aria-pressed={currentTheme === th} onClick={() => applyTheme(th)}

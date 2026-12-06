@@ -75,7 +75,8 @@ export interface NavigationBindings {
   setActiveAnomalyId: React.Dispatch<React.SetStateAction<string | null>>
   activeAnomalyId: string | null
   selectedSegmentProfile: ProfileResult | null
-  toggleFullscreen: () => void
+  /** Absent where the viewer may not fill the screen (a host that said so). */
+  toggleFullscreen?: () => void
   applyTheme: (name: "classic" | "precision" | "light") => void
   currentTheme: string
   setLang: React.Dispatch<React.SetStateAction<Language>>
