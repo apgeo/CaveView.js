@@ -33,7 +33,10 @@ export interface MountOptions {
   language?: string
   /**
    * The folder the viewer fetches its own workers, fonts and textures from. Default: the folder the
-   * library file itself was loaded from. Must be on the page's own origin (workers).
+   * library file itself was loaded from. An http or https address on the page's own origin (workers
+   * start from nowhere else), with no query and no fragment; anything else fails `mount` with
+   * `invalid_argument`. The library file itself must also be served from the page's own origin,
+   * whatever this says: its lazily loaded parts always come from beside it.
    */
   assetBase?: string
   /** Needed only by a host that reads the canvas back itself. Default false. */
