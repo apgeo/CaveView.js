@@ -1,5 +1,6 @@
 import { useThree } from '@react-three/fiber'
 import { GizmoHelper, GizmoViewport } from '@react-three/drei'
+import { getTranslation, type Language } from '@shared/i18n'
 
 /**
  * The orientation gizmo in the bottom right corner of a viewer.
@@ -13,11 +14,13 @@ import { GizmoHelper, GizmoViewport } from '@react-three/drei'
  * The helper itself stays mounted with the scene: it draws the scene and then itself on top, and a
  * helper mounted later would draw after a post-processing pass and cover it.
  */
-export function ViewGizmo({ visible = true, lift = 0 }: { visible?: boolean; lift?: number }) {
+export function ViewGizmo({ visible = true, lift = 0, lang = 'sk' }: { visible?: boolean; lift?: number; lang?: Language }) {
   const controls = useThree(state => state.controls)
+  // One letter per axis, in the order x (east), y (up), z (south).
+  const labels = getTranslation(lang, 'gizmo.axes').split(' ') as [string, string, string]
   return (
     <GizmoHelper alignment="bottom-right" margin={[60, 60 + lift]}>
-      {controls && visible && <GizmoViewport axisColors={['#ef4444', '#84cc16', '#3b82f6']} labelColor="white" labels={['V', 'H', 'J']} />}
+      {controls && visible && <GizmoViewport axisColors={['#ef4444', '#84cc16', '#3b82f6']} labelColor="white" labels={labels} />}
     </GizmoHelper>
   )
 }

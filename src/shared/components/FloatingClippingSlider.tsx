@@ -30,7 +30,7 @@ export const FloatingClippingSlider: React.FC<FloatingClippingSliderProps> = ({
 
   const isRel = opts.altitudeMode === 'relative'
   const displayVal = isRel ? (currentHeight - baseAltitude) : currentHeight
-  const displayUnit = isRel ? 'm (rel)' : 'm n.m.'
+  const displayUnit = isRel ? 'm (rel)' : t('units.asl')
   const displaySign = (isRel && displayVal > 0) ? '+' : ''
 
   const handleSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -98,7 +98,7 @@ export const FloatingClippingSlider: React.FC<FloatingClippingSliderProps> = ({
               cursor: 'pointer',
             }}
           >
-            {isRel ? 'REL 0m' : 'm n.m.'}
+            {isRel ? 'REL 0m' : t('units.asl')}
           </button>
           {/* Close button */}
           <button

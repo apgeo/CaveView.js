@@ -142,7 +142,7 @@ export const SurfaceDepthVisual: React.FC<SurfaceDepthVisualProps> = React.memo(
             pointerEvents: 'none',
             userSelect: 'none'
           }}>
-            {surfLabel}: <span style={{ color: '#fbbf24', fontWeight: 600 }}>{closestSurfAltitude.toFixed(1)} m n.m.</span>
+            {surfLabel}: <span style={{ color: '#fbbf24', fontWeight: 600 }}>{closestSurfAltitude.toFixed(1)} {t('units.asl')}</span>
             {station.closestSurfGps && !__LV_LIBRARY__ && !isHosted() && (
               <span style={{ color: '#94a3b8', marginLeft: 6, fontSize: '9px' }}>
                 ({station.closestSurfGps.lat.toFixed(5)}°, {station.closestSurfGps.lon.toFixed(5)}°)
@@ -223,7 +223,7 @@ export const SurfaceDepthVisual: React.FC<SurfaceDepthVisualProps> = React.memo(
                 pointerEvents: 'none',
                 userSelect: 'none'
               }}>
-                {surfLabel} {t('depthVisual.verticalSuffix')} <span style={{ color: '#38bdf8', fontWeight: 600 }}>{surfaceZ.toFixed(1)} m n.m.</span>
+                {surfLabel} {t('depthVisual.verticalSuffix')} <span style={{ color: '#38bdf8', fontWeight: 600 }}>{surfaceZ.toFixed(1)} {t('units.asl')}</span>
               </div>
             </Html>
           )}

@@ -2160,7 +2160,7 @@ const CaveViewer3D = ({
       <AutoFit cave={cave} trigger={fitTrigger} />
  
       {/* ── Kompas / Gizmo v rohu ── */}
-      <ViewGizmo visible={o.showHud !== false} lift={gizmoLift} />
+      <ViewGizmo visible={o.showHud !== false} lift={gizmoLift} lang={lang as Language} />
       {cameraLink && <HostCamera cave={cave} link={cameraLink} />}
 
       <DynamicGrid options={o} cameraData={camData} />

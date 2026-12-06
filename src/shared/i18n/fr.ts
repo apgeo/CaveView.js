@@ -813,5 +813,49 @@ export const fr = {
     done: "Splay SDF walls generated ({0} triangles in {1}s)", // untranslated
     failed: "Error generating the Splay SDF walls: {0}", // untranslated
     workerFailed: "Splay SDF worker error: {0}", // untranslated
+  },
+  changelog: {
+    current: "Removal of SSAO and a tidier interface", // untranslated
+    current_1: "Ambient Occlusion (SSAO) removed entirely — it had no real use and kept looking too dark", // untranslated
+    current_2: "Internal work labels removed from captions (e.g. \"(2A)\", \"(2C)\", \"(3C)\")", // untranslated
+    current_3: "The Splay switch now hides or shows the rays and their end dots together", // untranslated
+    badgeCurrent: "Current", // untranslated
+    v2_4_20: "The model no longer darkens when the camera stops", // untranslated
+    v2_4_20_1: "The real cause: wall transparency (75 % by default) switched on when the camera stopped and the dark background showed through", // untranslated
+    v2_4_20_2: "New default: wall transparency 100 % (opaque) — the model no longer darkens by itself", // untranslated
+    v2_4_20_3: "The \"Wall opacity\" slider stays available for those who want transparency", // untranslated
+    v2_4_19: "Ambient Occlusion (SSAO) — lighter and more precise", // untranslated
+    v2_4_19_1: "The background/sky no longer darkens with SSAO on (background depth detection fixed)", // untranslated
+    v2_4_19_2: "Flat darkening of the terrain and the model removed — shading is now relative to distance and works at small and large scales", // untranslated
+    v2_4_19_3: "A gentler default effect (lower intensity and radius, higher minimum brightness)", // untranslated
+    v2_4_18: "Wall transparency and an independent organic model", // untranslated
+    v2_4_18_1: "A new \"Wall opacity\" control (slider 10 – 100 %)", // untranslated
+    v2_4_18_2: "The Organic / Smoothed model works independently of \"Show walls\"", // untranslated
+    v2_4_18_3: "SK/EN/FR/DE translation added for the new item", // untranslated
+    v2_4_17: "Camera, tectonics, interface & WMS maps", // untranslated
+    v2_4_17_1: "Perspective ↔ orthographic camera switch in the top bar, for axonometry", // untranslated
+    v2_4_17_2: "A new three-tab side panel (Cave / Terrain / Analysis)", // untranslated
+    v2_4_17_3: "3-point structural geology and tectonics measurement (dip, strike, normal and 3D plane)", // untranslated
+    v2_4_17_4: "Interactive 3D picking directly on the cave walls (LOX scraps)", // untranslated
+    v2_4_17_5: "The official GKÚ ZBGIS WMS service through a CORS & SSL bypass proxy", // untranslated
+    v2_4_17_6: "LiDAR 2D plan map with a worker, point editing and point cloud shapes", // untranslated
+    v2_2_0: "STL and cave wall rendering", // untranslated
+    v2_2_0_1: "Binary and ASCII STL models supported", // untranslated
+    v2_2_0_2: "STL models use the same modes as cave walls", // untranslated
+    v2_2_0_3: "Floor, ceiling and section work for STL the same way as for PLY", // untranslated
+    v2_1_0: "Parting line and stabilisation", // untranslated
+    v2_1_0_1: "New floor and ceiling segmentation through the geometric centre", // untranslated
+    v2_1_0_2: "More precise floor, ceiling and section modes for mesh models", // untranslated
+    v2_1_0_3: "Type clean-up and faster data transfer between the worker and the interface", // untranslated
+    v2_0_2: "Interface and NextGen integration", // untranslated
+    v2_0_2_1: "The NextGen engine is wired directly into the Cave walls section", // untranslated
+    v2_0_2_2: "The sidebar shows the controls that fit the active engine", // untranslated
+    v2_0_2_3: "Wireframe and contours work independently of the other layers", // untranslated
+  },
+  gizmo: {
+    axes: "V H J",
+  },
+  units: {
+    asl: "m a.s.l.", // untranslated
   }
 };

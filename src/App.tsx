@@ -85,83 +85,16 @@ type LidarPlanMapWorkerMessage =
   | { type: 'done'; requestId: number; data: LidarPlanMapData }
   | { type: 'error'; requestId: number; error: string }
 
+// The text of every entry is in the catalogues, under changelog.<key> and changelog.<key>_<n>.
 const WELCOME_CHANGELOG = [
-  {
-    version: APP_VERSION,
-    badge: 'Aktuálne',
-    group: 'Odstránenie SSAO a vyčistenie UI',
-    items: [
-      'Funkcia Ambient Occlusion (SSAO) úplne odstránená — nemala reálne využitie a stále pôsobila príliš tmavo',
-      'Odstránené interné pracovné označenia z popiskov (napr. "(2A)", "(2C)", "(3C)")',
-      'Prepínač Splay teraz spoločne skrýva alebo zobrazuje lúče aj ich koncové bodky',
-    ],
-  },
-  {
-    version: '2.4.20',
-    group: 'Natrvalo opravené stmavovanie modelu po zastavení kamery',
-    items: [
-      'Skutočná príčina: priehľadnosť stien (75 % default) sa po zastavení kamery zapla a presvitalo cez ňu tmavé pozadie',
-      'Nová predvolená hodnota: priehľadnosť stien 100 % (nepriehľadné) — model sa už sám od seba nestmaví',
-      'Slider "Priehľadnosť stien" ostáva k dispozícii pre tých, čo priehľadnosť chcú',
-    ],
-  },
-  {
-    version: '2.4.19',
-    group: 'Ambient Occlusion (SSAO) — svetlejšie a presnejšie',
-    items: [
-      'Pozadie/obloha sa už pri zapnutom SSAO nestmavuje (opravená detekcia hĺbky pozadia)',
-      'Odstránené plošné stmavovanie terénu a modelu — zatienenie je teraz relatívne k vzdialenosti, funguje správne pri malých aj veľkých mierkach',
-      'Jemnejší predvolený efekt (nižšia intenzita a polomer, vyššie minimálne jas)',
-    ],
-  },
-  {
-    version: '2.4.18',
-    group: 'Priehľadnosť stien a nezávislý organický model',
-    items: [
-      'Nový ovládací prvok "Priehľadnosť stien" (slider 10 – 100 %)',
-      'Organický / Vyhladený model funguje nezávisle od "Zobraziť steny"',
-      'Doplnený preklad SK/EN/FR/DE pre novú položku',
-    ],
-  },
-  {
-    version: '2.4.17',
-    group: 'Kamera, Tektonika, UI & WMS mapy',
-    items: [
-      'Prepínanie kamery Perspektíva ↔ Ortografická projekcia v hornej lište pre axonometriu',
-      'Nový 3-záložkový bočný panel (Jaskyňa / Terén / Analýza)',
-      '3-bodové meranie štruktúrnej geológie a tektoniky (dip, strike, normála a 3D rovina)',
-      'Interaktívny 3D raycasting a klikanie priamo na steny jaskyne (LOX scraps)',
-      'Oficiálny GKÚ ZBGIS WMS servis s CORS & SSL bypass proxy',
-      'LiDAR 2D pôdorysná mapa s workerom, editácia bodov a tvary mračna bodov',
-    ],
-  },
-  {
-    version: '2.2.0',
-    group: 'STL a cave wall rendering',
-    items: [
-      'Podpora binárnych a ASCII STL modelov',
-      'STL modely používajú rovnaké režimy ako cave walls',
-      'Podlaha, strop a rez fungujú pre STL na rovnakom princípe ako PLY',
-    ],
-  },
-  {
-    version: '2.1.0',
-    group: 'Parting line a stabilizácia',
-    items: [
-      'Nová segmentácia podlahy a stropu cez geometrický stred',
-      'Presnejšie režimy floor, ceiling a section pre mesh modely',
-      'Typová čistka a rýchlejší prenos dát medzi workerom a UI',
-    ],
-  },
-  {
-    version: '2.0.2',
-    group: 'UI a NextGen integrácia',
-    items: [
-      'NextGen engine je zapojený priamo v sekcii Steny jaskyne',
-      'Sidebar zobrazuje relevantné ovládanie podľa aktívneho motora',
-      'Drôtený model a vrstevnice fungujú nezávisle od ostatných vrstiev',
-    ],
-  },
+  { version: APP_VERSION, current: true, key: 'current', items: 3 },
+  { version: '2.4.20', key: 'v2_4_20', items: 3 },
+  { version: '2.4.19', key: 'v2_4_19', items: 3 },
+  { version: '2.4.18', key: 'v2_4_18', items: 3 },
+  { version: '2.4.17', key: 'v2_4_17', items: 6 },
+  { version: '2.2.0', key: 'v2_2_0', items: 3 },
+  { version: '2.1.0', key: 'v2_1_0', items: 3 },
+  { version: '2.0.2', key: 'v2_0_2', items: 3 },
 ]
 
 async function parseGeoTiffLazy(
@@ -485,7 +418,7 @@ function StationDetailCard({ stations, onClose, onPlaceCaver, onSetProfile, onUp
               <Row
                 label={t('stations.altitude')}
                 value={`${st.altitude.toFixed(2)} m`}
-                sub={st.gps ? 'm n.m.' : 'Z (rel)'}
+                sub={st.gps ? t('units.asl') : 'Z (rel)'}
               />
             ) : (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0', borderBottom: '1px solid rgba(255,255,255,.06)' }}>
@@ -3894,12 +3827,12 @@ export default function App({ mounted }: AppProps = {}) {
                 <React.Fragment key={entry.version}>
                   <div className="changelog-ver">
                     <span>v{entry.version}</span>
-                    {entry.badge && <span className="changelog-badge">{entry.badge}</span>}
+                    {entry.current && <span className="changelog-badge">{t('changelog.badgeCurrent')}</span>}
                   </div>
-                  <div className="changelog-group">{entry.group}</div>
+                  <div className="changelog-group">{t(`changelog.${entry.key}`)}</div>
                   <ul className="changelog-list">
-                    {entry.items.map(item => (
-                      <li className="changelog-item" key={item}>{item}</li>
+                    {Array.from({ length: entry.items }, (_, i) => (
+                      <li className="changelog-item" key={i}>{t(`changelog.${entry.key}_${i + 1}`)}</li>
                     ))}
                   </ul>
                 </React.Fragment>

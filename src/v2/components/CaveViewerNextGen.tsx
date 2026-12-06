@@ -764,7 +764,7 @@ const CaveViewerNextGen = ({
 
       <AutoFit cave={cave} trigger={fitTrigger} offset={o.caveCalibrationOffset} />
 
-      <ViewGizmo visible={o.showHud !== false} />
+      <ViewGizmo visible={o.showHud !== false} lang={lang as Language} />
       {cameraLink && <HostCamera cave={cave} link={cameraLink} />}
 
       <OrbitControls
