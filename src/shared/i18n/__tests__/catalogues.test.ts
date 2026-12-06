@@ -42,6 +42,15 @@ describe('catalogues', () => {
     })
   }
 
+  it('Romanian reads like English only where the word is the same in both: names, units, codes', () => {
+    // The browser walk cannot see an English text left in the Romanian catalogue (it is the
+    // Romanian text by definition), so the catalogue itself is held to this list.
+    const sameOnPurpose = ['compact.viewPlan', 'toolbar.gps', 'app.title', 'file.format', 'layers.nextgen',
+      'layers.colorOriginal', 'compass.north', 'help.kPng', 'analysis.lrud', 'project.manual', 'tiles.cache', 'crs.utm']
+    const romanian = flatten(languages.ro as unknown as Tree)
+    expect([...english].filter(([key, text]) => romanian.get(key) === text && !sameOnPurpose.includes(key)).map(([k]) => k)).toEqual([])
+  })
+
   it('writes Romanian with the comma-below letters, never the cedilla ones', () => {
     const texts = [...flatten(languages.ro as unknown as Tree).values()].join('\n')
     expect(texts).not.toMatch(/[şţŞŢ]/)
