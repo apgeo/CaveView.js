@@ -4077,6 +4077,9 @@ export default function App({ mounted }: AppProps = {}) {
                         lang={lang}
                         preserveDrawingBuffer={preserveDrawingBuffer}
                         onContextLost={reportContextLost}
+                        cameraLink={cameraLink}
+                        pixelRatioCap={hostSettings?.pixelRatioCap}
+                        powerPreference={hostSettings?.powerPreference}
                       />
                     )}
 	                  </ErrorBoundary>

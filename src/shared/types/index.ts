@@ -398,4 +398,9 @@ export interface CaveViewerNextGenProps {
   /** Whether the canvas keeps its pixels after a frame; read once, when the canvas is made. */
   preserveDrawingBuffer?: boolean;
   onContextLost?: () => void;
+  /** Given where code driving the viewer reaches the camera. */
+  cameraLink?: import('@shared/components/HostCamera').CameraLink;
+  /** The highest pixel ratio the view is drawn at, and the graphics processor asked for. */
+  pixelRatioCap?: number;
+  powerPreference?: WebGLPowerPreference;
 }

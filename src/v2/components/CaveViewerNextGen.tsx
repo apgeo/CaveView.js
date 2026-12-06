@@ -24,6 +24,8 @@ import { sceneToSurvey } from '@shared/utils/stationInteraction'
 import { Scraps } from '@shared/components/Scraps'
 import { SplayCaveWalls } from '../../v1/components/SplayCaveWalls'
 import { ProjectionController, calculateFitParams } from '@shared/components/ProjectionController'
+import { HostCamera } from '@shared/components/HostCamera'
+import { drawingPixelRatio } from '@shared/utils/drawingPixelRatio'
 import { ViewGizmo } from '@shared/components/ViewGizmo'
 import type { ParsedCave, ViewerOptions, StationLabel, CaveViewerNextGenProps, Vec3, ViewerCameraSnapshot } from '@shared/types'
 import type { LiDARAnomaly } from '@shared/utils/speleoAnalysis'
@@ -347,7 +349,7 @@ const NavigationHandler = ({
 const CaveViewerNextGen = ({ 
   cave, options: o, onStationClick, onCameraUpdate, onStatusChange, fitTrigger, 
   selectedStations, activeProfilePoints, isMeasuringMode, manualConnection,
-  anomalies, activeAnomalyId, onSurfaceOffsetChange, lang = 'sk', preserveDrawingBuffer = true, onContextLost
+  anomalies, activeAnomalyId, onSurfaceOffsetChange, lang = 'sk', preserveDrawingBuffer = true, onContextLost, cameraLink, pixelRatioCap = 1.5, powerPreference = 'high-performance'
 }: CaveViewerNextGenProps) => {
   const [isMoving, setIsModelMoving] = useState(false)
   const [isFullyIdle, setIsFullyIdle] = useState(true)
@@ -497,12 +499,12 @@ const CaveViewerNextGen = ({
       // page around it scrolls, and following that re-runs everything that depends on the size.
       resize={{ scroll: false }}
       frameloop={o.autoRotate || isMoving || !isFullyIdle ? 'always' : 'demand'}
-      dpr={isLargeModel ? 1.0 : (typeof window !== 'undefined' && window.devicePixelRatio > 1.5 ? 1.5 : 1)}
+      dpr={drawingPixelRatio(typeof window !== 'undefined' ? window.devicePixelRatio : 1, pixelRatioCap, isLargeModel)}
       gl={{ 
         antialias: !isLargeModel, 
         alpha: false, 
         preserveDrawingBuffer, 
-        powerPreference: 'high-performance',
+        powerPreference,
         localClippingEnabled: true 
       }}
       camera={{ fov: 55, near: 0.1, far: Math.max(diag * 20, 10000) }}
@@ -759,7 +761,8 @@ const CaveViewerNextGen = ({
 
       <AutoFit cave={cave} trigger={fitTrigger} offset={o.caveCalibrationOffset} />
 
-      <ViewGizmo />
+      <ViewGizmo visible={o.showHud !== false} />
+      {cameraLink && <HostCamera cave={cave} link={cameraLink} />}
 
       <OrbitControls
         ref={controlsRef}

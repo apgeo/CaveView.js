@@ -32,6 +32,7 @@ import { ViewGizmo } from '@shared/components/ViewGizmo'
 import { elevColor, normZ } from '@shared/utils/colorUtils'
 import { legPalette, legShadingOf } from '@shared/utils/legShading'
 import { HostCamera, type CameraLink } from '@shared/components/HostCamera'
+import { drawingPixelRatio } from '@shared/utils/drawingPixelRatio'
 import type { EntranceClick } from '@shared/components/CaveSharedElements'
 import type { LegClick } from '@shared/components/SurveyPointPicker'
 import type { LegShading, ParsedCave, SectionMask, StationLabel, CaveSurface, Segment, ViewerCameraSnapshot, Vec3 } from '@shared/types'
@@ -1841,15 +1842,6 @@ interface Props {
   onEntranceClick?: EntranceClick
   /** Given where code driving the viewer reaches the camera. */
   cameraLink?: CameraLink
-}
-
-/**
- * The pixel ratio the view is drawn at: the screen's, above 1.5 only up to the cap, and 1 on an
- * ordinary screen and for a large model, the cap below that lowering it further.
- */
-export function drawingPixelRatio(screen: number, cap: number, largeModel: boolean): number {
-  if (largeModel) return Math.min(1, cap)
-  return Math.min(screen > 1.5 ? Math.max(1.5, Math.min(screen, cap)) : 1, cap)
 }
 
 // ─── EntranceMarkers moved to shared ───
