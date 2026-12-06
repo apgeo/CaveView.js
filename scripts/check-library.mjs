@@ -8,7 +8,8 @@
 //   is not an ordinary request (a beacon, a socket, an event stream, a broadcast, a cookie);
 // - the application's ways of talking to the page around it as a page of its own: messages to the
 //   window that framed or opened it, its own address, the browser's history, a reload, its
-//   privacy page.
+//   privacy page;
+// - the globals three sets and reads on the page when it is loaded.
 // Any address at all must be one of a short list of exact addresses that are never requested, and
 // an address whose server is put together while the viewer runs, or is left to the page's
 // protocol, cannot be on it.
@@ -43,6 +44,8 @@ const FORBIDDEN = [
   // the page around the viewer, as the application talks to it when it is the page
   'lochviewer:', 'window.parent', 'window.top', '.opener', 'window.open(', 'location.search', 'location.hash', 'location.reload',
   'location.assign', 'location.replace', 'pushState', 'replaceState', 'document.domain', 'privacy.html',
+  // page globals of three, which a host page with a three of its own would see set or read
+  '__THREE__', '__THREE_DEVTOOLS__',
 ]
 // A call of a message box of the browser, however it is reached.
 const DIALOG_CALL = /(?<![\w$.])(?:window\.|globalThis\.|self\.)?(alert|confirm|prompt)\s*\(/g
