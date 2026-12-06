@@ -1,0 +1,10 @@
+/* The host page's own rules: a file, so that the page runs under a policy that allows no inline style. */
+html { font-size: 20px; }
+body { margin: 0; font: 16px/1.5 Georgia, serif; color: #1f2937; background: #f1f5f9; }
+#host-header { padding: 12px 20px; background: #dbeafe; }
+#host-stage { display: flex; flex-wrap: wrap; gap: 20px; padding: 20px; align-items: flex-start; }
+.host-box { width: 900px; height: 560px; border: 3px solid #16a34a; flex: none; }
+#box-b { width: 600px; height: 400px; }
+/* An element nobody gave a height. */
+#box-auto { width: 600px; height: auto; border-color: #dc2626; }
+button { all: unset; }
