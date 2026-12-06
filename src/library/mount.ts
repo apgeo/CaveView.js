@@ -1,8 +1,9 @@
 import packageJson from '../../package.json'
 import { renderInShadowRoot } from '../shadowInstance'
 import { HostLink } from '@shared/host/hostLink'
-import { drawingSurfaces } from '@shared/utils/instanceRoot'
+import { drawingSurfaces, scriptAddressFolder } from '@shared/utils/instanceRoot'
 import { ControllerError, type Controller, type MountOptions } from './api'
+import { checkScriptFolder, readAssetBase } from './assetBase'
 import { createController, readChrome, readLanguage } from './controller'
 
 // Elements that hold a viewer at this moment: one element takes one viewer at a time.
@@ -25,21 +26,6 @@ function canDraw(): boolean {
   }
 }
 
-/** The folder a host named for the viewer's files, as an absolute address ending in a slash. */
-function readAssetBase(value: unknown): string | undefined {
-  if (value === undefined) return undefined
-  if (typeof value !== 'string' || value === '') throw new ControllerError('invalid_argument', 'assetBase is the address of a folder')
-  let address: URL
-  try {
-    address = new URL(value.endsWith('/') ? value : `${value}/`, document.baseURI)
-  } catch {
-    throw new ControllerError('invalid_argument', 'assetBase is not an address')
-  }
-  // A worker can only be started from the page's own origin.
-  if (address.origin !== window.location.origin) throw new ControllerError('invalid_argument', 'assetBase must be on the page\'s own origin')
-  return address.href
-}
-
 /**
  * Mounts a viewer in an element of the host page and answers the controller the page drives it
  * with. The viewer fills the element, which the page gives a size; it lives in a shadow root on
@@ -59,6 +45,7 @@ export function mount(el: HTMLElement, options: MountOptions = {}): Controller {
     preserveDrawingBuffer: options.preserveDrawingBuffer ?? false,
   })
   const assetBase = readAssetBase(options.assetBase)
+  checkScriptFolder(scriptAddressFolder())
   const drawing = canDraw()
 
   let teardown = () => {}

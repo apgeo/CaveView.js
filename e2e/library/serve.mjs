@@ -61,6 +61,10 @@ const server = http.createServer((request, response) => {
     return
   }
   const headers = { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' }
+  // The library may be imported by a page of another origin (the same server under another name),
+  // as from a shared server of scripts: a module script from elsewhere loads only when its server
+  // allows it.
+  if (mount[0] === '/lib/') headers['Access-Control-Allow-Origin'] = '*'
   if (path.extname(file) === '.html' && url.searchParams.get('csp') === '1') headers['Content-Security-Policy'] = CONTENT_SECURITY_POLICY
   response.writeHead(200, headers)
   fs.createReadStream(file).pipe(response)

@@ -104,6 +104,26 @@ test.describe('assetBase', () => {
   })
 })
 
+test('a library imported from another origin than the page\'s refuses to mount, and fetches none of its own files', async ({ page, baseURL }) => {
+  // The same server under another name is another origin.
+  const elsewhere = new URL(LIBRARY, baseURL!.replace('127.0.0.1', 'localhost')).href
+  const requested: string[] = []
+  page.on('request', request => { requested.push(request.url()) })
+  await page.goto(`${PAGE}?lib=${encodeURIComponent(elsewhere)}`)
+  await expect(page.locator('body')).toHaveAttribute('data-library', 'loaded', { timeout: 60_000 })
+  // With its files left beside the script, and with a folder of the page's own server named for them.
+  for (const [id, options] of [['box-a', { chrome: 'full' }], ['box-b', { chrome: 'full', assetBase: '/files' }]] as const) {
+    const outcome = await page.evaluate(([id, options]) => (window as unknown as { __lv: { mount(id: string, options: object): unknown } }).__lv.mount(id, options), [id, options] as const)
+    expect(outcome).toMatchObject({ failed: true, name: 'ControllerError', code: 'invalid_argument', detail: expect.stringMatching(/script was loaded from is not on the page's own origin/) })
+    expect(await page.evaluate(id => document.getElementById(id)!.shadowRoot, id)).toBeNull()
+  }
+  await page.waitForTimeout(1500)
+  expect(requested.filter(address => /worker|\.woff2$|cave_limestone/.test(address))).toEqual([])
+  // Only the script and the parts it imports came from the other origin.
+  const fromElsewhere = requested.filter(address => address.startsWith(new URL(elsewhere).origin))
+  expect(fromElsewhere.filter(address => !/\/lib\/(lochviewer|assets\/(viewer|vendor-[\w-]+)-[\w-]+)\.js$/.test(address))).toEqual([])
+})
+
 for (const model of [SIMPLE, SURFACE]) {
   test(`a viewer with its full interface (${model}): no request leaves the origin whatever is pressed, no message box, nothing stored`, async ({ page, context, baseURL, browserName }) => {
     // The model with walls and a terrain surface, drawn in software, takes WebKit most of an hour to walk.
