@@ -148,6 +148,34 @@ test('a library imported from another origin than the page\'s refuses to mount, 
   expect(fromElsewhere.filter(address => !/\/lib\/(lochviewer|assets\/(viewer|vendor-[\w-]+)-[\w-]+)\.js$/.test(address))).toEqual([])
 })
 
+test('themed viewers from the built files: a colour that would fetch is refused, and dark, light and own colours fetch nothing off the origin', async ({ page, context, baseURL }) => {
+  const watch = await watchOutbound(context, baseURL!)
+  await openHostPage(page)
+  const fetching = 'var(--lv-test, url(https://lochviewer-test.invalid/theme.png))'
+  for (const colors of [{ background: fetching }, { legs: fetching }, { stations: 'currentColor' }, { box: 'color-mix(in srgb, red, blue)' }]) {
+    expect((await mountViewer(page, 'box-a', { chrome: 'full', theme: { base: 'dark', colors } }))?.code, JSON.stringify(colors)).toBe('invalid_argument')
+  }
+  const themes: [string, unknown][] = [
+    ['dark', 'dark'],
+    ['light', 'light'],
+    ['own', { base: 'light', colors: { background: 'rgb(20 40 60)', legs: 'orange', splays: '#0f0', stations: 'hsl(330, 90%, 60%)', stationLabels: '#ffffff', box: '#ff0' } }],
+  ]
+  for (const [name, theme] of themes) {
+    expect(await mountViewer(page, 'box-a', { chrome: 'compact', theme, view: { stationLabels: true, box: true } })).toBeNull()
+    await showModel(page, 'box-a', SIMPLE)
+    await waitForStillBox(page, 'box-a')
+    await box(page, 'box-a').screenshot({ path: test.info().outputPath(`theme-${name}.png`) })
+    const failed = await page.evaluate(() => {
+      const c = (window as unknown as { __lv: { controller(id: string): { setTheme(t: unknown): void } } }).__lv.controller('box-a')
+      try { c.setTheme({ base: 'dark', colors: { background: 'var(--lv-test, url(https://lochviewer-test.invalid/set.png))' } }); return null } catch (e) { return (e as { code: string }).code }
+    })
+    expect(failed).toBe('invalid_argument')
+    await page.evaluate(() => (window as unknown as { __lv: { destroy(id: string): void } }).__lv.destroy('box-a'))
+  }
+  await page.waitForTimeout(1000)
+  expect(await watch.sweep(page)).toEqual([])
+})
+
 for (const model of [SIMPLE, SURFACE]) {
   test(`a viewer with its full interface (${model}): no request leaves the origin whatever is pressed, no message box, nothing stored`, async ({ page, context, baseURL, browserName }) => {
     // The model with walls and a terrain surface, drawn in software, takes WebKit most of an hour to walk.
