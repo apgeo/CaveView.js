@@ -128,7 +128,8 @@ export function createController(host: ControllerHost): Controller {
   let shownDrawn = false
   /** A first frame reported before the open it belongs to was answered: passed on right after. */
   let drawnEarly: number | null = null
-  const drawnWaiters: { openId: number | null; resolve(info: { openId: number }): void; reject(error: ControllerError): void }[] = []
+  /** Hosts waiting for the first frame of a model: the open it came, or comes, from. */
+  const drawnWaiters: { openId: number; resolve(info: { openId: number }): void; reject(error: ControllerError): void }[] = []
   let warnedOfHeight = false
   /** The options as a host last read them, for telling it what the reader changed. */
   let knownOptions: ViewOptions | null = null
@@ -264,13 +265,17 @@ export function createController(host: ControllerHost): Controller {
   function settleDrawn(openId: number) {
     shownDrawn = true
     emit('drawn', { openId })
-    for (const waiter of drawnWaiters.splice(0)) waiter.resolve({ openId })
+    for (const waiter of drawnWaiters.filter(w => w.openId === openId)) {
+      drawnWaiters.splice(drawnWaiters.indexOf(waiter), 1)
+      waiter.resolve({ openId })
+    }
   }
 
-  function endDrawnWaiters(code: 'superseded' | 'cancelled', keep: (openId: number | null) => boolean = () => false) {
-    for (let i = drawnWaiters.length - 1; i >= 0; i--) {
-      if (keep(drawnWaiters[i].openId)) continue
-      drawnWaiters.splice(i, 1)[0].reject(new ControllerError(code))
+  /** Ends the waits for a first frame: those for one open, or every one. */
+  function endDrawnWaiters(code: ErrorCode, openId?: number) {
+    for (const waiter of drawnWaiters.filter(w => openId === undefined || w.openId === openId)) {
+      drawnWaiters.splice(drawnWaiters.indexOf(waiter), 1)
+      waiter.reject(new ControllerError(code))
     }
   }
 
@@ -335,7 +340,6 @@ export function createController(host: ControllerHost): Controller {
       const open = pending
       if (!open || open.openId !== openId) return
       pending = null
-      endDrawnWaiters('superseded', waiting => waiting === openId)
       const info = describe(openId, report)
       warnOfHeight()
       emit('loaded', info)
@@ -346,7 +350,7 @@ export function createController(host: ControllerHost): Controller {
       const open = pending
       if (!open || open.openId !== openId) return
       pending = null
-      endDrawnWaiters('superseded', waiting => waiting === null)
+      endDrawnWaiters(code, openId)
       open.reject(fail(code, detail, openId))
     },
     // The reader opened a model with the viewer's own controls (a host that asked for them): it
@@ -356,6 +360,7 @@ export function createController(host: ControllerHost): Controller {
       const open = pending
       if (!open || open.openId !== openId) return
       pending = null
+      endDrawnWaiters('superseded', openId)
       open.reject(new ControllerError('superseded'))
     },
     readerLoaded: report => afterRendering(() => {
@@ -382,7 +387,6 @@ export function createController(host: ControllerHost): Controller {
       shownDrawn = false
       drawnEarly = null
       hidden.clear()
-      endDrawnWaiters('cancelled', waiting => waiting === null && pending !== null)
       if (wasShown) emit('closed', {})
     },
     drawn(openId) {
@@ -544,7 +548,8 @@ export function createController(host: ControllerHost): Controller {
       const replaced = pending
       pending = null
       replaced?.reject(new ControllerError('superseded'))
-      if (replaced) endDrawnWaiters('superseded', waiting => waiting !== replaced.openId && waiting !== null)
+      // A first frame waited for, of the model on screen or of an open replaced, will not come.
+      endDrawnWaiters('superseded')
       return quiet(new Promise<LoadedInfo>((resolve, reject) => {
         pending = { openId, file: new File([bytes as BlobPart], file.name), format, resolve, reject }
         start()
@@ -553,12 +558,10 @@ export function createController(host: ControllerHost): Controller {
 
     whenDrawn() {
       return later(() => {
-        if (shownOpenId !== null && shownDrawn && !pending) return Promise.resolve({ openId: shownOpenId })
-        const waitingFor = pending ? pending.openId : shownOpenId
-        if (waitingFor === null) return Promise.reject(new ControllerError('no_model'))
-        return quiet(new Promise<{ openId: number }>((resolve, reject) => {
-          drawnWaiters.push({ openId: pending ? null : waitingFor, resolve, reject })
-        }))
+        if (!pending && shownOpenId !== null && shownDrawn) return Promise.resolve({ openId: shownOpenId })
+        const openId = pending ? pending.openId : shownOpenId
+        if (openId === null) return Promise.reject(new ControllerError('no_model'))
+        return quiet(new Promise<{ openId: number }>((resolve, reject) => { drawnWaiters.push({ openId, resolve, reject }) }))
       })
     },
 

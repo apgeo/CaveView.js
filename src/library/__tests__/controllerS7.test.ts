@@ -1,0 +1,268 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { HostLink, hostSettings, type HostSettings, type LoadedReport, type ShownModel, type StationReport } from '@shared/host/hostLink'
+import { stubInstance } from '@shared/host/__tests__/stubInstance'
+import { MoveEnded, type CameraDriver, type ScenePose } from '@shared/components/HostCamera'
+import type { ParsedCave, StationLabel, SurveyRecord, ViewerOptions } from '@shared/types'
+import { ControllerError } from '../api'
+import { createController, STARTING_OPTIONS } from '../controller'
+
+// The calls, events and options of the rest of the first stage, with the application replaced by
+// an instance that keeps a model, options and a camera of its own.
+
+const surveys: SurveyRecord[] = [
+  { path: [], parent: -1 }, { path: ['a'], parent: 0 }, { path: ['a', 'b'], parent: 1 }, { path: ['a', 'c'], parent: 1 },
+]
+const label = (path: string[], survey: number, x: number): StationLabel => ({ pos: { x, y: 0, z: 0 }, name: path[path.length - 1], altitude: 0, path, survey })
+const cave = {
+  segments: [], stations: [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 2, y: 0, z: 0 }],
+  stationLabels: [label(['a', 'b', '1'], 2, 0), label(['a', 'b', '2'], 2, 1), label(['a', 'c', '1'], 3, 2)],
+  surveys, scraps: [], surfaces: [],
+  bounds: { min: { x: 0, y: 0, z: 0 }, max: { x: 2, y: 0, z: 0 }, center: { x: 0, y: 0, z: 0 }, size: { x: 2, y: 1, z: 1 } },
+  centerOffset: { x: 100, y: 200, z: 300 },
+} as unknown as ParsedCave
+const report = (format = '.lox'): LoadedReport => ({ name: `m${format}`, format, stations: 3, segments: 0, layers: [], bounds: { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } } })
+const bytes = (name = 'm.lox') => ({ name, bytes: new Uint8Array([1]) })
+const code = (promise: Promise<unknown>) => promise.then(() => 'resolved', (error: ControllerError) => error.code)
+const flush = () => new Promise<void>(resolve => queueMicrotask(resolve))
+
+function fakeCamera() {
+  let pose: ScenePose = { azimuth: 0.5, polar: 1, zoom: 2, target: { x: 0, y: 0, z: 0 }, projection: 'perspective' }
+  const moves: { kind: string; args: unknown[]; resolve(): void; reject(e: MoveEnded): void }[] = []
+  const move = (kind: string) => (...args: unknown[]) => new Promise<void>((resolve, reject) => {
+    moves.at(-1)?.reject(new MoveEnded('superseded'))
+    moves.push({ kind, args, resolve, reject })
+  })
+  const camera: CameraDriver = {
+    getPose: () => pose,
+    setPose: change => { pose = { ...pose, ...change }; return true },
+    goToView: move('view'),
+    focusPoint: move('focus'),
+    frameBox: move('frame'),
+  }
+  return { camera, moves, pose: () => pose }
+}
+
+function setUp(settings: Partial<HostSettings> = {}) {
+  const link = new HostLink(hostSettings({ chrome: 'none', language: 'en', fileControls: false, preserveDrawingBuffer: false, ...settings }))
+  let model: ShownModel | null = null
+  let options = { showCenterline: true, showSplay: false, showStations: true, showStationNames: false, showEntrances: true, showScraps: true,
+    showBoundingBox: false, showGrid: false, traverseAltitude: false, legShading: 'single', cameraProjection: 'perspective',
+    autoRotate: false, autoRotateSpeed: 2 } as ViewerOptions
+  const cam = fakeCamera()
+  const marks: (number | null)[] = []
+  const hides: number[][] = []
+  const instance = stubInstance({
+    model: () => model,
+    options: () => options,
+    setOptions: change => { options = { ...options, ...change } },
+    camera: () => cam.camera,
+    mark: station => { marks.push(station) },
+    hide: surveys => { hides.push([...surveys].sort()) },
+    fullscreen: on => Promise.resolve(on),
+  })
+  const controller = createController({ link, element: document.createElement('div'), drawing: true, version: '1', teardown: () => {} })
+  const events: { type: string; event: unknown }[] = []
+  for (const type of ['progress', 'closed', 'drawn', 'leg', 'entrance', 'view', 'options', 'fullscreen', 'error', 'loaded'] as const) {
+    controller.on(type, event => events.push({ type, event }))
+  }
+  /** Opens a model and has the instance show it. */
+  const show = async (format = '.lox') => {
+    const open = controller.open(bytes(`m${format}`))
+    const openId = (await Promise.resolve(), (controller as unknown as { _: never }), events.filter(e => e.type === 'loaded').length + 1)
+    model = { openId, name: `m${format}`, format, cave }
+    link.reports.loaded?.(openId, report(format))
+    await flush()
+    await open
+    return openId
+  }
+  return { link, controller, instance, events, show, cam, marks, hides, setOptionsDirect: (change: Partial<ViewerOptions>) => { options = { ...options, ...change }; link.reports.options?.(options) }, setModel: (m: ShownModel | null) => { model = m } }
+}
+
+beforeEach(() => { vi.useFakeTimers() })
+afterEach(() => { vi.useRealTimers() })
+
+describe('options', () => {
+  it('answer before the instance runs, and what is set then reaches it when it does', () => {
+    const { link, controller, instance } = setUp()
+    expect(controller.getOptions()).toEqual(STARTING_OPTIONS)
+    expect(controller.setOptions({ splays: true, terrain: true })).toEqual({ ignored: ['terrain'] })
+    expect(controller.getOptions().splays).toBe(true)
+    link.attach(instance)
+    expect(controller.getOptions().splays).toBe(true)
+    expect(controller.getOptions().shading).toBe('single')
+  })
+
+  it('a host\'s change raises no options event, the reader\'s does, and one made while a model is read does not', async () => {
+    const { link, controller, instance, events, setOptionsDirect } = setUp()
+    link.attach(instance)
+    link.reports.options?.(instance.options())
+    controller.setOptions({ stationLabels: true })
+    link.reports.options?.(instance.options())
+    expect(events.filter(e => e.type === 'options')).toEqual([])
+    setOptionsDirect({ showSplay: true, legShading: 'survey' })
+    expect(events.filter(e => e.type === 'options').map(e => e.event)).toEqual([{ changed: { splays: true, shading: 'survey' } }])
+    vi.runAllTimers()
+    void controller.open(bytes())
+    setOptionsDirect({ showStations: false })
+    expect(events.filter(e => e.type === 'options')).toHaveLength(1)
+  })
+
+  it('refuse a value of the wrong kind and change nothing', () => {
+    const { link, controller, instance } = setUp()
+    link.attach(instance)
+    expect(() => controller.setOptions({ splays: true, shading: 'rainbow' as never })).toThrowError(expect.objectContaining({ code: 'invalid_argument' }))
+    expect(controller.getOptions().splays).toBe(false)
+  })
+})
+
+describe('the model, its progress, its first frame and its end', () => {
+  it('reports the parts of an open under way, and nothing for one that is not', async () => {
+    const { link, controller, instance, events } = setUp()
+    link.attach(instance)
+    vi.runAllTimers()
+    void controller.open(bytes())
+    link.reports.progress?.(1, 'reading')
+    link.reports.progress?.(1, 'parsing', 0.5)
+    link.reports.progress?.(7, 'building')
+    expect(events.filter(e => e.type === 'progress').map(e => e.event)).toEqual([{ openId: 1, phase: 'reading' }, { openId: 1, phase: 'parsing', fraction: 0.5 }])
+  })
+
+  it('a first frame drawn before the open was answered is told right after loaded, and answers whenDrawn', async () => {
+    const { link, controller, instance, events, show } = setUp()
+    link.attach(instance)
+    vi.runAllTimers()
+    const before = controller.whenDrawn()
+    expect(await code(before)).toBe('no_model')
+    const opening = show()
+    const drawn = controller.whenDrawn()
+    link.reports.drawn?.(1)
+    await opening
+    await flush()
+    expect(events.filter(e => e.type === 'loaded' || e.type === 'drawn').map(e => e.type)).toEqual(['loaded', 'drawn'])
+    expect(await drawn).toEqual({ openId: 1 })
+    expect(await controller.whenDrawn()).toEqual({ openId: 1 })
+  })
+
+  it('close takes the model off with a closed event, and ends an open under way and its whenDrawn with cancelled', async () => {
+    const { link, controller, instance, events, show, setModel } = setUp()
+    link.attach(instance)
+    vi.runAllTimers()
+    await show()
+    const open = controller.open(bytes())
+    const drawn = controller.whenDrawn()
+    controller.close()
+    expect(instance.close).toHaveBeenCalled()
+    setModel(null)
+    link.reports.closed?.()
+    expect(await code(open)).toBe('cancelled')
+    expect(await code(drawn)).toBe('cancelled')
+    expect(events.filter(e => e.type === 'closed')).toHaveLength(1)
+    expect(events.filter(e => e.type === 'error')).toEqual([])
+    expect(controller.getStations()).toEqual([])
+  })
+})
+
+describe('stations and surveys', () => {
+  it('need a model, and a format that names its stations', async () => {
+    const { link, controller, instance, show } = setUp()
+    link.attach(instance)
+    vi.runAllTimers()
+    expect(await code(controller.focusStation('a.b.1'))).toBe('no_model')
+    expect(controller.getSurveyTree()).toBeNull()
+    expect(controller.markStation('a.b.1')).toBe(false)
+    await show('.plt')
+    expect(controller.getStations()).toEqual([])
+    expect(await code(controller.focusStation('a.b.1'))).toBe('unsupported')
+    expect(controller.setSectionVisible('a.b', false)).toBe(false)
+  })
+
+  it('a focus marks the station, moves the camera from where it looks, and answers the station; a later move supersedes it', async () => {
+    const { link, controller, instance, show, cam, marks } = setUp()
+    link.attach(instance)
+    vi.runAllTimers()
+    await show()
+    expect(await code(controller.focusStation('a.b.9'))).toBe('not_found')
+    expect(await code(controller.focusStation('a.b.1', { span: -1 }))).toBe('invalid_argument')
+    const first = controller.focusStation(['a', 'b', '2'], { closeUp: true })
+    await flush()
+    expect(marks).toEqual([1])
+    expect(cam.moves[0]).toMatchObject({ kind: 'focus', args: [{ x: 1, y: 0, z: -0 }, 15, true] })
+    const second = controller.focusStation('a.c.1', { mark: false, span: 40, animate: false })
+    await flush()
+    expect(await code(first)).toBe('superseded')
+    expect(cam.moves[1].args).toEqual([{ x: 2, y: 0, z: -0 }, 40, false])
+    cam.moves[1].resolve()
+    expect(await second).toMatchObject({ ref: 'a.c.1', x: 102, y: 200, z: 300 })
+    expect(marks).toEqual([1])
+    const third = controller.setView('plan')
+    await flush()
+    cam.moves[2].reject(new MoveEnded('cancelled'))
+    expect(await code(third)).toBe('cancelled')
+    expect(await code(controller.setView('sideways' as never))).toBe('invalid_argument')
+  })
+
+  it('hiding a survey hides what is in it; showing one inside a hidden survey shows it alone; each hidden survey is named once', async () => {
+    const { link, controller, instance, show, hides } = setUp()
+    link.attach(instance)
+    vi.runAllTimers()
+    await show()
+    expect(controller.setSectionVisible('a.b', false)).toBe(true)
+    expect(controller.getHiddenSections()).toEqual([['a', 'b']])
+    expect(controller.setSectionVisible('a', false)).toBe(true)
+    expect(controller.getHiddenSections()).toEqual([['a']])
+    expect(hides.at(-1)).toEqual([1, 2, 3])
+    expect(controller.setSectionVisible('a.c', true)).toBe(true)
+    expect(controller.getHiddenSections()).toEqual([['a', 'b']])
+    expect(hides.at(-1)).toEqual([2])
+    expect(controller.setSectionVisible('a.b.1', false)).toBe(false)
+    expect(controller.showAllSections()).toBe(true)
+    expect(controller.getHiddenSections()).toEqual([])
+    expect(hides.at(-1)).toEqual([])
+  })
+
+  it('the camera pose is read and set in the file\'s own coordinates, and a projection set with it raises no options event', async () => {
+    const { link, controller, instance, show, cam, events } = setUp()
+    link.attach(instance)
+    link.reports.options?.(instance.options())
+    vi.runAllTimers()
+    expect(controller.getCamera()).toBeNull()
+    await show()
+    expect(controller.getCamera()).toEqual({ azimuth: 0.5, polar: 1, zoom: 2, target: { x: 100, y: 200, z: 300 }, projection: 'perspective' })
+    expect(controller.setCamera({ target: { x: 101, y: 205, z: 290 }, projection: 'orthographic' })).toBe(true)
+    expect(cam.pose().target).toEqual({ x: 1, y: -10, z: -5 })
+    link.reports.options?.(instance.options())
+    expect(controller.getOptions().projection).toBe('orthographic')
+    expect(events.filter(e => e.type === 'options')).toEqual([])
+    expect(() => controller.setCamera({ zoom: 0 })).toThrowError(expect.objectContaining({ code: 'invalid_argument' }))
+  })
+})
+
+describe('picks', () => {
+  const end = (path: string[] | null): StationReport => ({ name: 'x', path, x: 1, y: 2, z: 3, pointer: 'touch' })
+
+  it('a leg is told with both ends named and its survey, for a format that names its stations', async () => {
+    const { link, controller, instance, show, events } = setUp()
+    link.attach(instance)
+    vi.runAllTimers()
+    await show()
+    link.reports.leg?.({ from: end(['a', 'b', '1']), to: end(['a', 'b', '2']), survey: ['a', 'b'], pointer: 'touch' })
+    link.reports.leg?.({ from: end(['a', 'b', '1']), to: null, survey: ['a', 'b'], pointer: 'mouse' })
+    link.reports.entrance?.(end(['a', 'b', '1']), 'Main entrance')
+    expect(events.filter(e => e.type === 'leg' || e.type === 'entrance').map(e => e.event)).toEqual([
+      { from: 'a.b.1', to: 'a.b.2', fromPath: ['a', 'b', '1'], toPath: ['a', 'b', '2'], survey: 'a.b', surveyPath: ['a', 'b'], pointer: 'touch' },
+      { ref: 'a.b.1', path: ['a', 'b', '1'], label: 'Main entrance', x: 1, y: 2, z: 3, pointer: 'touch' },
+    ])
+    void controller
+  })
+})
+
+describe('fullscreen', () => {
+  it('goes to the instance under self, only asks under host, and does nothing under off', async () => {
+    for (const [mode, answer, asked] of [['self', true, 0], ['host', false, 1], ['off', false, 0]] as const) {
+      const { link, controller, instance, events } = setUp({ fullscreen: mode })
+      link.attach(instance)
+      expect(await controller.setFullscreen(true)).toBe(answer)
+      expect(events.filter(e => e.type === 'fullscreen' && (e.event as { requested?: boolean }).requested)).toHaveLength(asked)
+    }
+  })
+})
