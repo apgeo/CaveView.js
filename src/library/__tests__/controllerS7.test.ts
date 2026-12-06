@@ -377,4 +377,24 @@ describe('fullscreen', () => {
       expect(events.filter(e => e.type === 'fullscreen' && (e.event as { requested?: boolean }).requested)).toHaveLength(asked)
     }
   })
+
+  it('under host asks once for two calls in a row, and again once the screen has changed or the host has had time to answer', async () => {
+    const { link, controller, instance, events } = setUp({ fullscreen: 'host' })
+    link.attach(instance)
+    const asked = () => events.filter(e => e.type === 'fullscreen').map(e => e.event)
+    await controller.setFullscreen(true)
+    await controller.setFullscreen(true)
+    expect(asked()).toEqual([{ on: true, requested: true }])
+    // The screen not full, there is nothing to ask to leave.
+    await controller.setFullscreen(false)
+    expect(asked()).toHaveLength(1)
+    // The host did not answer: after a while the same request may be made again.
+    vi.advanceTimersByTime(1500)
+    await controller.setFullscreen(true)
+    expect(asked()).toHaveLength(2)
+    // A change of the screen answers the request.
+    link.reports.fullscreen?.(false)
+    await controller.setFullscreen(true)
+    expect(asked()).toEqual([{ on: true, requested: true }, { on: true, requested: true }, { on: false }, { on: true, requested: true }])
+  })
 })

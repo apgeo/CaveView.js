@@ -1,5 +1,5 @@
 import { NavigationSidebar } from '@shared/components/NavigationSidebar/NavigationSidebar';
-import { activeRecorders, drawingSurfaces, instanceElement, type HandedModel, instanceEvents, instanceRoot, instanceSize, isInShadowRoot, isTyping, keyboardEvents, requestView, SET_VIEW_EVENT, type SetViewDetail } from '@shared/utils/instanceRoot'
+import { activeRecorders, drawingSurfaces, inFullscreen, instanceElement, type HandedModel, instanceEvents, instanceRoot, instanceSize, isInShadowRoot, isTyping, keyboardEvents, requestView, SET_VIEW_EVENT, type SetViewDetail } from '@shared/utils/instanceRoot'
 import { LoadFailure, type HostLink, type HostSettings, type ShownModel } from '@shared/host/hostLink'
 import { describeLeg, describeModel, describeStation, modelLayers } from '@shared/host/modelReport'
 import { themeColours } from '@shared/host/theme'
@@ -1116,16 +1116,16 @@ export default function App({ mounted }: AppProps = {}) {
 
   const [isModelMoving, setIsModelMoving] = useState(false)
 
-  // Under a host's fullscreen of its own, the control asks the host; under none, it does nothing.
-  const hostFullscreenAsked = useRef(false)
+  // Under a host's fullscreen of its own, the control asks the host for the other state than the
+  // one the screen is in; under none, it does nothing.
   const toggleFullscreen = useCallback(() => {
     if (fullscreenMode === 'off') return
+    const root = instanceRoot(anchorRef.current)
     if (fullscreenMode === 'host') {
-      hostFullscreenAsked.current = !hostFullscreenAsked.current
-      link?.reports.fullscreen?.(hostFullscreenAsked.current, true)
+      const element = root instanceof ShadowRoot ? root.host : null
+      link?.reports.fullscreen?.(!(element && inFullscreen(element)), true)
       return
     }
-    const root = instanceRoot(anchorRef.current)
     if (root instanceof ShadowRoot) {
       // Mounted in a host page, the element the host gave the viewer fills the screen, not the page.
       // It is asked of the tree that element sits in: the document names only the outermost
@@ -2832,13 +2832,10 @@ export default function App({ mounted }: AppProps = {}) {
     const root = instanceRoot(anchorRef.current)
     return root instanceof ShadowRoot ? root.host as HTMLElement : null
   }, [])
+  // The mount element, or an element of the host's it lies in, fills the screen.
   const isHostFullscreen = useCallback(() => {
     const element = hostElement()
-    if (!element) return false
-    // The tree the element sits in names it: the document names only the outermost element of
-    // its own tree, which is another shadow root's host when the page put the element inside one.
-    const scope = element.getRootNode() as Document | ShadowRoot
-    return (scope.fullscreenElement ?? document.fullscreenElement) === element
+    return element ? inFullscreen(element) : false
   }, [hostElement])
   const setHostFullscreen = useCallback(async (on: boolean): Promise<boolean> => {
     const element = hostElement()

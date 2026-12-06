@@ -2,6 +2,7 @@ import { languages, type Language } from '@shared/i18n'
 import type { HostLink, LoadedReport, ShownModel, StationReport } from '@shared/host/hostLink'
 import type { ParsedCave, ViewerOptions, ViewPreset } from '@shared/types'
 import { MoveEnded, type CameraDriver, type ScenePose } from '@shared/components/HostCamera'
+import { inFullscreen } from '@shared/utils/instanceRoot'
 import {
   API_VERSION, ControllerError,
   type CameraPose, type ChromeLevel, type Controller, type ControllerEvents, type ErrorCode, type ErrorInfo,
@@ -465,6 +466,8 @@ export function createController(host: ControllerHost): Controller {
       if (Object.keys(changed).length > 0) emit('options', { changed })
     },
     fullscreen(on, requested) {
+      // A change of the screen answers whatever was asked before it.
+      if (!requested) fullscreenAsked = null
       emit('fullscreen', requested ? { on, requested: true } : { on })
     },
   }
@@ -785,7 +788,14 @@ export function createController(host: ControllerHost): Controller {
         const mode = link.getSettings().fullscreen
         if (mode === 'off') return Promise.resolve(false)
         if (mode === 'host') {
-          emit('fullscreen', { on, requested: true })
+          // Asked only when the screen is not already so, and not asked twice in a row: the host
+          // answers a request with a change, which a request made a moment ago may still be waiting for.
+          const now = performance.now()
+          const asked = fullscreenAsked !== null && now - fullscreenAsked.at < FULLSCREEN_ANSWER_MS ? fullscreenAsked.on : null
+          if (on !== inFullscreen(host.element) && on !== asked) {
+            fullscreenAsked = { on, at: now }
+            emit('fullscreen', { on, requested: true })
+          }
           return Promise.resolve(false)
         }
         const instance = link.instance()
