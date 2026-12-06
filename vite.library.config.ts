@@ -23,6 +23,9 @@ export default mergeConfig(base, defineConfig({
   build: {
     outDir: 'dist-library',
     emptyOutDir: true,
+    // A part that is loaded later is simply imported when it is needed. The bundler's own way of
+    // fetching such parts ahead puts link elements into the document's head, which is the host's.
+    modulePreload: false,
     rollupOptions: {
       input: { lochviewer: 'src/library/index.ts' },
       // The entry is a module others import from: its exports are what the build is for.
