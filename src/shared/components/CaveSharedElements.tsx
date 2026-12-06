@@ -189,7 +189,10 @@ export const CaveLegs = React.memo(({ cave, showSplay, options: o, clippingPlane
   return (
     <group renderOrder={10}>
       {o.showCenterline !== false && <lineSegments geometry={points}>
+        {/* A material is built for drawing with or without colours per point: switching between
+            the two takes a new one. */}
         <lineBasicMaterial 
+          key={palette ? 'shaded' : 'flat'}
           color={palette ? o.colorTraverse : (o.colorTraverseTube ?? o.colorTraverse)} 
           vertexColors={palette !== null} 
           clippingPlanes={clippingPlanes}
