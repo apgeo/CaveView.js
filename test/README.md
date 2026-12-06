@@ -139,6 +139,18 @@ plainly, into the second. It asserts that:
   the second waiting, disposing the first returns its turns and starts the work that
   waited; and both viewers, disposed, leave no canvas and no element in either container.
 
+A fifth page loads `docs/surveys/Cheddar.lox`, with its scraps and walls displayed, for an
+application that places points in the cave by pointing at its walls. It asserts that:
+
+- `CV2.SURFACE_PICKING` is true and the model has walls to pick;
+- `pickSurface()` finds a point of the walls within a few metres of the stations' extent, with a
+  unit normal and the feature it hit, and null over nothing;
+- with `surfacePicking` off a click on the walls is not reported, and with it on a click on nothing
+  and a drag that turns the model are not either;
+- a click on the walls with it on dispatches one `surface` event, at the point `pickSurface()`
+  finds there;
+- a live marker given that point as `{ position }` is placed, and described with that point.
+
 The last assertion is that none of the pages raised an uncaught error, left a rejection
 unhandled or opened a dialog.
 

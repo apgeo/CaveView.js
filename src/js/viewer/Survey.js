@@ -695,6 +695,22 @@ class Survey extends Object3D {
 
 	}
 
+	// the inverse of getGeographicalPosition(): a point given in the coordinates of the
+	// survey's own system, as the coordinates() of a station are, in those of the model
+
+	getLocalPosition ( position, vector = new Vector3() ) {
+
+		const offsets = this.offsets;
+		const projection = this.projection;
+
+		__v0.set( position.x, position.y, 0 );
+
+		const p = ( projection == null ) ? __v0 : projection.inverse( __v0 );
+
+		return vector.set( p.x - offsets.x, p.y - offsets.y, position.z - offsets.z );
+
+	}
+
 	getGeographicalDistance ( v1, v2 ) {
 
 		const p1 = this.getGeographicalPosition( v1, __v1 );

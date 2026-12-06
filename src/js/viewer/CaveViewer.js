@@ -1,4 +1,4 @@
-import { Color, EventDispatcher, FogExp2, MathUtils, Raycaster, Scene, Vector2, Vector3, WebGLRenderer, LinearSRGBColorSpace } from '../Three';
+import { Color, EventDispatcher, FogExp2, MathUtils, Matrix3, Matrix4, Raycaster, Scene, Vector2, Vector3, WebGLRenderer, LinearSRGBColorSpace } from '../Three';
 import {
 	FACE_SCRAPS, FACE_WALLS, FACE_MODEL, FEATURE_BOX, FEATURE_ENTRANCES, FEATURE_ENTRANCE_DOTS, FEATURE_GRID, FEATURE_STATIONS, FEATURE_TERRAIN, FEATURE_TRACES,
 	LABEL_STATION, LABEL_STATION_COMMENT, LEG_CAVE, LEG_SPLAY, LEG_DUPLICATE, LEG_SURFACE, LM_NONE, LM_SINGLE, MOUSE_MODE_TRACE_EDIT, SURVEY_WARNINGS,
@@ -119,6 +119,10 @@ class CaveViewer extends EventDispatcher {
 		// renderer because the renderer is set up by functions that consult it.
 
 		let capture = null;
+
+		// a click on the walls reported to the host - see the surfacePicking property
+
+		let surfacePicking = false;
 
 		let renderer = new WebGLRenderer( { antialias: true, alpha: true } );
 
@@ -517,6 +521,16 @@ class CaveViewer extends EventDispatcher {
 
 			'azimuthAngle': {
 				set: x => { cameraMove.setAzimuthAngle( x ); }
+			},
+
+			// a click or a tap on the model's walls - its scraps, the walls built from its
+			// passage dimensions, an imported model - is reported as a 'surface' event
+			// with the point under the pointer. Off unless a host asks for it.
+
+			'surfacePicking': {
+				get() { return surfacePicking; },
+				set( x ) { surfacePicking = !! x; },
+				enumerable: true
 			},
 
 			'editMode': {
@@ -1803,6 +1817,90 @@ class CaveViewer extends EventDispatcher {
 			const hit = raycaster.intersectObject( survey.stations, false )[ 0 ];
 
 			return ( hit !== undefined ) ? survey.getWorldPosition( station.copy( hit.station ) ) : null;
+
+		};
+
+		// the point of the model's walls under a point of the screen, as the reader sees
+		// them: only surfaces that are displayed are hit, and the nearest of them is the
+		// one taken. The point is given in the coordinates the coordinates() of a station
+		// are given in, and the normal of the surface hit in the same axes (east, north,
+		// up), facing whichever way the surface was built to face. Null where the pointer
+		// is over no wall.
+
+		const surfaceRaycaster = new Raycaster();
+		const __toSurvey = new Matrix4();
+		const __normalMatrix = new Matrix3();
+
+		surfaceRaycaster.layers.enableAll();
+
+		const SURFACE_FEATURES = [ [ FACE_SCRAPS, 'scraps' ], [ FACE_WALLS, 'walls' ], [ FACE_MODEL, 'model' ] ];
+
+		this.pickSurface = function ( x, y ) {
+
+			if ( survey === null ) return null;
+
+			this.setRaycaster( surfaceRaycaster, this.getMouse( x, y ) );
+
+			let best = null;
+
+			for ( const [ tag, name ] of SURFACE_FEATURES ) {
+
+				if ( ! cameraManager.testCameraLayer( tag ) ) continue;
+
+				const feature = survey.getFeature( tag );
+
+				if ( feature === undefined || ! displayed( feature ) ) continue;
+
+				const hit = surfaceRaycaster.intersectObject( feature, true ).find( h => displayed( h.object ) );
+
+				if ( hit !== undefined && ( best === null || hit.distance < best.hit.distance ) ) best = { hit, name };
+
+			}
+
+			if ( best === null ) return null;
+
+			const hit = best.hit;
+
+			survey.updateWorldMatrix( true, false );
+
+			const local = survey.worldToLocal( hit.point.clone() );
+			const point = survey.getGeographicalPosition( local );
+
+			let normal = null;
+
+			if ( hit.face ) {
+
+				// from the object hit into the survey's own frame, which is the model's
+				// axes before the vertical exaggeration and the display scale
+
+				__toSurvey.copy( survey.matrixWorld ).invert().multiply( hit.object.matrixWorld );
+				__normalMatrix.getNormalMatrix( __toSurvey );
+
+				const n = hit.face.normal.clone().applyMatrix3( __normalMatrix ).normalize();
+				normal = { x: n.x, y: n.y, z: n.z };
+
+			}
+
+			return {
+				point: { x: point.x, y: point.y, z: point.z },
+				normal: normal,
+				feature: best.name,
+				distance: hit.distance
+			};
+
+			// an object and every one it is part of is visible
+
+			function displayed ( object ) {
+
+				for ( let o = object; o !== null && o !== survey; o = o.parent ) {
+
+					if ( ! o.visible ) return false;
+
+				}
+
+				return true;
+
+			}
 
 		};
 
