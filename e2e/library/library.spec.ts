@@ -217,12 +217,12 @@ for (const model of [SIMPLE, SURFACE]) {
   })
 }
 
-test('under a content security policy that allows the page\'s own server only, inline styles included, the viewer loads, draws and breaks no rule', async ({ page }) => {
+test('under a content security policy that allows the page\'s own server only, inline styles included, the viewer loads, draws and breaks no rule', async ({ page, browserName }) => {
   const violations: string[] = []
   await page.exposeFunction('__violation', (text: string) => { violations.push(text) })
   await page.addInitScript(() => {
     document.addEventListener('securitypolicyviolation', event => {
-      void (window as unknown as { __violation(text: string): void }).__violation(`${event.violatedDirective} ${event.blockedURI}`)
+      void (window as unknown as { __violation(text: string): void }).__violation(`${event.violatedDirective} ${event.blockedURI} ${event.sourceFile}:${event.lineNumber}:${event.columnNumber} [${event.sample}]`)
     })
   })
   const response = await page.goto(`${PAGE}?lib=${LIBRARY}&csp=1`)
@@ -249,7 +249,20 @@ test('under a content security policy that allows the page\'s own server only, i
   const tools = viewer.getByRole('group', { name: 'Quick tools' })
   await tools.getByRole('button', { name: /^Measurement/ }).click()
   await expect(viewer.locator('.measurement-panel')).toBeVisible()
-  expect(violations).toEqual([])
+  // WebKit reports two kinds that are not the viewer's: the style the browser itself gives a
+  // <select> of the full interface (reported against the script line that created the element; a
+  // <select> on a page without a viewer is reported the same), and the stylesheet the test tool
+  // puts into the page to hold animations still for a picture (reported with no script at all).
+  // Every other report, and every report in another browser, is the viewer's.
+  const selects = await page.evaluate(() => ['box-a', 'box-b'].reduce((n, id) => n + document.getElementById(id)!.shadowRoot!.querySelectorAll('select').length, 0))
+  let allowed = browserName === 'webkit' ? selects : 0
+  const ours = violations.filter(v => {
+    if (browserName !== 'webkit') return true
+    if (/^style-src-elem inline :\d+:\d+ /.test(v)) return false
+    if (/^style-src-attr inline \S+vendor-react-[\w-]+\.js:\d+:\d+ \[\]$/.test(v) && allowed > 0) { allowed--; return false }
+    return true
+  })
+  expect(ours).toEqual([])
 })
 
 test('three keeps to itself: the library sets no global of the page, and a page with a three of its own sees no warning', async ({ page }) => {
