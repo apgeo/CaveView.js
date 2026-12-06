@@ -451,3 +451,7 @@ input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.15)}
 .show-mobile-flex { display: none; }
 .mobile-drawer-header { display: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* A window opened from the top bar as an ordinary window (inside a host page it is never modal)
+   stays in the bar's layer, below the panels over the 3D view: while it is open the bar is lifted
+   above them, so that none of the window's buttons is under a panel. */
+.topbar:has(.viewer-surface-menu[open]:not(:modal)) { z-index: 300 !important; }
