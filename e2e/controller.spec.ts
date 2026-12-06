@@ -175,7 +175,8 @@ test.describe('open, and the loaded event', () => {
       return { before, opened }
     }, SIMPLE)
     expect(outcome.before).toBeNull()
-    expect(outcome.opened).toMatchObject({ failed: false, value: { openId: 1, name: 'test_simple.lox', stations: 5 } })
+    // Five named stations, one of them only on the surface: four are the model's, as CaveView lists them.
+    expect(outcome.opened).toMatchObject({ failed: false, value: { openId: 1, name: 'test_simple.lox', stations: 4 } })
     expect(firstCut(await eventKinds(page, 'box-a'))).toEqual(['ready', 'loaded'])
     await expect(canvas(page, 'box-a')).toBeVisible()
   })
@@ -194,7 +195,7 @@ test.describe('open, and the loaded event', () => {
     }, { first: NESTED, second: SIMPLE })
     // The first is the larger model and takes longer to read: left alone it would arrive last.
     expect(outcomes[0]).toMatchObject({ failed: true, code: 'superseded' })
-    expect(outcomes[1]).toMatchObject({ failed: false, value: { openId: 2, name: 'second.lox', stations: 5 } })
+    expect(outcomes[1]).toMatchObject({ failed: false, value: { openId: 2, name: 'second.lox', stations: 4 } })
     expect(firstCut(await eventKinds(page, 'box-a'))).toEqual(['ready', 'loaded'])
     // The reading of the first model ended when the second took its place: nothing is still at work on it.
     expect((await kept(page)).workers).toEqual([])
