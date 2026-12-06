@@ -1994,7 +1994,9 @@ export default function App({ mounted }: AppProps = {}) {
     if (!hostTheme) return
     const name = hostTheme.base === 'light' ? 'light' : 'precision'
     setCurrentTheme(name)
-    setOpts(prev => ({ ...prev, ...THEMES[name], colorTraverseTube: undefined, ...themeColours(hostTheme) }))
+    // Only the look's colours: what is shown (its entrances and their labels) stays the host's.
+    const colours = Object.fromEntries(Object.entries(THEMES[name]).filter(([key]) => !key.startsWith('show'))) as Partial<ViewerOptions>
+    setOpts(prev => ({ ...prev, ...colours, colorTraverseTube: undefined, ...themeColours(hostTheme) }))
     const anchor = anchorRef.current
     if (isInShadowRoot(anchor)) instanceElement(anchor).classList.toggle('theme-light', name === 'light')
   }, [hostTheme])
