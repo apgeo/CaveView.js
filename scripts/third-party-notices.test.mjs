@@ -2,7 +2,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { describePackage, noticesText, packageDirOf } from './third-party-notices.mjs'
+import { describePackage, noticesText, packageDirOf, readmeLicenceSection } from './third-party-notices.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -51,5 +51,15 @@ describe('what is written of a package', () => {
     expect(text).toMatch(/\na 1\.0\.0\nLicense: MIT\nAuthor: Someone\nThe package ships no licence file/)
     expect(text).toMatch(/\nb 2\.0\.0\nLicense: ISC\n-{80}\nISC text\n/)
     expect(text).toMatch(/2 packages\./)
+  })
+})
+
+describe('the licence section of a readme', () => {
+  it('runs from its heading to the next heading of the same level or higher', () => {
+    const text = '# x\n\nintro\n\n## Licensing\n\nCopyright 2020 Someone\n\n### Details\n\nmore\n\n## Other\n\nnot this'
+    expect(readmeLicenceSection(text)).toBe('## Licensing\n\nCopyright 2020 Someone\n\n### Details\n\nmore')
+  })
+  it('is none when the readme has no such heading', () => {
+    expect(readmeLicenceSection('# x\n\nnothing about it')).toBeNull()
   })
 })

@@ -12,6 +12,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+const BUNDLER_HELPER = /^\0(?:vite\/|commonjsHelpers)/
 const LICENCE_FILE = /^(licen[cs]e|copying|notice)(?:$|[.\-_])/i
 
 function slashes(file) {
@@ -56,6 +57,17 @@ function person(author) {
   return [author.name, author.email && `<${author.email}>`].filter(Boolean).join(' ') || null
 }
 
+// The licence section of a package's readme, for a package that ships no licence file: it is where
+// such a package states its copyright and the terms it is under, if anywhere.
+export function readmeLicenceSection(text) {
+  const heading = /^(#{1,6})\s*licen[cs](?:e|ing)\b.*$/im.exec(text)
+  if (!heading) return null
+  const rest = text.slice(heading.index + heading[0].length)
+  const next = new RegExp(`^#{1,${heading[1].length}}\\s`, 'm').exec(rest)
+  const body = (next ? rest.slice(0, next.index) : rest).trim()
+  return body ? `${heading[0].trim()}\n\n${body}` : null
+}
+
 // What the notices file says of one package folder.
 export function describePackage(dir) {
   const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
@@ -63,7 +75,9 @@ export function describePackage(dir) {
     .filter(entry => entry.isFile() && LICENCE_FILE.test(entry.name))
     .map(entry => entry.name)
     .sort()
+  const readme = files.length ? undefined : fs.readdirSync(dir).find(name => /^readme(\.md|\.markdown|\.txt)?$/i.test(name))
   return {
+    readmeLicence: readme ? readmeLicenceSection(fs.readFileSync(path.join(dir, readme), 'utf8')) : null,
     name: manifest.name,
     version: manifest.version,
     licence: licenceId(manifest),
@@ -81,6 +95,7 @@ export function noticesText(packages, title) {
     if (p.files.length === 0) {
       head.push(`Author: ${p.author ?? '(not stated)'}`)
       head.push('The package ships no licence file; the licence named above applies to it.')
+      if (p.readmeLicence) head.push(`${THIN}\nFrom the package's readme:\n\n${p.readmeLicence}`)
     }
     const texts = p.files.map(f => (p.files.length > 1 ? `[${f.name}]\n` : '') + f.text.trimEnd())
     return [RULE, ...head, ...(texts.length ? [THIN, texts.join(`\n\n${THIN}\n`)] : [])].join('\n')
@@ -106,6 +121,10 @@ export function thirdPartyNotices({ root, fileName = 'licenses/THIRD-PARTY-NOTIC
         if (info.renderedLength === 0) continue
         const dir = packageDirOf(id, linked)
         if (dir) dirs.add(dir)
+        // The bundler's own helpers, which it writes into the output under names of no file: Vite's,
+        // and the module-format helpers of the Rollup plugin that Vite ships inside itself (Vite's
+        // licence file carries the licences of what it ships).
+        else if (BUNDLER_HELPER.test(id)) dirs.add(path.join(root, 'node_modules', 'vite'))
       }
     }
   }
