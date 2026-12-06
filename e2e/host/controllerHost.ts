@@ -21,7 +21,12 @@ export interface ReadyInfo {
   formats: Record<string, { stations: boolean; stationRefs: boolean; surveyTree: boolean }>
   languages: string[]; shadings: string[]; options: string[]
 }
-export interface EventTypes { ready: ReadyInfo; loaded: LoadedInfo; error: ErrorInfo; station: StationPick }
+export interface EventTypes {
+  ready: ReadyInfo; loaded: LoadedInfo; error: ErrorInfo; station: StationPick
+  progress: { openId: number; phase: string; fraction?: number }; closed: Record<string, never>; drawn: { openId: number }
+  leg: Record<string, unknown>; entrance: Record<string, unknown>; view: { pose: unknown; reason: string }
+  options: { changed: Record<string, unknown> }; fullscreen: { on: boolean; requested?: boolean }
+}
 
 interface HostPage {
   __lv: {

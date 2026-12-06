@@ -18,6 +18,8 @@ const NESTED = '/zadiel.lox'
 const CHROME = '.topbar, .sidebar-rail, .nav-rail, [aria-label="Control categories"], .viewer-quick-tools'
 
 const failure = (outcome: unknown) => outcome as Failure
+/** The events of the first cut, in order: the ones a check of the first cut's calls is about. */
+const firstCut = (kinds: string[]) => kinds.filter(kind => ['ready', 'loaded', 'error', 'station'].includes(kind))
 
 /** Fails the test if the page opens a message box of the browser, by any route. */
 function refuseDialogs(page: Page) {
@@ -63,7 +65,9 @@ test.describe('mount', () => {
         text: code(() => library.mount('box-a')),
         twice: code(() => library.mount(element)),
         chrome: code(() => library.mount(document.getElementById('box-a'), { chrome: 'everything' })),
-        compact: code(() => library.mount(document.getElementById('box-a'), { chrome: 'compact' })),
+        cap: code(() => library.mount(document.getElementById('box-a'), { pixelRatioCap: 9 })),
+        theme: code(() => library.mount(document.getElementById('box-a'), { theme: 'pink' })),
+        view: code(() => library.mount(document.getElementById('box-a'), { view: { splays: 'yes' } })),
         language: code(() => library.mount(document.getElementById('box-a'), { language: 7 })),
         flag: code(() => library.mount(document.getElementById('box-a'), { fileControls: 'yes' })),
         elsewhere: code(() => library.mount(document.getElementById('box-a'), { assetBase: 'https://lochviewer-test.invalid/files/' })),
@@ -77,7 +81,8 @@ test.describe('mount', () => {
     })
     expect(codes).toEqual({
       nothing: 'ControllerError:invalid_argument', text: 'ControllerError:invalid_argument', twice: 'ControllerError:invalid_argument',
-      chrome: 'ControllerError:invalid_argument', compact: 'ControllerError:unsupported', language: 'ControllerError:invalid_argument',
+      chrome: 'ControllerError:invalid_argument', cap: 'ControllerError:invalid_argument', theme: 'ControllerError:invalid_argument',
+      view: 'ControllerError:invalid_argument', language: 'ControllerError:invalid_argument',
       flag: 'ControllerError:invalid_argument', elsewhere: 'ControllerError:invalid_argument', noShadow: 'ControllerError:invalid_argument',
       afterDestroy: 'mounted',
     })
@@ -95,7 +100,16 @@ test.describe('whenReady, getCapabilities and the ready event', () => {
     expect(info.api).toBe(1)
     expect(info.viewer).toBe('dankez-caveview')
     expect(info.version).toMatch(/^\d+\.\d+\.\d+/)
-    expect(info.capabilities).toEqual(['open', 'chrome.full', 'chrome.none', 'language', 'stationPick'])
+    expect(info.capabilities).toEqual([
+      'open', 'chrome.full', 'chrome.none', 'language', 'stationPick',
+      'chrome.compact', 'close', 'progress', 'drawn', 'options', 'theme', 'views', 'camera', 'fullscreen',
+      'surveyTree', 'stationList', 'resolveRef', 'focus', 'mark', 'sections', 'legPick', 'entrancePick',
+    ])
+    expect(info.shadings).toEqual(['single', 'height', 'depth', 'survey', 'length', 'inclination'])
+    expect(info.options).toEqual([
+      'legs', 'splays', 'surfaceLegs', 'stations', 'stationLabels', 'entrances', 'walls', 'scraps', 'box', 'grid', 'hud',
+      'shading', 'projection', 'autoRotate', 'autoRotateSpeed', 'stationLabelScale',
+    ])
     expect(Object.keys(info.formats).sort()).toEqual(['.3d', '.lox', '.plt', '.ply', '.stl'])
     expect(info.formats['.lox']).toEqual({ stations: true, stationRefs: true, surveyTree: true })
     expect(info.formats['.plt']).toEqual({ stations: true, stationRefs: false, surveyTree: false })
@@ -115,11 +129,17 @@ test.describe('whenReady, getCapabilities and the ready event', () => {
     await openControllerPage(page)
     await mountViewer(page, 'box-a')
     await whenReady(page, 'box-a')
-    for (const name of ['close', 'getOptions', 'getCamera', 'getStations', 'getSurveyTree', 'clearMark', 'getLiveMarkers', 'isCapturing']) {
+    for (const name of ['getLiveMarkers', 'clearTrails', 'setStationMediaMarkers', 'getSectionBounds', 'beginCapture', 'isCapturing', 'getStationSplays', 'getScreenPosition']) {
       expect(failure(await call(page, 'box-a', name)).code, name).toBe('unsupported')
     }
-    for (const name of ['setView', 'resetView', 'focusStation', 'focusSurvey', 'setFullscreen', 'openMany']) {
-      expect(failure(await later(page, 'box-a', name, 'plan')).code, name).toBe('unsupported')
+    expect(failure(await later(page, 'box-a', 'openMany', [])).code).toBe('unsupported')
+    // The members of the first stage answer without a model as the map says: empty, null, or no_model.
+    expect(await call(page, 'box-a', 'getStations')).toEqual({ failed: false, value: [] })
+    expect(await call(page, 'box-a', 'getSurveyTree')).toEqual({ failed: false, value: null })
+    expect(await call(page, 'box-a', 'getCamera')).toEqual({ failed: false, value: null })
+    expect(await call(page, 'box-a', 'markStation', 'a.1')).toEqual({ failed: false, value: false })
+    for (const [name, ...args] of [['setView', 'plan'], ['resetView'], ['focusStation', 'a.1'], ['focusSurvey', 'a'], ['whenDrawn']]) {
+      expect(failure(await later(page, 'box-a', name, ...args)).code, name).toBe('no_model')
     }
     expect(failure(await call(page, 'box-a', 'on', 'nothing', null)).code).toBe('invalid_argument')
   })
@@ -156,7 +176,7 @@ test.describe('open, and the loaded event', () => {
     }, SIMPLE)
     expect(outcome.before).toBeNull()
     expect(outcome.opened).toMatchObject({ failed: false, value: { openId: 1, name: 'test_simple.lox', stations: 5 } })
-    expect(await eventKinds(page, 'box-a')).toEqual(['ready', 'loaded'])
+    expect(firstCut(await eventKinds(page, 'box-a'))).toEqual(['ready', 'loaded'])
     await expect(canvas(page, 'box-a')).toBeVisible()
   })
 
@@ -175,7 +195,7 @@ test.describe('open, and the loaded event', () => {
     // The first is the larger model and takes longer to read: left alone it would arrive last.
     expect(outcomes[0]).toMatchObject({ failed: true, code: 'superseded' })
     expect(outcomes[1]).toMatchObject({ failed: false, value: { openId: 2, name: 'second.lox', stations: 5 } })
-    expect(await eventKinds(page, 'box-a')).toEqual(['ready', 'loaded'])
+    expect(firstCut(await eventKinds(page, 'box-a'))).toEqual(['ready', 'loaded'])
     // The reading of the first model ended when the second took its place: nothing is still at work on it.
     expect((await kept(page)).workers).toEqual([])
     await waitForDrawing(page, 'box-a')
@@ -188,7 +208,7 @@ test.describe('open, and the loaded event', () => {
     await page.waitForTimeout(6000)
     await expect(viewer.locator('.topbar')).toContainText('second.lox')
     await expect(counts).toContainText('153')
-    expect(await eventKinds(page, 'box-a')).toEqual(['ready', 'loaded'])
+    expect(firstCut(await eventKinds(page, 'box-a'))).toEqual(['ready', 'loaded'])
   })
 
   test('a second model replaces the first', async ({ page }) => {
@@ -557,7 +577,7 @@ test.describe('fileControls', () => {
     await viewer.locator('.lv-root').dispatchEvent('drop', { dataTransfer: await page.evaluateHandle(() => { const data = new DataTransfer(); data.items.add(new File(['x'], 'dropped.plt')); return data }) })
     await page.waitForTimeout(800)
     await expect(viewer.locator('.topbar')).toContainText('test_simple.lox')
-    expect(await eventKinds(page, 'box-a')).toEqual(['ready', 'loaded'])
+    expect(firstCut(await eventKinds(page, 'box-a'))).toEqual(['ready', 'loaded'])
     expect(dialogs).toEqual([])
     expect((await kept(page)).dialogs).toEqual([])
   })
@@ -662,7 +682,7 @@ test.describe('destroy', () => {
     expect(failure(await openModel(page, 'box-a', SIMPLE)).code).toBe('destroyed')
     // Nothing more is heard from it, and nothing of it comes back after its own clean-up has run.
     await page.waitForTimeout(1500)
-    expect(await eventKinds(page, 'box-a')).toEqual(['ready', 'loaded'])
+    expect(firstCut(await eventKinds(page, 'box-a'))).toEqual(['ready', 'loaded'])
     expect(await kept(page)).toEqual(after)
     expect(await shadowContent(page, 'box-a')).toEqual({ nodes: 0, sheets: 0 })
   })
@@ -791,5 +811,664 @@ test.describe('nothing of the browser\'s is used behind the host\'s back', () =>
     expect((await kept(page)).dialogs).toEqual([])
     // Nor did the viewer write to the page's storage.
     expect(await page.evaluate(async () => ({ local: localStorage.length, session: sessionStorage.length, databases: (await indexedDB.databases?.())?.length ?? 0 }))).toEqual({ local: 0, session: 0, databases: 0 })
+  })
+})
+
+// ── The rest of the first stage ─────────────────────────────────────────────────────────────────
+
+const SURVEX = '/e2e/fixtures/P8_Master.3d'
+const SURFACE = '/test_model2.lox'
+
+/** Reads a scene of a viewer: its model and its camera, from react-three-fiber's own registry. */
+const sceneSource = `
+  (async (id) => {
+    const canvas = document.getElementById(id).shadowRoot.querySelector('#main-cave-canvas canvas')
+    if (!canvas) return null
+    const loaded = performance.getEntriesByType('resource').map(e => e.name).find(name => name.includes('/.vite/deps/@react-three_fiber.js'))
+    const { _roots } = await import(loaded ? new URL(loaded).pathname + new URL(loaded).search : '/.vite/deps/@react-three_fiber.js')
+    const root = _roots.get(canvas)
+    if (!root) return null
+    const find = f => !f ? null : f.type?.name === 'SurveyPointPicker' ? f.memoizedProps : (find(f.child) || find(f.sibling))
+    const props = find(root.fiber.current)
+    if (!props) return null
+    const state = root.store.getState()
+    const rect = canvas.getBoundingClientRect()
+    const screen = p => {
+      const v = state.camera.position.clone().set(p.x, p.z, -p.y).project(state.camera)
+      return { x: rect.left + (v.x + 1) * rect.width / 2, y: rect.top + (1 - v.y) * rect.height / 2, front: v.z > -1 && v.z < 1 }
+    }
+    return { canvas, cave: props.cave, state, rect, screen }
+  })
+`
+
+/** A passage leg drawn clear of every station, long enough on the screen to click its middle. */
+async function clearLeg(page: Page, id: string) {
+  return page.evaluate(async ({ id, sceneSource }) => {
+    const scene = await (0, eval)(sceneSource)(id)
+    if (!scene) return null
+    const { cave, rect, screen, canvas } = scene
+    const host = canvas.getRootNode()
+    const stations = cave.stationLabels.filter((l: { name: string }) => l.name).map((l: { pos: unknown }) => screen(l.pos))
+    let best = null
+    for (const seg of cave.segments) {
+      if (seg.type !== 'cave' || seg.fromStation === undefined || seg.toStation === undefined) continue
+      const a = screen(seg.from), b = screen(seg.to)
+      const length = Math.hypot(a.x - b.x, a.y - b.y)
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+      const inside = mid.x > rect.left + 100 && mid.x < rect.right - 160 && mid.y > rect.top + 100 && mid.y < rect.bottom - 120
+      // The stations are not drawn, so none takes the click; their names would lie over the leg.
+      const clear = stations.every((s: { x: number; y: number }) => Math.hypot(s.x - mid.x, s.y - mid.y) > 8)
+      // No other leg passes near the middle either.
+      const alone = cave.segments.every((other: { type: string; from: unknown; to: unknown }) => {
+        if (other === seg || other.type !== 'cave') return true
+        const p = screen(other.from), q = screen(other.to)
+        const dx = q.x - p.x, dy = q.y - p.y, span = dx * dx + dy * dy
+        const f = span === 0 ? 0 : Math.max(0, Math.min(1, ((mid.x - p.x) * dx + (mid.y - p.y) * dy) / span))
+        return Math.hypot(p.x + f * dx - mid.x, p.y + f * dy - mid.y) > 9
+      })
+      if (a.front && b.front && inside && clear && alone && host.elementFromPoint(mid.x, mid.y) === canvas && (!best || length > best.length)) {
+        best = { ...mid, length, from: cave.stationLabels[seg.fromStation].path, to: cave.stationLabels[seg.toStation].path, survey: cave.surveys[seg.survey].path }
+      }
+    }
+    return best
+  }, { id, sceneSource })
+}
+
+/**
+ * Turns the camera to look down on the longest passage leg, near enough for it to cross a good part
+ * of the view: a whole model framed draws its legs a few pixels long.
+ */
+async function closeOnLongestLeg(page: Page, id: string) {
+  const leg = await page.evaluate(async ({ id, sceneSource }) => {
+    const scene = await (0, eval)(sceneSource)(id)
+    const { cave, screen } = scene
+    let best = null
+    for (const seg of cave.segments) {
+      if (seg.type !== 'cave' || seg.fromStation === undefined || seg.toStation === undefined) continue
+      const flat = Math.hypot(seg.to.x - seg.from.x, seg.to.y - seg.from.y)
+      if (!best || flat > best.flat) best = { seg, flat }
+    }
+    const { seg } = best
+    const a = screen(seg.from), b = screen(seg.to)
+    const c = cave.centerOffset
+    return {
+      pixels: Math.hypot(a.x - b.x, a.y - b.y),
+      mid: { x: (seg.from.x + seg.to.x) / 2 + c.x, y: (seg.from.y + seg.to.y) / 2 + c.y, z: (seg.from.z + seg.to.z) / 2 + c.z },
+    }
+  }, { id, sceneSource })
+  const pose = value<Pose>(await call(page, id, 'getCamera'))
+  expect(value(await call(page, id, 'setCamera', { target: leg.mid, polar: 0, azimuth: 0, zoom: pose.zoom * 260 / Math.max(leg.pixels, 1) }))).toBe(true)
+}
+
+/** The colour of the pixel under a place of a viewer's box, as red, green and blue. */
+async function pixel(page: Page, id: string, fx: number, fy: number) {
+  const shot = await box(page, id).screenshot({ animations: 'disabled' })
+  return page.evaluate(async ({ data, fx, fy }) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${data}`
+    await image.decode()
+    const c = document.createElement('canvas')
+    c.width = image.width; c.height = image.height
+    const g = c.getContext('2d')!
+    g.drawImage(image, 0, 0)
+    return Array.from(g.getImageData(Math.floor(image.width * fx), Math.floor(image.height * fy), 1, 1).data.slice(0, 3))
+  }, { data: shot.toString('base64'), fx, fy })
+}
+
+/** How much two pictures of the same size differ: the share of their pixels that changed. */
+async function changed(page: Page, a: Buffer, b: Buffer) {
+  return page.evaluate(async ({ a, b }) => {
+    const read = async (data: string) => {
+      const image = new Image()
+      image.src = `data:image/png;base64,${data}`
+      await image.decode()
+      const c = document.createElement('canvas')
+      c.width = image.width; c.height = image.height
+      const g = c.getContext('2d')!
+      g.drawImage(image, 0, 0)
+      return g.getImageData(0, 0, image.width, image.height).data
+    }
+    const [x, y] = [await read(a), await read(b)]
+    let differ = 0
+    for (let i = 0; i < x.length; i += 4) if (Math.abs(x[i] - y[i]) + Math.abs(x[i + 1] - y[i + 1]) + Math.abs(x[i + 2] - y[i + 2]) > 30) differ++
+    return differ / (x.length / 4)
+  }, { a: a.toString('base64'), b: b.toString('base64') })
+}
+
+const near = (a: number, b: number, tolerance = 1e-3) => Math.abs(a - b) <= tolerance
+interface Pose { azimuth: number; polar: number; zoom: number; target: { x: number; y: number; z: number }; projection: string }
+interface Station { ref: string; path: string[]; name: string; x: number; y: number; z: number; entrance?: boolean; fixed?: boolean; comment?: string }
+interface Node { name: string; ref: string; path: string[]; stations: number; children: Node[] }
+const value = <T>(outcome: unknown) => (outcome as { value: T }).value
+const flat = (node: Node): Node[] => [node, ...node.children.flatMap(flat)]
+
+for (const [format, model] of [['.lox', NESTED], ['.3d', SURVEX]] as const) {
+  test.describe(`stations and surveys of a ${format} model`, () => {
+    test('the station list, one station, the survey tree and a looser reading of a name', async ({ page }) => {
+      await openControllerPage(page)
+      await mountViewer(page, 'box-a')
+      const loaded = await showModel(page, 'box-a', model)
+      const stations = value<Station[]>(await call(page, 'box-a', 'getStations'))
+      expect(stations).toHaveLength(loaded.stations)
+      expect(new Set(stations.map(s => s.ref)).size).toBe(stations.length)
+      for (const s of stations) {
+        expect(s.ref).toBe(s.path.join('.'))
+        expect(s.name).toBe(s.path[s.path.length - 1])
+        for (const axis of ['x', 'y', 'z'] as const) {
+          expect(s[axis]).toBeGreaterThanOrEqual(loaded.bounds.min[axis] - 0.01)
+          expect(s[axis]).toBeLessThanOrEqual(loaded.bounds.max[axis] + 0.01)
+        }
+      }
+      const one = stations[Math.floor(stations.length / 2)]
+      expect(value(await call(page, 'box-a', 'getStation', one.ref))).toEqual(one)
+      expect(value(await call(page, 'box-a', 'getStation', one.path))).toEqual(one)
+      expect(value(await call(page, 'box-a', 'getStation', one.ref.toUpperCase() + 'X'))).toBeNull()
+      // The file's own entrance flag.
+      expect(stations.filter(s => s.entrance).length).toBe(format === '.lox' ? 2 : 1)
+      const tree = value<Node>(await call(page, 'box-a', 'getSurveyTree'))
+      expect([tree.ref, tree.path, tree.stations, tree.name]).toEqual(['', [], stations.length, model.split('/').pop()])
+      const surveys = flat(tree).slice(1)
+      expect(surveys.length).toBeGreaterThan(1)
+      // Every station lies in a survey of the tree, and each survey counts the stations in it and below it.
+      for (const node of surveys) {
+        expect(node.stations).toBe(stations.filter(s => s.ref.startsWith(`${node.ref}.`)).length)
+      }
+      // Names written loosely: the full path, Therion's spelling, and a path written against a survey outside.
+      expect(value(await call(page, 'box-a', 'resolveRef', one.ref))).toEqual({ kind: 'station', ref: one.ref, path: one.path })
+      const therion = `${one.name}@${one.path.slice(0, -1).reverse().join('.')}`
+      expect(value(await call(page, 'box-a', 'resolveRef', therion))).toMatchObject({ kind: 'station', ref: one.ref })
+      expect(value(await call(page, 'box-a', 'resolveRef', `outer.${one.ref}`))).toMatchObject({ ref: one.ref })
+      expect(value(await call(page, 'box-a', 'resolveRef', surveys[surveys.length - 1].ref))).toMatchObject({ kind: 'survey' })
+      expect(value(await call(page, 'box-a', 'resolveRef', 'no.such.station'))).toBeNull()
+    })
+
+    test('focusStation flies to a station and marks it, markStation and clearMark mark without moving, focusSurvey frames a survey', async ({ page }) => {
+      await openControllerPage(page)
+      await mountViewer(page, 'box-a')
+      await showModel(page, 'box-a', model)
+      await later(page, 'box-a', 'whenDrawn')
+      const stations = value<Station[]>(await call(page, 'box-a', 'getStations'))
+      const target = stations[stations.length - 1]
+      const marks = box(page, 'box-a').locator('.lv-station-mark')
+      await expect(marks).toHaveCount(0)
+      const focused = await later(page, 'box-a', 'focusStation', target.ref, { closeUp: true })
+      expect(focused).toEqual({ failed: false, value: target })
+      const pose = value<Pose>(await call(page, 'box-a', 'getCamera'))
+      for (const axis of ['x', 'y', 'z'] as const) expect(near(pose.target[axis], target[axis], 0.01), axis).toBe(true)
+      await expect(marks).toHaveCount(1)
+      const views = await events(page, 'box-a', 'view') as unknown as { reason: string; pose: Pose }[]
+      expect(views.at(-1)?.reason).toBe('focus')
+      // The mark is drawn over the station: in the middle of the view the camera turned to.
+      const ring = (await marks.boundingBox())!
+      const area = (await canvas(page, 'box-a').boundingBox())!
+      expect(Math.abs(ring.x + ring.width / 2 - (area.x + area.width / 2))).toBeLessThan(3)
+      expect(Math.abs(ring.y + ring.height / 2 - (area.y + area.height / 2))).toBeLessThan(3)
+      expect(value(await call(page, 'box-a', 'clearMark'))).toBeUndefined()
+      await expect(marks).toHaveCount(0)
+      const before = value<Pose>(await call(page, 'box-a', 'getCamera'))
+      expect(value(await call(page, 'box-a', 'markStation', stations[0].ref))).toBe(true)
+      expect(value(await call(page, 'box-a', 'markStation', 'no.such.station'))).toBe(false)
+      await expect(marks).toHaveCount(1)
+      expect(value(await call(page, 'box-a', 'getCamera'))).toEqual(before)
+      expect(failure(await later(page, 'box-a', 'focusStation', 'no.such.station')).code).toBe('not_found')
+      expect(failure(await later(page, 'box-a', 'focusStation', target.ref, { span: 0 })).code).toBe('invalid_argument')
+      // A survey is framed: the camera looks at the middle of what is in it.
+      const tree = value<Node>(await call(page, 'box-a', 'getSurveyTree'))
+      const survey = flat(tree).slice(1).sort((a, b) => b.stations - a.stations)[1] ?? flat(tree)[1]
+      const framed = await later<Node>(page, 'box-a', 'focusSurvey', survey.ref)
+      expect(value<Node>(framed).ref).toBe(survey.ref)
+      const inside = stations.filter(s => s.ref.startsWith(`${survey.ref}.`))
+      const look = value<Pose>(await call(page, 'box-a', 'getCamera')).target
+      expect(look.x).toBeGreaterThanOrEqual(Math.min(...inside.map(s => s.x)) - 1)
+      expect(look.x).toBeLessThanOrEqual(Math.max(...inside.map(s => s.x)) + 1)
+      expect(failure(await later(page, 'box-a', 'focusSurvey', 'no.such.survey')).code).toBe('not_found')
+    })
+
+    test('setSectionVisible hides a survey with what is in it, showAllSections shows it again, getHiddenSections names it', async ({ page }) => {
+      await openControllerPage(page)
+      await mountViewer(page, 'box-a', { view: { stationLabels: true, scraps: false } })
+      await showModel(page, 'box-a', model)
+      await call(page, 'box-a', 'setView', 'plan')
+      await later(page, 'box-a', 'setView', 'plan', { animate: false })
+      const all = await waitForStillBox(page, 'box-a')
+      const tree = value<Node>(await call(page, 'box-a', 'getSurveyTree'))
+      const survey = flat(tree).slice(1).filter(n => n.stations > 0).sort((a, b) => b.stations - a.stations)[0]
+      expect(value(await call(page, 'box-a', 'setSectionVisible', survey.ref, false))).toBe(true)
+      expect(value(await call(page, 'box-a', 'getHiddenSections'))).toEqual([survey.path])
+      const without = await waitForStillBox(page, 'box-a')
+      expect(await changed(page, all, without)).toBeGreaterThan(0.001)
+      expect(value(await call(page, 'box-a', 'setSectionVisible', 'no.such.survey', false))).toBe(false)
+      expect(value(await call(page, 'box-a', 'setSectionVisible', `${survey.ref}.x`, false))).toBe(false)
+      expect(value(await call(page, 'box-a', 'showAllSections'))).toBe(true)
+      expect(value(await call(page, 'box-a', 'getHiddenSections'))).toEqual([])
+      const again = await waitForStillBox(page, 'box-a')
+      expect(await changed(page, all, again)).toBeLessThan(0.0005)
+    })
+
+    test('a click on a passage leg reports the stations at its two ends and its survey', async ({ page }) => {
+      await openControllerPage(page)
+      await mountViewer(page, 'box-a', { view: { stations: false } })
+      await showModel(page, 'box-a', model)
+      await later(page, 'box-a', 'setView', 'plan', { animate: false })
+      await closeOnLongestLeg(page, 'box-a')
+      await waitForStillBox(page, 'box-a')
+      const leg = await clearLeg(page, 'box-a')
+      expect(leg, 'a leg clear of every station').not.toBeNull()
+      await page.mouse.click(leg!.x, leg!.y)
+      await expect.poll(() => events(page, 'box-a', 'leg').then(list => list.length), { timeout: 30_000 }).toBe(1)
+      const [event] = await events(page, 'box-a', 'leg') as unknown as Record<string, unknown>[]
+      expect(event).toEqual({
+        from: leg!.from.join('.'), to: leg!.to.join('.'), fromPath: leg!.from, toPath: leg!.to,
+        survey: leg!.survey.join('.'), surveyPath: leg!.survey, pointer: 'mouse',
+      })
+      // A click on empty space reports no leg.
+      const area = (await canvas(page, 'box-a').boundingBox())!
+      await page.mouse.click(area.x + 30, area.y + area.height - 30)
+      await page.waitForTimeout(500)
+      expect(await events(page, 'box-a', 'leg')).toHaveLength(1)
+    })
+
+    test('a click on an entrance marker reports the station and what the marker says', async ({ page }) => {
+      await openControllerPage(page)
+      await mountViewer(page, 'box-a')
+      await showModel(page, 'box-a', model)
+      await waitForStillBox(page, 'box-a')
+      const stations = value<Station[]>(await call(page, 'box-a', 'getStations'))
+      const markers = box(page, 'box-a').locator('.lv-entrance-marker')
+      await expect(markers).toHaveCount(stations.filter(s => s.entrance).length)
+      const label = (await markers.first().textContent())!
+      await markers.first().click()
+      await expect.poll(() => events(page, 'box-a', 'entrance').then(list => list.length), { timeout: 30_000 }).toBe(1)
+      const [event] = await events(page, 'box-a', 'entrance') as unknown as Station[]
+      const station = stations.find(s => s.ref === event.ref)!
+      expect(station.entrance).toBe(true)
+      expect(event).toEqual({ ref: station.ref, path: station.path, label, x: station.x, y: station.y, z: station.z, pointer: 'mouse' })
+    })
+  })
+}
+
+test.describe('the camera', () => {
+  test('setView turns to each named view, framing the model; resetView to the one a model opens in; each ends with a view event', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a')
+    const loaded = await showModel(page, 'box-a', SURVEX)
+    await later(page, 'box-a', 'whenDrawn')
+    const opening = value<Pose>(await call(page, 'box-a', 'getCamera'))
+    const centre = { x: (loaded.bounds.min.x + loaded.bounds.max.x) / 2, y: (loaded.bounds.min.y + loaded.bounds.max.y) / 2, z: (loaded.bounds.min.z + loaded.bounds.max.z) / 2 }
+    // Named by the way the camera faces: looking north the camera stands to the south.
+    const expected: Record<string, { azimuth?: number; polar: number }> = {
+      plan: { azimuth: 0, polar: 0 }, north: { azimuth: 0, polar: Math.PI / 2 }, east: { azimuth: -Math.PI / 2, polar: Math.PI / 2 },
+      south: { azimuth: Math.PI, polar: Math.PI / 2 }, west: { azimuth: Math.PI / 2, polar: Math.PI / 2 }, below: { polar: Math.PI },
+    }
+    // Drawn in software a frame can take a second, and a move is two thirds of a second of frames:
+    // the first view moves there, the others are set at once.
+    let animate = true
+    for (const [name, want] of Object.entries(expected)) {
+      expect(await later(page, 'box-a', 'setView', name, { animate }), name).toEqual({ failed: false })
+      animate = false
+      const pose = value<Pose>(await call(page, 'box-a', 'getCamera'))
+      expect(near(pose.polar, want.polar, 0.01), `${name} polar ${pose.polar}`).toBe(true)
+      if (want.azimuth !== undefined) expect(near(Math.abs(Math.sin((pose.azimuth - want.azimuth) / 2)), 0, 0.01), `${name} azimuth ${pose.azimuth}`).toBe(true)
+      for (const axis of ['x', 'y', 'z'] as const) expect(near(pose.target[axis], centre[axis], 0.05), `${name} ${axis}`).toBe(true)
+    }
+    const plan = value<Pose>(await call(page, 'box-a', 'getCamera'))
+    expect(await later(page, 'box-a', 'resetView', { animate: false })).toEqual({ failed: false })
+    const reset = value<Pose>(await call(page, 'box-a', 'getCamera'))
+    expect(near(reset.polar, opening.polar, 0.01) && near(reset.azimuth, opening.azimuth, 0.01) && near(reset.zoom, opening.zoom, 0.01)).toBe(true)
+    expect(plan.polar).not.toBe(reset.polar)
+    const views = (await events(page, 'box-a', 'view') as unknown as { reason: string }[]).map(v => v.reason)
+    expect(views).toEqual(['view', 'view', 'view', 'view', 'view', 'view', 'view'])
+    expect(failure(await later(page, 'box-a', 'setView', 'sideways')).code).toBe('invalid_argument')
+  })
+
+  test('setCamera sets a pose at once and raises no view event; a later view supersedes one in flight; a drag cancels it', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a')
+    await showModel(page, 'box-a', SURVEX)
+    await later(page, 'box-a', 'whenDrawn')
+    const start = value<Pose>(await call(page, 'box-a', 'getCamera'))
+    const pose = { azimuth: 0.8, polar: 1.1, zoom: 2.5, target: { x: start.target.x + 20, y: start.target.y - 10, z: start.target.z + 5 } }
+    expect(value(await call(page, 'box-a', 'setCamera', pose))).toBe(true)
+    const now = value<Pose>(await call(page, 'box-a', 'getCamera'))
+    expect(near(now.azimuth, 0.8) && near(now.polar, 1.1) && near(now.zoom, 2.5, 1e-2)).toBe(true)
+    for (const axis of ['x', 'y', 'z'] as const) expect(near(now.target[axis], pose.target[axis], 0.01)).toBe(true)
+    expect(value(await call(page, 'box-a', 'setCamera', { projection: 'orthographic' }))).toBe(true)
+    await expect.poll(async () => value<Pose>(await call(page, 'box-a', 'getCamera')).projection).toBe('orthographic')
+    await page.waitForTimeout(600)
+    expect(await events(page, 'box-a', 'view')).toEqual([])
+    expect(await events(page, 'box-a', 'options')).toEqual([])
+    expect(failure(await call(page, 'box-a', 'setCamera', { zoom: -1 })).code).toBe('invalid_argument')
+    // Two views asked in the same task: the first is superseded.
+    const both = await page.evaluate(async () => {
+      const c = (window as unknown as { __lv: { controller(id: string): Record<string, (...a: unknown[]) => Promise<unknown>> } }).__lv.controller('box-a')
+      const settle = (p: Promise<unknown>) => p.then(() => 'resolved', (e: { code: string }) => e.code)
+      return Promise.all([settle(c.setView('east')), settle(c.setView('plan'))])
+    })
+    expect(both).toEqual(['superseded', 'resolved'])
+    // The reader drags during a move: it is cancelled, and the drag's end is a view event of the reader's.
+    const area = (await canvas(page, 'box-a').boundingBox())!
+    const moving = later(page, 'box-a', 'setView', 'north')
+    await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(area.x + area.width / 2 + 120, area.y + area.height / 2 + 40, { steps: 6 })
+    await page.mouse.up()
+    expect(failure(await moving).code).toBe('cancelled')
+    await expect.poll(async () => (await events(page, 'box-a', 'view') as unknown as { reason: string }[]).map(v => v.reason).at(-1), { timeout: 15_000 }).toBe('user')
+  })
+
+  test('the slow turn raises no view event, and stops when the reader moves the model', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a', { view: { autoRotate: true, autoRotateSpeed: 1 } })
+    await showModel(page, 'box-a', SIMPLE)
+    await later(page, 'box-a', 'whenDrawn')
+    const a = value<Pose>(await call(page, 'box-a', 'getCamera'))
+    await page.waitForTimeout(1500)
+    const b = value<Pose>(await call(page, 'box-a', 'getCamera'))
+    expect(Math.abs(a.azimuth - b.azimuth)).toBeGreaterThan(0.01)
+    expect(await events(page, 'box-a', 'view')).toEqual([])
+    const area = (await canvas(page, 'box-a').boundingBox())!
+    await page.mouse.move(area.x + 200, area.y + 200)
+    await page.mouse.down()
+    await page.mouse.move(area.x + 260, area.y + 230, { steps: 4 })
+    await page.mouse.up()
+    await expect.poll(() => events(page, 'box-a', 'options')).toEqual([{ changed: { autoRotate: false } }])
+    expect(value<{ autoRotate: boolean }>(await call(page, 'box-a', 'getOptions')).autoRotate).toBe(false)
+    await expect.poll(async () => (await events(page, 'box-a', 'view')).length, { timeout: 15_000 }).toBe(1)
+  })
+})
+
+test.describe('options and theme', () => {
+  test('getOptions and setOptions: what the viewer draws follows, the ignored keys are named, a wrong value changes nothing', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a')
+    const before = value<Record<string, unknown>>(await call(page, 'box-a', 'getOptions'))
+    expect(before).toMatchObject({ legs: true, splays: false, stations: true, stationLabels: false, shading: 'single', projection: 'perspective', hud: true })
+    await showModel(page, 'box-a', SIMPLE)
+    await later(page, 'box-a', 'setView', 'plan', { animate: false })
+    const single = await waitForStillBox(page, 'box-a')
+    expect(value(await call(page, 'box-a', 'setOptions', { shading: 'height', verticalScale: 3, nonsense: true }))).toEqual({ ignored: ['verticalScale', 'nonsense'] })
+    const height = await waitForStillBox(page, 'box-a')
+    expect(await changed(page, single, height)).toBeGreaterThan(0.0005)
+    await call(page, 'box-a', 'setOptions', { splays: true })
+    expect(await changed(page, height, await waitForStillBox(page, 'box-a'))).toBeGreaterThan(0.001)
+    await call(page, 'box-a', 'setOptions', { stationLabels: true, stationLabelScale: 2 })
+    const label = box(page, 'box-a').locator('span', { hasText: /^\d+$/ }).first()
+    await expect(label).toBeVisible()
+    expect(await label.evaluate(el => getComputedStyle(el).fontSize)).toBe('18px')
+    await call(page, 'box-a', 'setOptions', { hud: false })
+    await expect(box(page, 'box-a').getByText('100 m').or(box(page, 'box-a').getByText(/^\d+ (c)?m$/))).toHaveCount(0)
+    expect(failure(await call(page, 'box-a', 'setOptions', { splays: 'no', box: true })).code).toBe('invalid_argument')
+    expect(value(await call(page, 'box-a', 'getOptions'))).toMatchObject({ splays: true, box: false, shading: 'height', stationLabels: true, hud: false })
+    // None of it was the reader's doing.
+    expect(await events(page, 'box-a', 'options')).toEqual([])
+  })
+
+  test('the view option sets what the viewer starts with; the colourings each draw differently', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a', { view: { shading: 'survey', box: true, projection: 'orthographic' } })
+    expect(value(await call(page, 'box-a', 'getOptions'))).toMatchObject({ shading: 'survey', box: true, projection: 'orthographic' })
+    await showModel(page, 'box-a', SURVEX)
+    await later(page, 'box-a', 'setView', 'plan', { animate: false })
+    const pictures: Record<string, Buffer> = {}
+    for (const shading of ['single', 'height', 'depth', 'survey', 'length', 'inclination']) {
+      await call(page, 'box-a', 'setOptions', { shading })
+      pictures[shading] = await waitForStillBox(page, 'box-a')
+    }
+    const names = Object.keys(pictures)
+    for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
+      expect(await changed(page, pictures[names[i]], pictures[names[j]]), `${names[i]} against ${names[j]}`).toBeGreaterThan(0.0003)
+    }
+  })
+
+  test('setTheme and the theme option: the light look, and colours of the host\'s own', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a', { theme: 'light' })
+    await whenReady(page, 'box-a')
+    // Before a model, the viewer's own box is in the light look too.
+    await expect.poll(async () => Math.min(...await pixel(page, 'box-a', 0.5, 0.5))).toBeGreaterThan(200)
+    await showModel(page, 'box-a', SIMPLE)
+    await waitForStillBox(page, 'box-a')
+    expect(Math.min(...await pixel(page, 'box-a', 0.97, 0.45))).toBeGreaterThan(180)
+    await call(page, 'box-a', 'setTheme', 'dark')
+    await waitForStillBox(page, 'box-a')
+    expect(Math.max(...await pixel(page, 'box-a', 0.97, 0.45))).toBeLessThan(120)
+    await call(page, 'box-a', 'setTheme', { base: 'dark', colors: { background: '#00ff00' } })
+    await waitForStillBox(page, 'box-a')
+    expect(await pixel(page, 'box-a', 0.97, 0.45)).toEqual([0, 255, 0])
+    expect(failure(await call(page, 'box-a', 'setTheme', { base: 'pink' })).code).toBe('invalid_argument')
+  })
+
+  test('pixelRatioCap and powerPreference are what the drawing surface is made with', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a', { pixelRatioCap: 0.5, powerPreference: 'low-power' })
+    await mountViewer(page, 'box-b')
+    await showModel(page, 'box-a', SIMPLE)
+    await showModel(page, 'box-b', SIMPLE)
+    const surfaces = await page.evaluate(() => ['box-a', 'box-b'].map(id => {
+      const c = document.getElementById(id)!.shadowRoot!.querySelector('#main-cave-canvas canvas') as HTMLCanvasElement
+      const gl = c.getContext('webgl2')!
+      return { ratio: c.width / c.clientWidth, power: gl.getContextAttributes()!.powerPreference }
+    }))
+    expect(surfaces[0]).toEqual({ ratio: 0.5, power: 'low-power' })
+    expect(surfaces[1]).toEqual({ ratio: 1, power: 'default' })
+  })
+})
+
+test.describe('the model\'s lifecycle events', () => {
+  test('progress names the parts of an open in order, then loaded, then drawn; whenDrawn answers the same', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a')
+    await whenReady(page, 'box-a')
+    const outcome = await page.evaluate(async address => {
+      const lv = (window as unknown as { __lv: { bytes(a: string): Promise<ArrayBuffer>; controller(id: string): Record<string, (...a: unknown[]) => Promise<unknown>> } }).__lv
+      const c = lv.controller('box-a')
+      const bytes = await lv.bytes(address)
+      const opened = c.open({ name: 'zadiel.lox', bytes })
+      const drawn = c.whenDrawn()
+      await opened
+      return drawn
+    }, NESTED)
+    expect(outcome).toEqual({ openId: 1 })
+    const kinds = await eventKinds(page, 'box-a')
+    expect(kinds.filter(k => k !== 'progress')).toEqual(['ready', 'loaded', 'drawn'])
+    const phases = (await events(page, 'box-a', 'progress') as unknown as { openId: number; phase: string; fraction?: number }[])
+    const order = phases.map(p => p.phase).filter((p, i, all) => all.indexOf(p) === i)
+    expect(order).toEqual(['reading', 'parsing', 'building'])
+    expect(phases.every(p => p.openId === 1)).toBe(true)
+    // The reader of a large file says how far through it it is, never going back. (This file holds
+    // nearly all of its bytes in one terrain record at its end, so it says so once it is there.)
+    const fractions = phases.filter(p => p.fraction !== undefined).map(p => p.fraction!)
+    expect(fractions.length).toBeGreaterThan(0)
+    expect(fractions.every((f, i) => f > 0 && f <= 1 && (i === 0 || f >= fractions[i - 1]))).toBe(true)
+    expect(phases.filter(p => p.fraction !== undefined).every(p => p.phase === 'parsing')).toBe(true)
+    expect(kinds.lastIndexOf('progress')).toBeLessThan(kinds.indexOf('loaded'))
+    await waitForDrawing(page, 'box-a')
+  })
+
+  test('close takes the model off with a closed event; a new model replacing one raises closed too', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a')
+    await showModel(page, 'box-a', SIMPLE)
+    await showModel(page, 'box-a', SURVEX)
+    expect((await eventKinds(page, 'box-a')).filter(k => ['loaded', 'closed'].includes(k))).toEqual(['loaded', 'closed', 'loaded'])
+    expect(value(await call(page, 'box-a', 'close'))).toBeUndefined()
+    await expect(canvas(page, 'box-a')).toHaveCount(0)
+    expect((await eventKinds(page, 'box-a')).filter(k => k === 'closed')).toHaveLength(2)
+    expect(value(await call(page, 'box-a', 'getStations'))).toEqual([])
+    expect(value(await call(page, 'box-a', 'getCamera'))).toBeNull()
+    // close during an open ends it with cancelled, and no error.
+    const pending = page.evaluate(async address => {
+      const lv = (window as unknown as { __lv: { bytes(a: string): Promise<ArrayBuffer>; controller(id: string): Record<string, (...a: unknown[]) => unknown> } }).__lv
+      const c = lv.controller('box-a')
+      const opened = (c.open({ name: 'zadiel.lox', bytes: await lv.bytes(address) }) as Promise<unknown>).then(() => 'resolved', (e: { code: string }) => e.code)
+      c.close()
+      return opened
+    }, NESTED)
+    expect(await pending).toBe('cancelled')
+    await page.waitForTimeout(2000)
+    expect(await events(page, 'box-a', 'error')).toEqual([])
+    await expect(canvas(page, 'box-a')).toHaveCount(0)
+    await showModel(page, 'box-a', SIMPLE)
+  })
+})
+
+test.describe('fullscreen', () => {
+  test('self: the mount element fills the screen when asked during a press, and the events follow it', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'The headless WebKit here grants no fullscreen.')
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a')
+    await showModel(page, 'box-a', SIMPLE)
+    // A browser grants the whole screen only during a press by the reader: the host page's button.
+    await page.evaluate(() => {
+      document.getElementById('host-title')!.addEventListener('click', () => {
+        const c = (window as unknown as { __lv: { controller(id: string): { setFullscreen(on: boolean): Promise<boolean> } } }).__lv.controller('box-a')
+        void c.setFullscreen(true).then(on => { document.body.dataset.fullscreen = String(on) })
+      }, { once: true })
+    })
+    await page.locator('#host-title').click()
+    await expect(page.locator('body')).toHaveAttribute('data-fullscreen', 'true')
+    expect(await page.evaluate(() => document.fullscreenElement?.id)).toBe('box-a')
+    expect(await later(page, 'box-a', 'setFullscreen', false)).toEqual({ failed: false, value: true })
+    await expect.poll(() => events(page, 'box-a', 'fullscreen')).toEqual([{ on: true }, { on: false }])
+  })
+
+  test('host: the control and the call only ask the host; off: no control, and the call does nothing', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a', { chrome: 'compact', fullscreen: 'host' })
+    await mountViewer(page, 'box-b', { chrome: 'compact', fullscreen: 'off' })
+    await showModel(page, 'box-a', SIMPLE)
+    await showModel(page, 'box-b', SIMPLE)
+    await box(page, 'box-a').getByRole('button', { name: 'Fullscreen' }).click()
+    expect(await later(page, 'box-a', 'setFullscreen', false)).toEqual({ failed: false, value: false })
+    expect(await events(page, 'box-a', 'fullscreen')).toEqual([{ on: true, requested: true }, { on: false, requested: true }])
+    expect(await page.evaluate(() => document.fullscreenElement)).toBeNull()
+    await expect(box(page, 'box-b').getByRole('toolbar')).toBeVisible()
+    await expect(box(page, 'box-b').getByRole('button', { name: 'Fullscreen' })).toHaveCount(0)
+    expect(await later(page, 'box-b', 'setFullscreen', true)).toEqual({ failed: false, value: false })
+    expect(await events(page, 'box-b', 'fullscreen')).toEqual([])
+  })
+})
+
+test.describe('the compact interface', () => {
+  test('one strip over the 3D view: the layers the model has, the plan and four elevations, projection, colouring, fullscreen', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a', { chrome: 'compact' })
+    await showModel(page, 'box-a', SIMPLE)
+    const strip = box(page, 'box-a').getByRole('toolbar', { name: 'View controls' })
+    await expect(strip).toBeVisible()
+    const labels = await strip.getByRole('button').evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-label')))
+    // The simple model has stations, splays and scraps, but no entrance the file flags.
+    expect(labels).toEqual([
+      'Stations', 'Station names', 'Splays', 'Passage walls from the survey', 'Drawn walls',
+      'Plan', 'Elevation looking north', 'Elevation looking east', 'Elevation looking south', 'Elevation looking west',
+      'Orthographic projection', 'Colouring', 'Fullscreen',
+    ])
+    // Pictures with names as tooltips, no words on the strip itself.
+    expect((await strip.innerText()).trim()).toBe('')
+    await expect(box(page, 'box-a').locator('.topbar, .sidebar-rail, .nav-rail')).toHaveCount(0)
+    // A layer pressed is told to the host as the reader's change.
+    await strip.getByRole('button', { name: 'Splays' }).click()
+    await expect(strip.getByRole('button', { name: 'Splays' })).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => events(page, 'box-a', 'options')).toEqual([{ changed: { splays: true } }])
+    // A view: the camera turns, and the host hears of it.
+    await strip.getByRole('button', { name: 'Plan' }).click()
+    await expect.poll(async () => (await events(page, 'box-a', 'view') as unknown as { reason: string }[]).map(v => v.reason)).toEqual(['view'])
+    expect(near(value<Pose>(await call(page, 'box-a', 'getCamera')).polar, 0, 0.01)).toBe(true)
+    // The colouring, chosen in its menu.
+    await strip.getByRole('button', { name: 'Colouring' }).click()
+    await box(page, 'box-a').getByRole('menuitemradio', { name: 'By height' }).click()
+    await expect(box(page, 'box-a').getByRole('menu')).toHaveCount(0)
+    await expect.poll(async () => (await events(page, 'box-a', 'options')).at(-1)).toEqual({ changed: { shading: 'height' } })
+    await strip.getByRole('button', { name: 'Orthographic projection' }).click()
+    await expect.poll(async () => value<Pose>(await call(page, 'box-a', 'getCamera')).projection).toBe('orthographic')
+    // Switched to the 3D view alone and back, the model staying where it is.
+    await call(page, 'box-a', 'setChrome', 'none')
+    await expect(strip).toHaveCount(0)
+    await call(page, 'box-a', 'setChrome', 'compact')
+    await expect(strip).toBeVisible()
+  })
+
+  test('compactControls and toolbarPlacement: the host\'s controls, in its order, at the bottom', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a', { chrome: 'compact', compactControls: ['shading', 'viewPlan', 'entrances', 'projection'], toolbarPlacement: 'bottom' })
+    await showModel(page, 'box-a', SIMPLE)
+    const strip = box(page, 'box-a').getByRole('toolbar', { name: 'View controls' })
+    // The entrances are left out: the model has none the file flags.
+    expect(await strip.getByRole('button').evaluateAll(b => b.map(x => x.getAttribute('aria-label')))).toEqual(['Colouring', 'Plan', 'Orthographic projection'])
+    const area = (await box(page, 'box-a').boundingBox())!
+    const bar = (await strip.boundingBox())!
+    expect(area.y + area.height - (bar.y + bar.height)).toBeLessThan(16)
+  })
+
+  test('in a narrow viewer the views, then the layers, fold into menus, and the strip stays inside the viewer', async ({ page }) => {
+    await openControllerPage(page)
+    await page.evaluate(() => { document.getElementById('box-a')!.style.width = '360px'; document.getElementById('box-a')!.style.height = '640px' })
+    await mountViewer(page, 'box-a', { chrome: 'compact' })
+    await showModel(page, 'box-a', SIMPLE)
+    // At a phone's width, for a mouse, the views go into a menu and the layers stay single buttons.
+    expect(await box(page, 'box-a').getByRole('toolbar').getByRole('button').evaluateAll(b => b.map(x => x.getAttribute('aria-label')))).toEqual([
+      'Stations', 'Station names', 'Splays', 'Passage walls from the survey', 'Drawn walls', 'Views', 'Orthographic projection', 'Colouring', 'Fullscreen',
+    ])
+    await page.evaluate(() => { document.getElementById('box-b')!.style.width = '300px'; document.getElementById('box-b')!.style.height = '640px' })
+    await mountViewer(page, 'box-b', { chrome: 'compact' })
+    await showModel(page, 'box-b', SIMPLE)
+    const strip = box(page, 'box-b').getByRole('toolbar', { name: 'View controls' })
+    expect(await strip.getByRole('button').evaluateAll(b => b.map(x => x.getAttribute('aria-label')))).toEqual(['Layers', 'Views', 'Orthographic projection', 'Colouring', 'Fullscreen'])
+    const area = (await box(page, 'box-b').boundingBox())!
+    const bar = (await strip.boundingBox())!
+    expect(bar.x).toBeGreaterThanOrEqual(area.x)
+    expect(bar.x + bar.width).toBeLessThanOrEqual(area.x + area.width)
+    await strip.getByRole('button', { name: 'Views' }).click()
+    const menu = box(page, 'box-b').getByRole('menu', { name: 'Views' })
+    await expect(menu.getByRole('menuitem')).toHaveCount(5)
+    await menu.getByRole('menuitem', { name: 'Elevation looking east' }).click()
+    await expect(menu).toHaveCount(0)
+    await expect.poll(async () => near(value<Pose>(await call(page, 'box-b', 'getCamera')).azimuth, -Math.PI / 2, 0.01)).toBe(true)
+    await strip.getByRole('button', { name: 'Layers' }).click()
+    await box(page, 'box-b').getByRole('menuitemcheckbox', { name: 'Stations' }).click()
+    await expect(box(page, 'box-b').getByRole('menuitemcheckbox', { name: 'Stations' })).toHaveAttribute('aria-checked', 'false')
+    await page.keyboard.press('Escape')
+    await expect(box(page, 'box-b').getByRole('menu')).toHaveCount(0)
+  })
+
+  test('stationPopup: the station card opens with compact by default, and not when the host says no', async ({ page }) => {
+    await openControllerPage(page)
+    for (const [id, options, card] of [['box-a', { chrome: 'compact' }, 1], ['box-b', { chrome: 'compact', stationPopup: false }, 0]] as const) {
+      await mountViewer(page, id, options)
+      await showModel(page, id, SIMPLE)
+      await later(page, id, 'setView', 'plan', { animate: false })
+      await waitForStillBox(page, id)
+      const stations = value<Station[]>(await call(page, id, 'getStations'))
+      await later(page, id, 'focusStation', stations[2].ref, { mark: false, animate: false })
+      await waitForStillBox(page, id)
+      const area = (await canvas(page, id).boundingBox())!
+      await page.mouse.click(area.x + area.width / 2, area.y + area.height / 2)
+      await expect.poll(() => events(page, id, 'station').then(list => list.length)).toBe(1)
+      await expect(box(page, id).locator('.station-detail-card')).toHaveCount(card)
+    }
+  })
+})
+
+test.describe('the full interface in a host', () => {
+  test('the surface image window lies above the measurement panel, and its buttons can be pressed', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a', { chrome: 'full' })
+    await showModel(page, 'box-a', SURFACE)
+    const viewer = box(page, 'box-a')
+    const tools = viewer.getByRole('group', { name: 'Quick tools' })
+    await tools.getByRole('button', { name: /^Measurement/ }).click()
+    await expect(viewer.locator('.measurement-panel')).toBeVisible()
+    await tools.getByRole('button', { name: 'Add image to surface' }).click()
+    const menu = viewer.locator('dialog.viewer-surface-menu[open]')
+    await expect(menu).toBeVisible()
+    const reachable = await menu.locator('button').evaluateAll(buttons => buttons.map(b => {
+      const r = b.getBoundingClientRect()
+      const hit = (b.getRootNode() as ShadowRoot).elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return hit === b || b.contains(hit)
+    }))
+    expect(reachable.length).toBeGreaterThan(1)
+    expect(reachable.every(Boolean)).toBe(true)
+    await menu.getByRole('button', { name: 'Close' }).click()
+    await expect(menu).toHaveCount(0)
   })
 })
