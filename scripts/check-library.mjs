@@ -9,7 +9,10 @@
 // - the application's ways of talking to the page around it as a page of its own: messages to the
 //   window that framed or opened it, its own address, the browser's history, a reload, its
 //   privacy page;
-// - the globals three sets and reads on the page when it is loaded.
+// - the globals three sets and reads on the page when it is loaded;
+// - a style element made by script (the viewer's styles are its own stylesheets, which a page's
+//   policy can name), the reader's position, or a request made by setting an image's or the page's
+//   address.
 // Any address at all must be one of a short list of exact addresses that are never requested, and
 // an address whose server is put together while the viewer runs, or is left to the page's
 // protocol, cannot be on it.
@@ -56,6 +59,24 @@ const TILE_TEMPLATE = /(?<!\$)\{-?[sxyz]\}[^\n]{0,60}?(?<!\$)\{-?[xyz]\}/g
 const ADDRESS = /\b(?:https?|wss?):(?:\/\/|\\\/\\\/)/gi
 // An address that keeps the page's protocol (`"//host/…"`), in a quoted text.
 const PROTOCOL_RELATIVE = /["'`]\s*(?:\/\/|\\\/\\\/)/g
+// What is found by its shape rather than by one word, each with what it is.
+const SHAPES = [
+  // `url(//host/…)` in a stylesheet's text, unquoted or quoted, an `@font-face` source included.
+  [/\burl\(\s*\\?["']?\s*(?:\/\/|\\\/\\\/)/g, "names an address that keeps the page's protocol in a stylesheet"],
+  // A message to the window around the page, by any name for it.
+  [/(?<![\w$.])(?:parent|top|opener|frames)\b[^;]{0,20}postMessage/g, 'sends a message to a window around the page'],
+  [/\b(?:self|window|globalThis)\.(?:parent|top|opener|frames)\b/g, 'reaches a window around the page'],
+  // A style element made by script: the policy of a host page that allows only stylesheets of
+  // its own server refuses it.
+  [/\bcreateElement\(\s*["'`]style["'`]\s*[,)]/g, 'makes a style element'],
+  [/\bcreateElementNS\([^,()]{0,80},\s*["'`]style["'`]\s*[,)]/g, 'makes a style element'],
+  [/\bgeolocation\b/g, "asks for the reader's position"],
+  // Requests that are not made by the viewer's ordinary means: an image fetched for its address
+  // alone, the page sent to another address, the page's name read or set.
+  [/\bnew Image\s*(?:\(\s*\))?\s*\)?\.src\s*=(?!=)/g, "sends a request by an image's address"],
+  [/\blocation\.href\s*=(?!=)/g, 'sends the page to another address'],
+  [/\bwindow\.name\b/g, "uses the page's name"],
+]
 
 // Addresses that may stand in the build, exactly, each with why: none is ever requested by the
 // viewer. Each runs at least to the slash after its server, so nothing can be added to the server.
@@ -137,6 +158,9 @@ for (const file of files) {
   }
   for (const match of text.matchAll(TILE_TEMPLATE)) {
     problems.push(`${name}: holds a tile address template (…${around(match.index)}…)`)
+  }
+  for (const [shape, what] of SHAPES) {
+    for (const match of text.matchAll(shape)) problems.push(`${name}: ${what} (…${around(match.index)}…)`)
   }
 }
 
