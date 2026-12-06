@@ -2654,6 +2654,9 @@ export default function App({ mounted }: AppProps = {}) {
   const appStateRef = useRef(appState)
   appStateRef.current = appState
   const shownModelRef = useRef<ShownModel | null>(null)
+  // Driven by a host: the layers a point cloud or a mesh turns off, as the host had them, to be
+  // given back with the next survey model.
+  const surveyLayersRef = useRef<Partial<ViewerOptions> | null>(null)
 
   const handleFile = useCallback(async (file: File, openId?: number) => {
     const ext = getExt(file.name)
@@ -2670,6 +2673,18 @@ export default function App({ mounted }: AppProps = {}) {
     // PLY is a point-cloud workflow; STL is a mesh/scrap workflow and belongs to v1 wall rendering.
     setSelectedStations([])
     setMeasurementMode('off')
+    if (link) {
+      if (ext === '.ply' || ext === '.stl') {
+        if (!surveyLayersRef.current) {
+          const { showStations, showTraverse, showSplay, showScraps } = optsRef.current
+          surveyLayersRef.current = { showStations, showTraverse, showSplay, showScraps }
+        }
+      } else if (surveyLayersRef.current) {
+        const layers = surveyLayersRef.current
+        surveyLayersRef.current = null
+        setOpts(prev => ({ ...prev, ...layers }))
+      }
+    }
     if (ext === '.ply' || ext === '.stl') {
       const isStl = ext === '.stl';
       setOpts(prev => ({ 
@@ -2867,6 +2882,9 @@ export default function App({ mounted }: AppProps = {}) {
       setOptions: change => {
         optsRef.current = { ...optsRef.current, ...change }
         setOpts(prev => ({ ...prev, ...change }))
+        // What the host sets itself is what it has, not what a point cloud took away.
+        const kept = surveyLayersRef.current
+        if (kept) for (const key of Object.keys(change) as (keyof ViewerOptions)[]) delete kept[key]
       },
       camera: () => cameraDriverRef.current,
       mark: station => setMarkedStation(station),

@@ -112,6 +112,24 @@ describe('options', () => {
     expect(events.filter(e => e.type === 'options')).toHaveLength(1)
   })
 
+  it('what an open changed is told once it has ended, after loaded, without the host\'s own changes made meanwhile', async () => {
+    const { link, controller, instance, events, setOptionsDirect, setModel } = setUp()
+    link.attach(instance)
+    link.reports.options?.(instance.options())
+    vi.runAllTimers()
+    const open = controller.open(bytes('m.lox'))
+    setOptionsDirect({ showStations: false, showScraps: false })
+    controller.setOptions({ splays: true })
+    setOptionsDirect({ showSplay: true })
+    expect(events.filter(e => e.type === 'options')).toEqual([])
+    setModel({ openId: 1, name: 'm.lox', format: '.lox', cave })
+    link.reports.loaded?.(1, report())
+    await flush()
+    await open
+    expect(events.filter(e => e.type === 'loaded' || e.type === 'options').map(e => e.type)).toEqual(['loaded', 'options'])
+    expect(events.filter(e => e.type === 'options').map(e => e.event)).toEqual([{ changed: { stations: false, scraps: false } }])
+  })
+
   it('refuse a value of the wrong kind and change nothing', () => {
     const { link, controller, instance } = setUp()
     link.attach(instance)

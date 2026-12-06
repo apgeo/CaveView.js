@@ -386,6 +386,7 @@ export function createController(host: ControllerHost): Controller {
       pending = null
       endDrawnWaiters(code, openId)
       open.reject(fail(code, detail, openId))
+      tellWhatTheOpenChanged()
     },
     // The reader opened a model with the viewer's own controls (a host that asked for them): it
     // takes the place of an open of the host's that was under way, and is reported like one, under
@@ -621,6 +622,7 @@ export function createController(host: ControllerHost): Controller {
       const replaced = pending
       pending = null
       replaced?.reject(new ControllerError('superseded'))
+      if (!replaced) optionsBeforeOpen = knownOptions
       // A first frame waited for, of the model on screen or of an open replaced, will not come.
       endDrawnWaiters('superseded')
       return quiet(new Promise<LoadedInfo>((resolve, reject) => {
@@ -676,6 +678,7 @@ export function createController(host: ControllerHost): Controller {
       open?.reject(new ControllerError('cancelled'))
       endDrawnWaiters('cancelled')
       link.instance()?.close()
+      if (open) tellWhatTheOpenChanged()
     },
 
     getOptions() {
@@ -692,6 +695,7 @@ export function createController(host: ControllerHost): Controller {
       const instance = link.instance()
       if (instance) {
         knownOptions = toViewOptions({ ...instance.options(), ...patch })
+        if (optionsBeforeOpen) optionsBeforeOpen = { ...optionsBeforeOpen, ...change }
         instance.setOptions(patch)
       } else {
         earlyOptions = { ...earlyOptions, ...patch }
