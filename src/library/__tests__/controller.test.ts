@@ -153,6 +153,26 @@ describe('open', () => {
     expect(errors).toEqual([{ code: failure, openId: 1, detail: 'why' }])
   })
 
+  it('whose promise the host never looks at fails without an unhandled rejection: the event has said it', async () => {
+    vi.useRealTimers()
+    const unhandled = vi.fn()
+    process.on('unhandledRejection', unhandled)
+    try {
+      const { controller, link, errors } = setUp()
+      await new Promise(resolve => setTimeout(resolve, 5))
+      void controller.open(lox('notes.txt'))
+      void controller.open(lox('first.lox'))
+      void controller.open(lox('second.lox'))
+      link.reports.failed!(3, 'unreadable', 'cut short')
+      // Long enough for the runtime to have reported a rejection nobody handled.
+      await new Promise(resolve => setTimeout(resolve, 20))
+      expect(errors.map(error => error.code).sort()).toEqual(['unreadable', 'unsupported_format'])
+      expect(unhandled).not.toHaveBeenCalled()
+    } finally {
+      process.off('unhandledRejection', unhandled)
+    }
+  })
+
   it('rejects what is not a name and bytes with invalid_argument, and takes no number for it', async () => {
     const { controller, opened } = setUp()
     vi.runAllTimers()

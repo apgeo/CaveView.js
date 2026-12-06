@@ -230,6 +230,13 @@ export function createController(host: ControllerHost): Controller {
     }, 0)
   }
 
+  // A host that follows the events and never looks at the promise an open returns must not find
+  // an unhandled rejection in its console for every model that could not be shown.
+  const quiet = <T>(promise: Promise<T>): Promise<T> => {
+    promise.catch(() => {})
+    return promise
+  }
+
   /** A member this build does not have yet, answering at once. */
   const unsupported = (name: string) => (): never => {
     alive()
@@ -271,9 +278,9 @@ export function createController(host: ControllerHost): Controller {
       const format = extensionOf(file.name)
       // An open that cannot even start is answered after this call has returned, like every other
       // outcome of an open, and leaves an earlier one that is still under way alone.
-      const refuse = (code: ErrorCode, detail?: string) => new Promise<never>((_, reject) => queueMicrotask(() => {
+      const refuse = (code: ErrorCode, detail?: string) => quiet(new Promise<never>((_, reject) => queueMicrotask(() => {
         reject(destroyed ? new ControllerError('cancelled') : fail(code, detail, openId))
-      }))
+      })))
       if (!Object.prototype.hasOwnProperty.call(FORMATS, format)) return refuse('unsupported_format', `no reader for '${format || file.name}'`)
       if (readyFailure) return refuse(readyFailure.code, readyFailure.detail)
 
@@ -281,10 +288,10 @@ export function createController(host: ControllerHost): Controller {
       const replaced = pending
       pending = null
       replaced?.reject(new ControllerError('superseded'))
-      return new Promise<LoadedInfo>((resolve, reject) => {
+      return quiet(new Promise<LoadedInfo>((resolve, reject) => {
         pending = { openId, file: new File([bytes as BlobPart], file.name), format, resolve, reject }
         start()
-      })
+      }))
     },
 
     setChrome(level: ChromeLevel) {
