@@ -270,7 +270,7 @@ describe('listeners', () => {
     const { controller } = setUp()
     expect(() => controller.on('nothing' as never, () => {})).toThrowError(expect.objectContaining({ code: 'invalid_argument' }))
     expect(() => controller.on('loaded', 'x' as never)).toThrowError(expect.objectContaining({ code: 'invalid_argument' }))
-    // An event of a later stage may be listened for already; it simply never comes.
+    // An event this build does not raise yet may be listened for already; it simply never comes.
     expect(() => controller.on('view', () => {})).not.toThrow()
   })
 
@@ -334,7 +334,7 @@ describe('resize', () => {
   })
 })
 
-describe('members of later stages', () => {
+describe('members this build does not have yet', () => {
   const later = ['setView', 'resetView', 'setFullscreen', 'focusStation', 'focusSurvey', 'openMany'] as const
   const atOnce = [
     'close', 'getOptions', 'setOptions', 'setTheme', 'getCamera', 'setCamera', 'getSurveyTree', 'getStations', 'getStation',

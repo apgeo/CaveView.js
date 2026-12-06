@@ -137,10 +137,21 @@ async function pressRounds(page: Page, hostId: string, pressed: Set<string>, mis
     const fresh = controls.filter(c => !pressed.has(c.label) && (attempts.get(c.label) || 0) < 3)
     if (fresh.length === 0) {
       if (!inWindow) return
-      // Everything in the window is pressed: put it away.
+      // Everything in the window is pressed: put it away, by Escape or else by its own button.
       await page.keyboard.press('Escape')
       const still = page.locator(`#${hostId}`).locator(WINDOWS).filter({ visible: true })
       if (await still.count()) await still.last().getByRole('button', { name: CLOSERS }).first().click({ timeout: PRESS_TIMEOUT_MS }).catch(() => {})
+      if (await still.count()) {
+        // A window of a mounted viewer is no modal one, and a panel opened before it may lie over its
+        // buttons. The walk goes on to the controls behind it all the same: the window is closed
+        // the way its own button closes it, and noted.
+        const closed = await page.evaluate(id => {
+          const open = Array.from(document.getElementById(id)!.shadowRoot!.querySelectorAll<HTMLDialogElement>('dialog[open]'))
+          open.forEach(dialog => dialog.close())
+          return open.length
+        }, hostId)
+        if (closed) missed.set(`window|closed by the walk, not by a press (${closed})`, 'its buttons were covered')
+      }
       if (await still.count()) return
       continue
     }

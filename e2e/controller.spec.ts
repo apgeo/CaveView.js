@@ -6,7 +6,7 @@ import {
 import { twoClearStations, waitForCameraRest } from './characterisation/viewer'
 
 // The library's public entry, driven the way a host page drives it: a check per call, per event
-// and per option of the first cut of the controller. The host page (e2e/host/controller.html)
+// and per option of what the controller does today. The host page (e2e/host/controller.html)
 // imports `mount` and nothing else of the viewer.
 
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 1400, height: 900 } })
