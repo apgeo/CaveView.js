@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:library": "tsc && node scripts/build-library.mjs",
+    "check:library": "node scripts/check-library.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
