@@ -82,6 +82,56 @@ describe('caveParser', () => {
       expect(indexOf(undefined)).toBe(0);
     });
 
+    it('reads a file in which a survey names a parent the file has no record of, placing that survey under the root', () => {
+      // An invented file: a root, survey 1 under it, survey 2 under a survey 7 the file lacks; a
+      // station in each of the two and a leg between them.
+      const chunk = (type: number, records: ((dv: DataView, at: number) => number)[], recordSize: number, data: string[]) => {
+        const area = new TextEncoder().encode(data.map((d) => d + '\0').join(''));
+        const buffer = new ArrayBuffer(16 + records.length * recordSize + area.length);
+        const dv = new DataView(buffer);
+        dv.setUint32(0, type, true); dv.setUint32(4, records.length * recordSize, true);
+        dv.setUint32(8, records.length, true); dv.setUint32(12, area.length, true);
+        records.forEach((write, i) => write(dv, 16 + i * recordSize));
+        new Uint8Array(buffer, 16 + records.length * recordSize).set(area);
+        return new Uint8Array(buffer);
+      };
+      // Where each string of a chunk's data area starts, and its size with the closing zero.
+      const ptr = (data: string[], i: number) => ({ position: data.slice(0, i).reduce((n, d) => n + new TextEncoder().encode(d).length + 1, 0), size: new TextEncoder().encode(data[i]).length + 1 });
+      const surveyNames = ['root', 'first', 'stray'];
+      const survey = (id: number, name: number, parent: number) => (dv: DataView, at: number) => {
+        const p = ptr(surveyNames, name);
+        dv.setUint32(at, id, true); dv.setUint32(at + 4, p.position, true); dv.setUint32(at + 8, p.size, true);
+        dv.setUint32(at + 12, parent, true); dv.setUint32(at + 16, 0, true); dv.setUint32(at + 20, 0, true);
+        return at + 24;
+      };
+      const stationNames = ['a1', 'b1'];
+      const station = (id: number, surveyId: number, name: number, x: number) => (dv: DataView, at: number) => {
+        const p = ptr(stationNames, name);
+        dv.setUint32(at, id, true); dv.setUint32(at + 4, surveyId, true);
+        dv.setUint32(at + 8, p.position, true); dv.setUint32(at + 12, p.size, true);
+        dv.setUint32(at + 16, 0, true); dv.setUint32(at + 20, 0, true); dv.setUint32(at + 24, 0, true);
+        dv.setFloat64(at + 28, x, true); dv.setFloat64(at + 36, 0, true); dv.setFloat64(at + 44, 0, true);
+        return at + 52;
+      };
+      const shot = (dv: DataView, at: number) => {
+        dv.setUint32(at, 10, true); dv.setUint32(at + 4, 11, true);
+        dv.setUint32(at + 72, 0, true); dv.setUint32(at + 76, 0, true); dv.setUint32(at + 80, 2, true);
+        return at + 92;
+      };
+      const parts = [
+        chunk(1, [survey(0, 0, 0), survey(1, 1, 0), survey(2, 2, 7)], 24, surveyNames),
+        chunk(2, [station(10, 1, 0, 0), station(11, 2, 1, 5)], 52, stationNames),
+        chunk(3, [shot], 92, []),
+      ];
+      const bytes = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+      parts.reduce((at, p) => { bytes.set(p, at); return at + p.length; }, 0);
+      const cave = parseLox(bytes.buffer);
+      expect(cave.surveys!.map((s) => [s.path.join('.'), s.parent])).toEqual([['', -1], ['first', 0], ['stray', 0]]);
+      expect(cave.stationLabels.map((l) => l.path)).toEqual([['first', 'a1'], ['stray', 'b1']]);
+      expect(cave.segments).toHaveLength(1);
+      expect(cave.surveys![cave.segments[0].survey!].path).toEqual(['stray']);
+    });
+
     it('gives every leg its survey and the stations at its two ends, every station its survey, and every scrap its survey', () => {
       const bytes = readFileSync(resolve(__dirname, '../../../../public/zadiel.lox'));
       const cave = parseLox(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);

@@ -352,9 +352,9 @@ export function loxStationPath(
 /**
  * The surveys of a `.lox` file as the result lists them: the root first, with an empty path, then
  * every other survey with its path (see `loxStationPath`). A file with more than one root, or none,
- * has one root all the same: every survey that is its own parent, or whose parent the file lacks,
- * stands for it. `indexOf` answers a survey record's number with its place in the list; a number the
- * file has no record for is taken to be the root.
+ * has one root all the same: every survey that is its own parent stands for it, and a survey whose
+ * parent the file lacks lies in it. `indexOf` answers a survey record's number with its place in the
+ * list; a number the file has no record for is taken to be the root.
  */
 export function loxSurveyRecords(surveys: Map<number, { name: string; parent: number }>): {
   records: SurveyRecord[]
@@ -371,9 +371,9 @@ export function loxSurveyRecords(surveys: Map<number, { name: string; parent: nu
   const place = (id: number, visiting: Set<number>): number => {
     const known = index.get(id)
     if (known !== undefined) return known
-    if (visiting.has(id)) return 0
+    const survey = surveys.get(id)
+    if (!survey || visiting.has(id)) return 0
     visiting.add(id)
-    const survey = surveys.get(id)!
     const parent = place(survey.parent, visiting)
     const at = records.length
     records.push({ path: loxStationPath(surveys, id, '').slice(0, -1), parent })
