@@ -383,6 +383,19 @@ export function HostCamera({ cave, link }: { cave: ParsedCave; link: CameraLink 
       const waiting = pending.current
       if (!waiting) return
       pending.current = null
+      // The slowing down after the reader's move goes on in steps too small to see; what is left
+      // of it is done at once, so the pose told is the one the camera stays at.
+      const c = get().controls as unknown as { enableDamping?: boolean; update?(): void } | null
+      if (waiting.reason === 'user' && c?.enableDamping && c.update) {
+        placing.current = true
+        try {
+          c.enableDamping = false
+          c.update()
+        } finally {
+          c.enableDamping = true
+          placing.current = false
+        }
+      }
       const pose = getPose()
       if (pose) linkRef.current.rested(pose, waiting.reason)
     }
