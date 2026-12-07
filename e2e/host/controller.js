@@ -10,7 +10,7 @@ const library = await import(/* @vite-ignore */ params.get('lib') ?? '/src/libra
 
 /** What each mounted viewer told the page, by the id of its element. */
 const viewers = new Map()
-const EVENTS = ['ready', 'loaded', 'error', 'station', 'progress', 'closed', 'drawn', 'leg', 'entrance', 'view', 'options', 'fullscreen']
+const EVENTS = ['ready', 'loaded', 'error', 'station', 'progress', 'closed', 'drawn', 'leg', 'entrance', 'view', 'options', 'fullscreen', 'fullInterface']
 
 /** An error as plain data, so that a check can read it across the page boundary. */
 const plain = error => ({ failed: true, name: error?.name, code: error?.code ?? null, detail: error?.detail ?? null, message: String(error?.message ?? error) })

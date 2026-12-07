@@ -26,6 +26,8 @@ export interface EventTypes {
   progress: { openId: number; phase: string; fraction?: number }; closed: Record<string, never>; drawn: { openId: number }
   leg: Record<string, unknown>; entrance: Record<string, unknown>; view: { pose: unknown; reason: string }
   options: { changed: Record<string, unknown> }; fullscreen: { on: boolean; requested?: boolean }
+  fullInterface: { camera: { azimuth: number; polar: number; zoom: number; target: { x: number; y: number; z: number }; projection: string } | null
+    mark: string | null; options: Record<string, unknown>; shading: string }
 }
 
 interface HostPage {

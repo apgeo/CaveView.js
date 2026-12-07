@@ -1468,6 +1468,151 @@ test.describe('the compact interface', () => {
   })
 })
 
+test.describe('the full viewer in a window of the host\'s', () => {
+  const OPEN_FULL = 'Open the full viewer'
+  const labels = (page: Page, id: string) => box(page, id).getByRole('toolbar').getByRole('button').evaluateAll(b => b.map(x => x.getAttribute('aria-label')))
+
+  test('fullInterface host: the compact strip offers it last; off by default, never in the full interface, and where a host\'s list puts it', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a', { chrome: 'compact', fullInterface: 'host' })
+    await mountViewer(page, 'box-b', { chrome: 'compact' })
+    await showModel(page, 'box-a', SIMPLE)
+    await showModel(page, 'box-b', SIMPLE)
+    expect((await labels(page, 'box-a')).slice(-2)).toEqual(['Fullscreen', OPEN_FULL])
+    await expect(box(page, 'box-b').getByRole('toolbar')).toBeVisible()
+    await expect(box(page, 'box-b').getByRole('button', { name: OPEN_FULL })).toHaveCount(0)
+    expect(value<{ capabilities: string[] }>(await call(page, 'box-a', 'getCapabilities')).capabilities).toContain('fullInterface')
+    // The full interface is what the control opens: it never offers it itself, nor does the 3D view alone.
+    await call(page, 'box-a', 'setChrome', 'full')
+    await expect(box(page, 'box-a').locator('.topbar')).toBeVisible()
+    await expect(box(page, 'box-a').getByRole('button', { name: OPEN_FULL })).toHaveCount(0)
+    await call(page, 'box-a', 'setChrome', 'none')
+    await expect(box(page, 'box-a').getByRole('button', { name: OPEN_FULL })).toHaveCount(0)
+    await call(page, 'box-a', 'setChrome', 'compact')
+    await expect(box(page, 'box-a').getByRole('button', { name: OPEN_FULL })).toBeVisible()
+    await destroyViewer(page, 'box-b')
+    await mountViewer(page, 'box-b', { chrome: 'compact', fullInterface: 'host', compactControls: ['fullInterface', 'viewPlan'] })
+    await showModel(page, 'box-b', SIMPLE)
+    expect(await labels(page, 'box-b')).toEqual([OPEN_FULL, 'Plan'])
+    // Named in a list under 'off', there is still nothing to offer.
+    await destroyViewer(page, 'box-b')
+    await mountViewer(page, 'box-b', { chrome: 'compact', compactControls: ['fullInterface', 'viewPlan'] })
+    await showModel(page, 'box-b', SIMPLE)
+    expect(await labels(page, 'box-b')).toEqual(['Plan'])
+    expect(await mountViewer(page, 'box-auto', { chrome: 'compact', fullInterface: 'self' })).toMatchObject({ code: 'invalid_argument' })
+  })
+
+  test('a press raises one fullInterface event with the camera, the mark and the options, and no view', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a', { chrome: 'compact', fullInterface: 'host' })
+    await showModel(page, 'box-a', NESTED)
+    const stations = value<Station[]>(await call(page, 'box-a', 'getStations'))
+    await call(page, 'box-a', 'setOptions', { splays: true, stationLabels: true, shading: 'depth' })
+    expect(value(await call(page, 'box-a', 'markStation', stations[7].ref))).toBe(true)
+    await later(page, 'box-a', 'setView', 'north', { animate: false })
+    await waitForStillBox(page, 'box-a')
+    const kindsBefore = (await eventKinds(page, 'box-a')).length
+    await box(page, 'box-a').getByRole('button', { name: OPEN_FULL }).click()
+    await expect.poll(() => events(page, 'box-a', 'fullInterface').then(list => list.length)).toBe(1)
+    // Long enough for a view event to have come, had the press moved anything.
+    await page.waitForTimeout(1500)
+    expect((await eventKinds(page, 'box-a')).slice(kindsBefore)).toEqual(['fullInterface'])
+    const [sent] = await events(page, 'box-a', 'fullInterface')
+    expect(sent.camera).toEqual(value(await call(page, 'box-a', 'getCamera')))
+    expect(sent.mark).toBe(stations[7].ref)
+    expect(sent.options).toEqual(value(await call(page, 'box-a', 'getOptions')))
+    expect(sent.options).toMatchObject({ splays: true, stationLabels: true, shading: 'depth' })
+    expect(sent.shading).toBe('depth')
+    // Plain data: what a host passes to another window as it is.
+    expect(JSON.parse(JSON.stringify(sent))).toEqual(sent)
+  })
+
+  for (const projection of ['perspective', 'orthographic'] as const) {
+    test(`a full mount given what the event carried lands at the same view (${projection}) and stays there`, async ({ page }, testInfo) => {
+      await openControllerPage(page)
+      // Both viewers the same size, so that their pictures can be laid side by side.
+      await page.evaluate(() => { const b = document.getElementById('box-b')!; b.style.width = '900px'; b.style.height = '560px' })
+      await mountViewer(page, 'box-a', { chrome: 'compact', fullInterface: 'host' })
+      await showModel(page, 'box-a', NESTED)
+      const stations = value<Station[]>(await call(page, 'box-a', 'getStations'))
+      const station = stations[12]
+      await call(page, 'box-a', 'setOptions', { splays: true, shading: 'height', projection })
+      await call(page, 'box-a', 'markStation', station.ref)
+      await waitForStillBox(page, 'box-a')
+      expect(value(await call(page, 'box-a', 'setCamera', { azimuth: 2.1, polar: 0.75, zoom: 2.5, target: { x: station.x, y: station.y, z: station.z } }))).toBe(true)
+      await waitForStillBox(page, 'box-a')
+      await box(page, 'box-a').getByRole('button', { name: OPEN_FULL }).click()
+      await expect.poll(() => events(page, 'box-a', 'fullInterface').then(list => list.length)).toBe(1)
+      const [sent] = await events(page, 'box-a', 'fullInterface')
+      await box(page, 'box-a').screenshot({ path: testInfo.outputPath(`compact-${projection}.png`) })
+
+      // What a host does in its new window: the full interface, the same bytes, then the reader's place.
+      await mountViewer(page, 'box-b', { chrome: 'full' })
+      const resumed = await page.evaluate(async ({ address, sent }) => {
+        const lv = (window as unknown as { __lv: { controller(id: string): any; bytes(a: string): Promise<ArrayBuffer> } }).__lv
+        const viewer = lv.controller('box-b')
+        viewer.on('loaded', () => {
+          viewer.setOptions(sent.options)
+          if (sent.mark) viewer.markStation(sent.mark)
+        })
+        await viewer.open({ name: address.split('/').pop(), bytes: await lv.bytes(address) })
+        await viewer.whenDrawn()
+        return viewer.setCamera(sent.camera)
+      }, { address: NESTED, sent })
+      expect(resumed).toBe(true)
+      await waitForStillBox(page, 'box-b', 2500)
+      // Given time for anything the full interface does after its first frame.
+      await page.waitForTimeout(3000)
+      const pose = value<Pose>(await call(page, 'box-b', 'getCamera'))
+      const want = sent.camera!
+      expect(pose.projection).toBe(projection)
+      expect(near(pose.azimuth, want.azimuth, 1e-3), `azimuth ${pose.azimuth} for ${want.azimuth}`).toBe(true)
+      expect(near(pose.polar, want.polar, 1e-3), `polar ${pose.polar} for ${want.polar}`).toBe(true)
+      expect(near(pose.zoom / want.zoom, 1, 0.01), `zoom ${pose.zoom} for ${want.zoom}`).toBe(true)
+      for (const axis of ['x', 'y', 'z'] as const) expect(near(pose.target[axis], want.target[axis], 0.01), `target.${axis}`).toBe(true)
+      const options = value<Record<string, unknown>>(await call(page, 'box-b', 'getOptions'))
+      for (const key of ['splays', 'shading', 'projection', 'stations', 'stationLabels']) expect(options[key], key).toEqual(sent.options[key])
+      await box(page, 'box-b').screenshot({ path: testInfo.outputPath(`full-${projection}.png`) })
+      // The reader's place holds while the window is resized, as a new window settles.
+      await page.evaluate(() => { const b = document.getElementById('box-b')!; b.style.width = '860px'; b.style.height = '540px' })
+      await waitForStillBox(page, 'box-b', 2500)
+      const after = value<Pose>(await call(page, 'box-b', 'getCamera'))
+      expect(near(after.azimuth, want.azimuth, 1e-3) && near(after.polar, want.polar, 1e-3), 'the turn kept after a resize').toBe(true)
+      for (const axis of ['x', 'y', 'z'] as const) expect(near(after.target[axis], want.target[axis], 0.01), `target.${axis} kept after a resize`).toBe(true)
+    })
+  }
+
+  test('in a narrow viewer the control stays in view at the strip\'s end, and works', async ({ page }) => {
+    await openControllerPage(page)
+    await page.evaluate(() => { const b = document.getElementById('box-b')!; b.style.width = '200px'; b.style.height = '420px' })
+    await mountViewer(page, 'box-b', { chrome: 'compact', fullInterface: 'host' })
+    await showModel(page, 'box-b', SIMPLE)
+    expect(await labels(page, 'box-b')).toEqual(['Layers', 'Views', 'Orthographic projection', 'Colouring', 'Fullscreen', OPEN_FULL])
+    // Seen without scrolling: inside the strip's visible part, and the strip inside the viewer.
+    const seen = await box(page, 'box-b').getByRole('button', { name: OPEN_FULL }).evaluate(button => {
+      const strip = button.closest('[role="toolbar"]')!.getBoundingClientRect()
+      const own = button.getBoundingClientRect()
+      return own.left >= strip.left - 0.5 && own.right <= strip.right + 0.5
+    })
+    expect(seen).toBe(true)
+    const area = (await box(page, 'box-b').boundingBox())!
+    const bar = (await box(page, 'box-b').getByRole('toolbar').boundingBox())!
+    expect(bar.x).toBeGreaterThanOrEqual(area.x)
+    expect(bar.x + bar.width).toBeLessThanOrEqual(area.x + area.width)
+    await box(page, 'box-b').getByRole('button', { name: OPEN_FULL }).click()
+    await expect.poll(() => events(page, 'box-b', 'fullInterface').then(list => list.length)).toBe(1)
+  })
+
+  test('the control is named in the reader\'s language', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a', { chrome: 'compact', fullInterface: 'host', language: 'ro' })
+    await showModel(page, 'box-a', SIMPLE)
+    await expect(box(page, 'box-a').getByRole('button', { name: 'Deschide vizualizatorul complet' })).toBeVisible()
+    await call(page, 'box-a', 'setLanguage', 'en')
+    await expect(box(page, 'box-a').getByRole('button', { name: OPEN_FULL })).toBeVisible()
+  })
+})
+
 test.describe('the full interface in a host', () => {
   test('the surface image window lies above the measurement panel, and its buttons can be pressed', async ({ page }) => {
     await openControllerPage(page)
