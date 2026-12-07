@@ -99,6 +99,28 @@ export function samePlace(a: CameraPlace, b: CameraPlace): boolean {
     && gap(a.up, b.up) <= STILL && Math.abs(a.zoom - b.zoom) <= Math.max(a.zoom, b.zoom) * STILL
 }
 
+/**
+ * A camera's pose, looking at `target`, on a view of this size: zoom 1 is where the plan of the
+ * whole model just fits it.
+ */
+function poseFrom(camera: THREE.Camera, target: THREE.Vector3, size: { width: number; height: number }, cave: ParsedCave): ScenePose {
+  const offset = camera.position.clone().sub(target)
+  const distance = Math.max(offset.length(), 1e-6)
+  const polar = Math.acos(Math.max(-1, Math.min(1, offset.y / distance)))
+  // Looking straight down there is no direction to the camera: the way the view is turned is
+  // the camera's up direction instead, which points where the camera faces.
+  const azimuth = Math.hypot(offset.x, offset.z) < distance * 1e-3
+    ? Math.atan2(-camera.up.x, -camera.up.z) || 0
+    : Math.atan2(offset.x, offset.z)
+  const ortho = camera instanceof THREE.OrthographicCamera
+  return {
+    azimuth, polar,
+    zoom: calculateFitParams(cave.bounds, size, FOV, 'top').fitDist / distance * (ortho ? camera.zoom : 1),
+    target: { x: target.x, y: target.y, z: target.z },
+    projection: ortho ? 'orthographic' : 'perspective',
+  }
+}
+
 interface Move {
   resolve(): void
   reject(reason: MoveEnded): void
@@ -126,6 +148,9 @@ export function HostCamera({ cave, link }: { cave: ParsedCave; link: CameraLink 
   const placeHeld = useRef<((again: boolean) => boolean) | null>(null)
   // What this component last rendered with: the viewer's framing has run for these.
   const committed = useRef<{ camera: THREE.Camera; controls: unknown; size: unknown } | null>(null)
+  // The pose of the last frame drawn with the camera, the controls and the size of the last commit:
+  // what the reader saw before the viewer framed the model again by itself.
+  const shownPose = useRef<{ cave: ParsedCave; pose: ScenePose } | null>(null)
   const camera = useThree(state => state.camera)
   const viewSize = useThree(state => state.size)
   // The camera is being placed by a call of a host's, whose end is not reported.
@@ -146,12 +171,30 @@ export function HostCamera({ cave, link }: { cave: ParsedCave; link: CameraLink 
     queueMicrotask(() => linkRef.current.drawn())
   })
 
+  // The viewer frames the whole model again by itself when the view's size, its camera (a switch of
+  // projection) or its controls change. In a host that would throw away where the reader, or the
+  // host's own call, had put the camera: a window that settles its size, a panel that opens beside
+  // the view, the whole screen. So the pose shown before is held and set again, in the projection
+  // of the camera now; only a new model, a named view and the viewer's own fit frame it afresh.
   // A pose set with a projection is set once the camera of that projection is the one drawn with,
   // and again after each framing of the viewer's own.
   useEffect(() => {
+    const changed = committed.current !== null
     committed.current = { camera, controls, size: viewSize }
+    const shown = shownPose.current
+    if (changed && !held.current && !move.current && shown?.cave === cave && viewSize.width > 0 && viewSize.height > 0) {
+      const { projection: _, ...pose } = shown.pose
+      held.current = { pose, projection: camera instanceof THREE.OrthographicCamera ? 'orthographic' : 'perspective', on: null, frames: 0 }
+    }
     placeHeld.current?.(true)
-  }, [camera, controls, viewSize])
+  }, [camera, controls, viewSize, cave])
+  useFrame(state => {
+    const done = committed.current
+    if (drawnFor.current !== cave || state.size.width === 0 || state.size.height === 0) return
+    if (done?.camera !== state.camera || done.controls !== state.controls || done.size !== state.size) return
+    const target = (state.controls as unknown as { target?: THREE.Vector3 } | null)?.target
+    if (target) shownPose.current = { cave, pose: poseFrom(state.camera, target, state.size, cave) }
+  })
   useFrame(state => {
     const waiting = held.current
     if (!placeHeld.current?.(false) || !waiting) return
@@ -174,22 +217,7 @@ export function HostCamera({ cave, link }: { cave: ParsedCave; link: CameraLink 
       const { camera, gl } = get()
       const s = size()
       if (s.width === 0 || s.height === 0 || gl.domElement.getClientRects().length === 0) return null
-      const target = targetOf()
-      const offset = camera.position.clone().sub(target)
-      const distance = Math.max(offset.length(), 1e-6)
-      const polar = Math.acos(Math.max(-1, Math.min(1, offset.y / distance)))
-      // Looking straight down there is no direction to the camera: the way the view is turned is
-      // the camera's up direction instead, which points where the camera faces.
-      const azimuth = Math.hypot(offset.x, offset.z) < distance * 1e-3
-        ? Math.atan2(-camera.up.x, -camera.up.z) || 0
-        : Math.atan2(offset.x, offset.z)
-      const magnification = isOrtho(camera) ? camera.zoom : 1
-      return {
-        azimuth, polar,
-        zoom: planFit() / distance * magnification,
-        target: { x: target.x, y: target.y, z: target.z },
-        projection: isOrtho(camera) ? 'orthographic' : 'perspective',
-      }
+      return poseFrom(camera, targetOf(), s, cave)
     }
 
     // Puts the camera at a place looking at a target, with the camera's up, in one step.
@@ -208,6 +236,8 @@ export function HostCamera({ cave, link }: { cave: ParsedCave; link: CameraLink 
       } finally {
         placing.current = false
       }
+      // What is shown from now on, should the viewer frame the model by itself before a frame is drawn.
+      if (state.size.width > 0 && state.size.height > 0) shownPose.current = { cave, pose: poseFrom(camera, target, state.size, cave) }
       state.invalidate()
     }
 
