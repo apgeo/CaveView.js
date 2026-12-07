@@ -299,3 +299,40 @@ export async function twoClearStations(page: Page) {
     }
   }, { findCanvasSource, fiberModuleSource })
 }
+
+export interface PointOnScreen { name: string; listed: boolean; x: number; y: number; onCanvas: boolean }
+
+/**
+ * Every named point of the model where it is on the screen: its name, whether the reader lists it
+ * as a station (a hosted viewer takes the others for splay ends), and whether the canvas is what
+ * lies under it there.
+ */
+export async function namedPointsOnScreen(page: Page): Promise<PointOnScreen[] | null> {
+  return page.evaluate(async ({ findCanvasSource, fiberModuleSource }) => {
+    const canvas = (0, eval)(findCanvasSource) as HTMLCanvasElement | null
+    if (!canvas) return null
+    const { _roots } = await (0, eval)(fiberModuleSource)
+    const root = _roots.get(canvas)
+    if (!root) return null
+    type P = { x: number; y: number; z: number }
+    type Label = { name: string; qualifiedName?: string; pos: P; listed?: boolean }
+    type Fiber = { type?: { name?: string }; memoizedProps: { cave: { stationLabels: Label[] }; options: { caveCalibrationOffset: P } }; child: Fiber | null; sibling: Fiber | null }
+    const find = (f: Fiber | null): Fiber['memoizedProps'] | null => {
+      if (!f) return null
+      if (f.type?.name === 'SurveyPointPicker') return f.memoizedProps
+      return find(f.child) || find(f.sibling)
+    }
+    const props = find(root.fiber.current)
+    if (!props) return null
+    const { camera } = root.store.getState()
+    camera.updateMatrixWorld()
+    const rect = canvas.getBoundingClientRect()
+    const offset = props.options.caveCalibrationOffset
+    const host = canvas.getRootNode() as Document | ShadowRoot
+    return props.cave.stationLabels.filter(s => s.name).map(s => {
+      const v = camera.position.clone().set(s.pos.x + offset.x, s.pos.z + offset.z, -s.pos.y - offset.y).project(camera)
+      const x = rect.left + (v.x + 1) * rect.width / 2, y = rect.top + (1 - v.y) * rect.height / 2
+      return { name: s.qualifiedName || s.name, listed: s.listed !== false, x, y, onCanvas: host.elementFromPoint(x, y) === canvas }
+    })
+  }, { findCanvasSource, fiberModuleSource })
+}

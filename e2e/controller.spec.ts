@@ -3,7 +3,7 @@ import {
   box, call, canvas, destroyViewer, eventKinds, events, kept, later, leftBehind, mountViewer, NOTHING_LEFT, openControllerPage,
   openModel, shadowContent, showModel, waitForDrawing, waitForStillBox, whenReady, type Failure, type ReadyInfo,
 } from './host/controllerHost'
-import { twoClearStations, waitForCameraRest } from './characterisation/viewer'
+import { namedPointsOnScreen, twoClearStations, waitForCameraRest } from './characterisation/viewer'
 
 // The library's public entry, driven the way a host page drives it: a check per call, per event
 // and per option of what the controller does today. The host page (e2e/host/controller.html)
@@ -1717,5 +1717,90 @@ test.describe('fullscreen under host, answered by the host', () => {
     expect(await events(page, 'box-a', 'fullscreen')).toHaveLength(2)
     expect(await later(page, 'box-a', 'setFullscreen', false)).toEqual({ failed: false, value: false })
     await expect.poll(() => events(page, 'box-a', 'fullscreen')).toEqual([{ on: true, requested: true }, { on: true }, { on: false, requested: true }, { on: false }])
+  })
+})
+
+test.describe('the station event with the station squares hidden', () => {
+  // A host turns the station squares off to show the legs alone. A click on a station still means
+  // that station, as in CaveView.js, whose stations layer only draws: the squares are not what is
+  // picked. What else a click means stays as it was.
+  const clearOf = (points: { x: number; y: number }[], x: number, y: number, by: number) =>
+    points.every(q => Math.hypot(q.x - x, q.y - y) > by)
+
+  test('a click on a focused station reports it and moves nothing; a click beside every station reports none', async ({ page }) => {
+    await openControllerPage(page)
+    expect(await mountViewer(page, 'box-a', { chrome: 'none' })).toBeNull()
+    await showModel(page, 'box-a', SIMPLE)
+    await later(page, 'box-a', 'whenDrawn')
+    const stations = value<Station[]>(await call(page, 'box-a', 'getStations'))
+    const target = stations[Math.floor(stations.length / 2)]
+    expect(await later(page, 'box-a', 'focusStation', target.ref, { closeUp: true, animate: false })).toMatchObject({ failed: false })
+    expect(await call(page, 'box-a', 'setOptions', { stations: false })).toMatchObject({ failed: false })
+    expect(value<{ stations: boolean }>(await call(page, 'box-a', 'getOptions')).stations).toBe(false)
+    await page.waitForTimeout(1500)
+    const viewsBefore = (await events(page, 'box-a', 'view')).length
+    // After the focus the station is in the middle of the mount element, under the mark.
+    const area = (await box(page, 'box-a').boundingBox())!
+    const middle = { x: area.x + area.width / 2, y: area.y + area.height / 2 }
+    await page.mouse.click(middle.x, middle.y)
+    await expect.poll(() => events(page, 'box-a', 'station').then(list => list.length), { timeout: 15_000 }).toBe(1)
+    expect((await events(page, 'box-a', 'station'))[0]).toMatchObject({ ref: target.ref, pointer: 'mouse' })
+    // Somewhere well clear of every named point of the model: no station there to report.
+    const points = (await namedPointsOnScreen(page))!
+    expect(points.length).toBeGreaterThan(1)
+    const beside = ([[60, 0], [0, 60], [-60, 0], [0, -60], [90, 90], [-90, -90], [90, -90], [-90, 90]] as const)
+      .map(([dx, dy]) => ({ x: middle.x + dx, y: middle.y + dy }))
+      .find(spot => clearOf(points, spot.x, spot.y, 30))
+    expect(beside, 'a place clear of every station').toBeDefined()
+    await page.mouse.click(beside!.x, beside!.y)
+    // Long enough for a station, or a move's end, to have been told had there been one.
+    await page.waitForTimeout(1500)
+    expect(await events(page, 'box-a', 'station')).toHaveLength(1)
+    expect((await events(page, 'box-a', 'view')).slice(viewsBefore).map(view => view.reason)).toEqual([])
+    // The squares stay off: the click changed no option.
+    expect(value<{ stations: boolean }>(await call(page, 'box-a', 'getOptions')).stations).toBe(false)
+  })
+
+  test('a named point the reader does not list reports nothing, with the splays drawn or not; a listed one beside it does', async ({ page }) => {
+    await openControllerPage(page)
+    expect(await mountViewer(page, 'box-a', { chrome: 'none' })).toBeNull()
+    await showModel(page, 'box-a', SIMPLE)
+    await later(page, 'box-a', 'whenDrawn')
+    expect(await call(page, 'box-a', 'setOptions', { stations: false, splays: false })).toMatchObject({ failed: false })
+    // The sample's one point only on the surface: a name in the file, and no station of CaveView's
+    // list. The first named view that shows it clear of the others is the one clicked in.
+    let points: Awaited<ReturnType<typeof namedPointsOnScreen>> = null
+    let point: NonNullable<typeof points>[number] | undefined
+    for (const view of ['plan', 'north', 'east', 'iso']) {
+      expect(await later(page, 'box-a', 'setView', view, { animate: false })).toMatchObject({ failed: false })
+      await waitForCameraRest(page)
+      points = (await namedPointsOnScreen(page))!
+      const unlisted = points.filter(p => !p.listed)
+      expect(unlisted).toHaveLength(1)
+      const candidate = unlisted[0]
+      if (candidate.onCanvas && clearOf(points.filter(q => q !== candidate), candidate.x, candidate.y, 12)) { point = candidate; break }
+    }
+    expect(point, 'a view with the point on the drawing surface, clear of the others').toBeDefined()
+    if (!points || !point) return
+    await page.mouse.click(point.x, point.y)
+    await page.waitForTimeout(1500)
+    expect(await events(page, 'box-a', 'station')).toEqual([])
+    const viewsAfterClick = (await events(page, 'box-a', 'view')).length
+    // Drawn with the splays, it is picked as a splay end is, and still not reported as a station.
+    expect(await call(page, 'box-a', 'setOptions', { splays: true })).toMatchObject({ failed: false })
+    await page.waitForTimeout(1000)
+    await page.mouse.click(point.x, point.y)
+    await page.waitForTimeout(1500)
+    expect(await events(page, 'box-a', 'station')).toEqual([])
+    // The check is not blind: a listed station, clicked the same way with the squares still off, is reported.
+    const all = points
+    const other = all.find(p => p.listed && p.onCanvas && clearOf(all.filter(q => q !== p), p.x, p.y, 12))
+    expect(other, 'a listed station clear of the others').toBeDefined()
+    await page.mouse.click(other!.x, other!.y)
+    await expect.poll(() => events(page, 'box-a', 'station').then(list => list.length), { timeout: 15_000 }).toBe(1)
+    const [pick] = await events(page, 'box-a', 'station')
+    expect(pick.qualifiedName ?? pick.name).toBe(other!.name)
+    // None of the clicks moved the model.
+    expect((await events(page, 'box-a', 'view')).length).toBe(viewsAfterClick)
   })
 })

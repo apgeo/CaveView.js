@@ -29,14 +29,20 @@ export function SurveyPointPicker({ cave, options, onStationClick, onLegClick, h
     : [], [cave, hidden, onLegClick, options.showCenterline])
   const targets = useMemo(() => {
     const hosted = isHosted()
+    // A survey's stations are picked whether or not their squares are drawn, as CaveView.js picks
+    // them with its stations layer off: a reader turns the squares off to see the legs, and a click
+    // on a station still means that station. A mesh has no legs, and its one named point (the
+    // model's centre) is picked only while it is drawn. The far ends of splays, and the named points
+    // a hosted viewer treats as such, are picked only while the splays are drawn.
+    const survey = cave.segments.length > 0
     return [
       ...cave.stations.flatMap((pos, idx) => {
         if (hidden?.stations[idx]) return []
         const label = cave.stationLabels[idx]
-        const visible = isStationPoint(label, hosted)
-          ? options.showStations || (options.showFixedStations && label.isFixed)
+        const pickable = isStationPoint(label, hosted)
+          ? survey || options.showStations || (options.showFixedStations && label.isFixed)
           : options.showSplay
-        return visible ? [{ pos, idx }] : []
+        return pickable ? [{ pos, idx }] : []
       }),
       ...(options.showSplay ? cave.segments.flatMap((seg, i) => seg.type === 'splay'
         ? [{ pos: seg.to, idx: cave.stations.length + i }] : []) : []),
