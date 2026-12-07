@@ -1745,6 +1745,10 @@ test.describe('the station event with the station squares hidden', () => {
     await page.mouse.click(middle.x, middle.y)
     await expect.poll(() => events(page, 'box-a', 'station').then(list => list.length), { timeout: 15_000 }).toBe(1)
     expect((await events(page, 'box-a', 'station'))[0]).toMatchObject({ ref: target.ref, pointer: 'mouse' })
+    // The viewer decides that a press moved nothing only once the camera has been still for a few
+    // frames; a second press before then is taken for the reader's move. A reader's next click
+    // comes later than that, and so does this one.
+    await page.waitForTimeout(1500)
     // Somewhere well clear of every named point of the model: no station there to report.
     const points = (await namedPointsOnScreen(page))!
     expect(points.length).toBeGreaterThan(1)
