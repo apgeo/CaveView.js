@@ -39,14 +39,14 @@ export const FORMATS: ReadyInfo['formats'] = fixed({
 export const CAPABILITIES: readonly string[] = fixed([
   'open', 'chrome.full', 'chrome.none', 'language', 'stationPick',
   'chrome.compact', 'close', 'progress', 'drawn', 'options', 'theme', 'views', 'camera', 'fullscreen',
-  'surveyTree', 'stationList', 'resolveRef', 'focus', 'mark', 'sections', 'legPick', 'entrancePick',
+  'surveyTree', 'stationList', 'resolveRef', 'focus', 'mark', 'sections', 'legPick', 'entrancePick', 'fullInterface',
 ])
 
 export const LANGUAGES: readonly Language[] = fixed(Object.keys(languages) as Language[])
 
 const EVENTS: readonly (keyof ControllerEvents)[] = [
   'ready', 'loaded', 'error', 'station', 'progress', 'closed', 'drawn', 'leg', 'entrance', 'view', 'options',
-  'fullscreen', 'liveMarker', 'mediaOpen',
+  'fullscreen', 'fullInterface', 'liveMarker', 'mediaOpen',
 ]
 
 /** What a viewer's options are before its instance runs: the application's own, as a host reads them. */
@@ -152,6 +152,8 @@ export function createController(host: ControllerHost): Controller {
   const hidden = new Set<number>()
   /** Surveys whose own legs and stations stay hidden while a survey inside them was shown again. */
   const ownHidden = new Set<number>()
+  /** The station the host marked, on the model it was marked on: a new model starts with none. */
+  let marked: { cave: ParsedCave; ref: string } | null = null
   let indexedFor: ParsedCave | null = null
   /** Which camera move is the latest: an earlier one still waiting for the camera is superseded. */
   let moves = 0
@@ -470,6 +472,19 @@ export function createController(host: ControllerHost): Controller {
       // A change of the screen answers whatever was asked before it.
       if (!requested) fullscreenAsked = null
       emit('fullscreen', requested ? { on, requested: true } : { on })
+    },
+    fullInterface() {
+      // Where the reader is, read now, as the calls a host resumes with take it.
+      const now = shown()
+      const pose = now ? link.instance()?.camera()?.getPose() : null
+      const instance = link.instance()
+      const options = instance ? toViewOptions(instance.options()) : { ...startingOptions }
+      emit('fullInterface', {
+        camera: now && pose ? poseOf(now.model.cave, pose) : null,
+        mark: now && marked?.cave === now.model.cave ? marked.ref : null,
+        options,
+        shading: options.shading,
+      })
     },
   }
 
@@ -847,7 +862,10 @@ export function createController(host: ControllerHost): Controller {
         const found = stationOf(r)
         if (!found) throw new ControllerError('not_found')
         const instance = link.instance()!
-        if (mark !== false) instance.mark(found.index)
+        if (mark !== false) {
+          instance.mark(found.index)
+          marked = { cave: model.cave, ref: found.info.ref }
+        }
         const label = model.cave.stationLabels[found.index]
         const point = { x: label.pos.x, y: label.pos.z, z: -label.pos.y }
         const reach = span !== undefined ? clamp(span, SPAN_RANGE) : (closeUp ? CLOSE_UP_SPAN : null)
@@ -877,13 +895,16 @@ export function createController(host: ControllerHost): Controller {
     markStation(ref) {
       alive()
       const found = stationOf(readRefArgument(ref))
-      if (!found || !refsShown()) return false
+      const now = shown()
+      if (!found || !refsShown() || !now) return false
       link.instance()?.mark(found.index)
+      marked = { cave: now.model.cave, ref: found.info.ref }
       return true
     },
 
     clearMark() {
       alive()
+      marked = null
       link.instance()?.mark(null)
     },
 

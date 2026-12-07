@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  Box, Check, CircleDot, DoorOpen, Eye, Layers, Map, Maximize, Minimize, MoveDown, MoveLeft, MoveRight, MoveUp,
+  Box, Check, CircleDot, DoorOpen, ExternalLink, Eye, Layers, Map, Maximize, Minimize, MoveDown, MoveLeft, MoveRight, MoveUp,
   Palette, Radio, Shapes, Tags, Cylinder,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -9,7 +9,8 @@ import type { LegShading, ViewerOptions, ViewPreset } from '@shared/types'
 import { legShadingOf } from '@shared/utils/legShading'
 
 // The compact interface: the 3D view with one small strip of controls — the layers, the plan and
-// the four elevations, the projection, the colouring and the whole screen. Its controls carry
+// the four elevations, the projection, the colouring, the whole screen and, where the host offers it,
+// the whole interface in a window of the host's. Its controls carry
 // pictures, and their names only as tooltips and for assistive technology, so that a strip reads
 // the same whatever language the page around it is in.
 
@@ -57,6 +58,9 @@ export interface CompactStripProps {
   fullscreen: 'self' | 'host' | 'off'
   fullscreenOn: boolean
   onFullscreen: () => void
+  /** Whether the strip offers the whole interface in a window of the host's. */
+  fullInterface: 'host' | 'off'
+  onFullInterface: () => void
   onView: (preset: ViewPreset) => void
 }
 
@@ -80,7 +84,7 @@ export function stripItems(controls: readonly StripControl[] | null, available: 
   if (controls) return controls.filter(available).map(control => ({ kind: 'control' as const, control }))
   const layers = LAYERS.filter(available)
   const views = VIEWS.filter(available)
-  const rest = (['projection', 'shading', 'fullscreen'] as const).filter(available)
+  const rest = (['projection', 'shading', 'fullscreen', 'fullInterface'] as const).filter(available)
   const fits = (count: number) => count * size + Math.max(0, count - 1) * GAP + 2 * MARGIN <= width
   const single = (list: readonly StripControl[]) => list.map(control => ({ kind: 'control' as const, control }))
   const viewMenu: Item[] = views.length > 0 ? [{ kind: 'menu', menu: 'views', controls: [...views] }] : []
@@ -105,8 +109,9 @@ function Button({ label, icon: Icon, pressed, onPress, size, haspopup, expanded,
 }
 
 export const CompactStrip = memo(function CompactStrip(props: CompactStripProps) {
-  const { t, opts, setOpts, layers, controls, placement, fullscreen, fullscreenOn, onFullscreen, onView } = props
+  const { t, opts, setOpts, layers, controls, placement, fullscreen, fullscreenOn, onFullscreen, fullInterface, onFullInterface, onView } = props
   const box = useRef<HTMLDivElement>(null)
+  const row = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [size] = useState(() => (coarsePointer() ? COARSE : FINE))
   const [open, setOpen] = useState<'layers' | 'views' | 'shading' | null>(null)
@@ -140,9 +145,18 @@ export const CompactStrip = memo(function CompactStrip(props: CompactStripProps)
   const available = (control: StripControl) => {
     if ((LAYERS as readonly string[]).includes(control)) return layers.includes(LAYER_OPTION[control as LayerControl].has)
     if (control === 'fullscreen') return fullscreen !== 'off'
+    if (control === 'fullInterface') return fullInterface === 'host'
     return true
   }
   const items = stripItems(controls, available, width, size)
+
+  // A row too long for the viewer scrolls, and shows its end: the strip lies in the viewer's corner,
+  // and the controls that take the viewer elsewhere (the whole screen, the whole interface) come last.
+  const count = items.length
+  useLayoutEffect(() => {
+    const element = row.current
+    if (element && element.scrollWidth > element.clientWidth) element.scrollLeft = element.scrollWidth
+  }, [width, count])
   const shading = legShadingOf(opts)
 
   const layerButton = (control: LayerControl, asItem = false) => {
@@ -193,6 +207,9 @@ export const CompactStrip = memo(function CompactStrip(props: CompactStripProps)
         </button>
       )))
     }
+    if (control === 'fullInterface') {
+      return <Button key={control} label={t('compact.fullInterface')} icon={ExternalLink} onPress={onFullInterface} size={size} />
+    }
     return <Button key={control} label={t(fullscreenOn ? 'compact.exitFullscreen' : 'compact.fullscreen')}
       icon={fullscreenOn ? Minimize : Maximize} pressed={fullscreenOn} onPress={onFullscreen} size={size} />
   }
@@ -200,7 +217,7 @@ export const CompactStrip = memo(function CompactStrip(props: CompactStripProps)
   return (
     <div ref={box} className={`lv-strip-box lv-strip-${placement}`}>
       {items.length > 0 && (
-        <div className="lv-strip" role="toolbar" aria-label={t('compact.title')}>
+        <div ref={row} className="lv-strip" role="toolbar" aria-label={t('compact.title')}>
           {items.map(render)}
         </div>
       )}

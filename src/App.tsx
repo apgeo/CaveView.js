@@ -2772,6 +2772,8 @@ export default function App({ mounted }: AppProps = {}) {
     return isHostFullscreen() === on
   }, [hostElement, isHostFullscreen])
   const [fullscreenOn, setFullscreenOn] = useState(false)
+  // The host opens the whole interface in a window of its own; the viewer only asks.
+  const reportFullInterface = useCallback(() => link?.reports.fullInterface?.(), [link])
   useEffect(() => {
     if (!link) return
     let on = isHostFullscreen()
@@ -4124,6 +4126,8 @@ export default function App({ mounted }: AppProps = {}) {
                     fullscreen={hostSettings.fullscreen}
                     fullscreenOn={fullscreenOn}
                     onFullscreen={toggleFullscreen}
+                    fullInterface={hostSettings.fullInterface}
+                    onFullInterface={reportFullInterface}
                     onView={preset => { void cameraDriverRef.current?.goToView(preset, true).catch(() => {}) }}
                   />
                 )}

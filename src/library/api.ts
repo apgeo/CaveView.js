@@ -78,6 +78,14 @@ export interface MountOptions {
    */
   fullscreen?: 'self' | 'host' | 'off'
   /**
+   * Whether the compact strip offers to open the viewer's whole interface in a window of its own.
+   * 'host': the strip shows the control (the strip chooses its place, or a host's `compactControls`
+   * list does), and pressing it raises only a `fullInterface` event: the host opens the window and
+   * mounts the viewer there with `chrome: 'full'`. The viewer itself never opens a window. 'off'
+   * (the default): no control. Never shown in the full interface itself, nor with `chrome: 'none'`.
+   */
+  fullInterface?: 'host' | 'off'
+  /**
    * Whether a click on a station also shows the viewer's own small station card. Default true for
    * 'full' and 'compact', false for 'none'.
    */
@@ -101,7 +109,7 @@ export type Theme = 'dark' | 'light' | {
 export type CompactControl =
   | 'stations' | 'stationLabels' | 'splays' | 'walls' | 'scraps' | 'entrances'
   | 'viewPlan' | 'viewNorth' | 'viewEast' | 'viewSouth' | 'viewWest'
-  | 'projection' | 'shading' | 'fullscreen'
+  | 'projection' | 'shading' | 'fullscreen' | 'fullInterface'
 
 /** Level views are named by the way the camera faces: 'north' looks north. */
 export type ViewName = 'plan' | 'north' | 'east' | 'south' | 'west' | 'below' | 'iso'
@@ -430,11 +438,33 @@ export interface ControllerEvents {
   options: { changed: Partial<ViewOptions> }
   /** The mount element went fullscreen or came out; `requested` is the control pressed under 'host'. */
   fullscreen: { on: boolean; requested?: boolean }
+  /**
+   * The reader pressed the compact strip's "open the full viewer" control (`fullInterface: 'host'`).
+   * Carries what a viewer mounted with `chrome: 'full'` in the host's new window needs to continue
+   * from the same place; the host hands it the same model's bytes itself. Raises no `view`.
+   */
+  fullInterface: FullInterfaceRequest
   liveMarker: { ids: string[]; pointer: Pointer }
   mediaOpen: { ref: string; index: number; entry: MediaEntry }
 }
 
 export type Pointer = 'mouse' | 'touch' | 'pen'
+
+/**
+ * Where the reader is, for a viewer in another window to continue from. To resume: mount with
+ * `chrome: 'full'`, `open` the same bytes, then `setOptions(options)` and `markStation(mark)`, and
+ * once the model is drawn (`whenDrawn()`) `setCamera(camera)`.
+ */
+export interface FullInterfaceRequest {
+  /** What `getCamera()` answers; null with no model drawn. */
+  camera: CameraPose | null
+  /** The station the host marked (`markStation`, `focusStation`), or null. */
+  mark: string | null
+  /** What `getOptions()` answers. */
+  options: ViewOptions
+  /** The colouring, the same as `options.shading`. */
+  shading: Shading
+}
 
 export interface ReadyInfo {
   /** `API_VERSION`. */

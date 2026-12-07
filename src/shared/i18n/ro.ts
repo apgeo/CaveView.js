@@ -18,6 +18,7 @@ export const ro = {
     shading: "Colorare",
     fullscreen: "Ecran complet",
     exitFullscreen: "Ieșire din ecran complet",
+    fullInterface: "Deschide vizualizatorul complet",
     shading_single: "O singură culoare",
     shading_height: "După altitudine",
     shading_depth: "După adâncimea sub suprafață",

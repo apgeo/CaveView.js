@@ -72,13 +72,15 @@ describe('a theme', () => {
 describe('the display options of mount', () => {
   it('take their defaults, and refuse what is not one of their values', () => {
     expect(readDisplayOptions({})).toEqual({
-      pixelRatioCap: 1.5, powerPreference: 'default', toolbarPlacement: 'top', fullscreen: 'self', stationPopup: undefined,
+      pixelRatioCap: 1.5, powerPreference: 'default', toolbarPlacement: 'top', fullscreen: 'self', fullInterface: 'off', stationPopup: undefined,
       compactControls: null, theme: { base: 'dark', colors: {} },
     })
     for (const bad of [{ pixelRatioCap: 0.2 }, { pixelRatioCap: '2' }, { powerPreference: 'max' }, { toolbarPlacement: 'left' },
-      { fullscreen: 'yes' }, { stationPopup: 1 }, { compactControls: ['viewPlan', 'viewPlan'] }, { compactControls: ['zoom'] }, { compactControls: 'viewPlan' }]) {
+      { fullscreen: 'yes' }, { fullInterface: 'self' }, { fullInterface: true }, { stationPopup: 1 }, { compactControls: ['viewPlan', 'viewPlan'] }, { compactControls: ['zoom'] }, { compactControls: 'viewPlan' }]) {
       expect(code(() => readDisplayOptions(bad as never)), JSON.stringify(bad)).toBe('invalid_argument')
     }
     expect(readCompactControls(['viewPlan', 'shading'])).toEqual(['viewPlan', 'shading'])
+    expect(readDisplayOptions({ fullInterface: 'host' }).fullInterface).toBe('host')
+    expect(readCompactControls(['fullInterface', 'fullscreen'])).toEqual(['fullInterface', 'fullscreen'])
   })
 })

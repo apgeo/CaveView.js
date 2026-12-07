@@ -51,6 +51,7 @@ export function mount(el: HTMLElement, options: MountOptions = {}): Controller {
     compactControls: display.compactControls,
     toolbarPlacement: display.toolbarPlacement,
     fullscreen: display.fullscreen,
+    fullInterface: display.fullInterface,
     stationPopup: display.stationPopup ?? chrome !== 'none',
     pixelRatioCap: display.pixelRatioCap,
     powerPreference: display.powerPreference,

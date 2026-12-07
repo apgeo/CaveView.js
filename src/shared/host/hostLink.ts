@@ -14,7 +14,7 @@ export type HostChrome = 'full' | 'compact' | 'none'
 export type StripControl =
   | 'stations' | 'stationLabels' | 'splays' | 'walls' | 'scraps' | 'entrances'
   | 'viewPlan' | 'viewNorth' | 'viewEast' | 'viewSouth' | 'viewWest'
-  | 'projection' | 'shading' | 'fullscreen'
+  | 'projection' | 'shading' | 'fullscreen' | 'fullInterface'
 
 /** The look an instance is drawn in: the dark or the light one, with colours of the host's own. */
 export interface HostTheme {
@@ -35,6 +35,8 @@ export interface HostSettings {
   toolbarPlacement: 'top' | 'bottom'
   /** What the fullscreen controls do: the instance's element fills the screen, the host is asked, or nothing. */
   fullscreen: 'self' | 'host' | 'off'
+  /** Whether the compact strip offers to open the whole interface elsewhere: 'host' asks the host to, 'off' offers nothing. */
+  fullInterface: 'host' | 'off'
   /** Whether a click on a station also opens the instance's own station card. */
   stationPopup: boolean
   /** Read once, when a drawing surface is made. */
@@ -51,6 +53,7 @@ export function hostSettings(given: Pick<HostSettings, 'chrome' | 'language' | '
     compactControls: null,
     toolbarPlacement: 'top',
     fullscreen: 'self',
+    fullInterface: 'off',
     stationPopup: given.chrome !== 'none',
     pixelRatioCap: 1.5,
     powerPreference: 'default',
@@ -178,6 +181,8 @@ export interface HostReports {
   options(options: ViewerOptions): void
   /** The instance's element went into the whole screen or came out, or (`requested`) its control asked the host to. */
   fullscreen(on: boolean, requested?: boolean): void
+  /** The reader asked, with the compact strip's control, for the whole interface in a window of the host's. */
+  fullInterface(): void
 }
 
 /**

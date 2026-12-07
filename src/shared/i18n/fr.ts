@@ -18,6 +18,7 @@ export const fr = {
     shading: "Coloration",
     fullscreen: "Plein écran",
     exitFullscreen: "Quitter le plein écran",
+    fullInterface: "Ouvrir la visionneuse complète",
     shading_single: "Une seule couleur",
     shading_height: "Selon l'altitude",
     shading_depth: "Selon la profondeur sous la surface",

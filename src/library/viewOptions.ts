@@ -156,7 +156,7 @@ export function sameTheme(a: HostTheme, b: HostTheme): boolean {
 
 export const COMPACT_CONTROLS: readonly CompactControl[] = [
   'stations', 'stationLabels', 'splays', 'walls', 'scraps', 'entrances',
-  'viewPlan', 'viewNorth', 'viewEast', 'viewSouth', 'viewWest', 'projection', 'shading', 'fullscreen',
+  'viewPlan', 'viewNorth', 'viewEast', 'viewSouth', 'viewWest', 'projection', 'shading', 'fullscreen', 'fullInterface',
 ]
 
 export function readCompactControls(list: unknown): readonly StripControl[] | null {
@@ -186,6 +186,7 @@ export function readDisplayOptions(options: MountOptions) {
     powerPreference: oneOf('powerPreference', options.powerPreference, ['default', 'high-performance', 'low-power'] as const, 'default'),
     toolbarPlacement: oneOf('toolbarPlacement', options.toolbarPlacement, ['top', 'bottom'] as const, 'top'),
     fullscreen: oneOf('fullscreen', options.fullscreen, ['self', 'host', 'off'] as const, 'self'),
+    fullInterface: oneOf('fullInterface', options.fullInterface, ['host', 'off'] as const, 'off'),
     stationPopup: options.stationPopup,
     compactControls: readCompactControls(options.compactControls),
     theme: readTheme(options.theme ?? 'dark'),

@@ -18,6 +18,7 @@ export const sk = {
     shading: "Zafarbenie",
     fullscreen: "Celá obrazovka",
     exitFullscreen: "Ukončiť celú obrazovku",
+    fullInterface: "Otvoriť úplný prehliadač",
     shading_single: "Jednou farbou",
     shading_height: "Podľa výšky",
     shading_depth: "Podľa hĺbky pod povrchom",

@@ -67,7 +67,7 @@ function setUp(settings: Partial<HostSettings> = {}) {
   })
   const controller = createController({ link, element: document.createElement('div'), drawing: true, version: '1', teardown: () => {} })
   const events: { type: string; event: unknown }[] = []
-  for (const type of ['progress', 'closed', 'drawn', 'leg', 'entrance', 'view', 'options', 'fullscreen', 'error', 'loaded'] as const) {
+  for (const type of ['progress', 'closed', 'drawn', 'leg', 'entrance', 'view', 'options', 'fullscreen', 'fullInterface', 'error', 'loaded'] as const) {
     controller.on(type, event => events.push({ type, event }))
   }
   /** Opens a model and has the instance show it. */
@@ -413,5 +413,48 @@ describe('fullscreen', () => {
     link.reports.fullscreen?.(false)
     await controller.setFullscreen(true)
     expect(asked()).toEqual([{ on: true, requested: true }, { on: true, requested: true }, { on: false }, { on: true, requested: true }])
+  })
+})
+
+describe('fullInterface', () => {
+  const asked = (events: { type: string; event: unknown }[]) => events.filter(e => e.type === 'fullInterface').map(e => e.event)
+
+  it('the strip\'s control raises one event with the pose, the mark and the options, and no view', async () => {
+    const { link, controller, instance, events, show, setModel } = setUp({ chrome: 'compact', fullInterface: 'host' })
+    link.attach(instance)
+    vi.runAllTimers()
+    await show()
+    controller.setOptions({ splays: true, shading: 'height' })
+    expect(controller.markStation('a.b.2')).toBe(true)
+    const before = events.length
+    link.reports.fullInterface?.()
+    const sent = asked(events)
+    expect(sent).toEqual([{
+      // The scene's pose in the file's coordinates, as getCamera answers it.
+      camera: controller.getCamera(),
+      mark: 'a.b.2',
+      options: controller.getOptions(),
+      shading: 'height',
+    }])
+    expect((sent[0] as { camera: { target: unknown } }).camera.target).toEqual({ x: 100, y: 200, z: 300 })
+    expect(events.slice(before).map(e => e.type)).toEqual(['fullInterface'])
+    // A focus marks too; clearMark and a new model take the mark away.
+    await Promise.race([controller.focusStation('a.c.1', { animate: false }).catch(() => {}), flush()])
+    link.reports.fullInterface?.()
+    expect((asked(events)[1] as { mark: string }).mark).toBe('a.c.1')
+    controller.clearMark()
+    link.reports.fullInterface?.()
+    expect((asked(events)[2] as { mark: string | null }).mark).toBeNull()
+    controller.markStation('a.0')
+    setModel({ openId: 9, name: 'n.lox', format: '.lox', cave: { ...cave } as ParsedCave })
+    link.reports.fullInterface?.()
+    expect((asked(events)[3] as { mark: string | null }).mark).toBeNull()
+  })
+
+  it('with no model says so with no camera and no mark, and keeps the options', () => {
+    const { link, controller, instance, events } = setUp({ chrome: 'compact', fullInterface: 'host' })
+    link.attach(instance)
+    link.reports.fullInterface?.()
+    expect(asked(events)).toEqual([{ camera: null, mark: null, options: controller.getOptions(), shading: 'single' }])
   })
 })

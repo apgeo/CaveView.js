@@ -18,6 +18,7 @@ export const de = {
     shading: "Einfärbung",
     fullscreen: "Vollbild",
     exitFullscreen: "Vollbild verlassen",
+    fullInterface: "Vollständigen Betrachter öffnen",
     shading_single: "Eine Farbe",
     shading_height: "Nach Höhe",
     shading_depth: "Nach Tiefe unter der Oberfläche",
