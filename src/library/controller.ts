@@ -40,6 +40,7 @@ export const CAPABILITIES: readonly string[] = fixed([
   'open', 'chrome.full', 'chrome.none', 'language', 'stationPick',
   'chrome.compact', 'close', 'progress', 'drawn', 'options', 'theme', 'views', 'camera', 'fullscreen',
   'surveyTree', 'stationList', 'resolveRef', 'focus', 'mark', 'sections', 'legPick', 'entrancePick', 'fullInterface',
+  'fullControls',
 ])
 
 export const LANGUAGES: readonly Language[] = fixed(Object.keys(languages) as Language[])

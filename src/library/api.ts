@@ -91,6 +91,7 @@ export interface MountOptions {
    * is offered; false takes its controls out of the toolbar, the side panel and their menus. A key
    * that is no group, or a value that is not true or false, fails `mount` with `invalid_argument`.
    * Read at every chrome level and acted on in 'full' only, so it holds after `setChrome('full')`.
+   * A build that takes it lists the capability `fullControls`.
    */
   fullControls?: FullControls
   /**

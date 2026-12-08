@@ -47,6 +47,7 @@ describe('ready', () => {
       'open', 'chrome.full', 'chrome.none', 'language', 'stationPick',
       'chrome.compact', 'close', 'progress', 'drawn', 'options', 'theme', 'views', 'camera', 'fullscreen',
       'surveyTree', 'stationList', 'resolveRef', 'focus', 'mark', 'sections', 'legPick', 'entrancePick', 'fullInterface',
+      'fullControls',
     ])
     expect(info.shadings).toEqual(['single', 'height', 'depth', 'survey', 'length', 'inclination'])
     expect(info.options).toEqual([
