@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import {
   box, call, canvas, destroyViewer, eventKinds, events, kept, later, leftBehind, mountViewer, NOTHING_LEFT, openControllerPage,
   openModel, shadowContent, showModel, waitForDrawing, waitForStillBox, whenReady, type Failure, type ReadyInfo,
@@ -104,6 +104,7 @@ test.describe('whenReady, getCapabilities and the ready event', () => {
       'open', 'chrome.full', 'chrome.none', 'language', 'stationPick',
       'chrome.compact', 'close', 'progress', 'drawn', 'options', 'theme', 'views', 'camera', 'fullscreen',
       'surveyTree', 'stationList', 'resolveRef', 'focus', 'mark', 'sections', 'legPick', 'entrancePick', 'fullInterface',
+      'fullControls',
     ])
     expect(info.shadings).toEqual(['single', 'height', 'depth', 'survey', 'length', 'inclination'])
     expect(info.options).toEqual([
@@ -1951,5 +1952,92 @@ test.describe('the station event with the station squares hidden', () => {
     expect(pick.qualifiedName ?? pick.name).toBe(other!.name)
     // None of the clicks moved the model.
     expect((await events(page, 'box-a', 'view')).length).toBe(viewsAfterClick)
+  })
+})
+
+test.describe('the full interface\'s controls a host leaves out', () => {
+  // A host on a page that hands a download or a file chooser to no one (a phone's web view) leaves
+  // out the controls that need one, and a host that sets the language leaves out the buttons that
+  // change it. Each group is found wherever the full interface shows it: the quick tools, their
+  // menu, and the side panel's sections.
+  const EVERYTHING = { export: [true, true, true], surfaceImage: [true, true, true, true], languages: [true, true] }
+
+  async function shown(page: Page, id: string) {
+    const viewer = box(page, id)
+    const tools = viewer.getByRole('group', { name: 'Quick tools' })
+    await expect(tools).toBeVisible()
+    const rail = viewer.getByRole('navigation', { name: 'Control categories' })
+    // Opens a category of the side panel; what lies in its folded parts is counted too.
+    const section = async (name: string) => {
+      await rail.getByRole('button', { name }).click()
+      const region = viewer.getByRole('region', { name })
+      await expect(region).toBeVisible()
+      return region
+    }
+    const has = async (locator: Locator) => (await locator.count()) > 0
+    const hidden = { includeHidden: true, exact: true }
+    const quick = {
+      screenshot: await has(tools.getByRole('button', { name: 'Export PNG screenshot', exact: true })),
+      image: await has(tools.getByRole('button', { name: 'Add image to surface', exact: true })),
+      imageMenu: await has(tools.getByRole('button', { name: 'Image from file', ...hidden })),
+      languages: await has(tools.getByRole('button', { name: 'RO', exact: true })),
+    }
+    const project = await section('Files & projects')
+    const projectShown = {
+      screenshot: await has(project.getByRole('button', { name: 'Export PNG screenshot', ...hidden })),
+      recording: await has(project.getByRole('button', { name: 'Record Presentation', ...hidden })),
+    }
+    const surface = await section('Surface & Terrain')
+    const surfaceShown = {
+      tiff: await has(surface.getByRole('button', { name: 'Select .tif', ...hidden })),
+      // The host gives no file controls of the model's own, so every file chooser is the surface's.
+      chooser: await has(viewer.locator('input[type="file"]')),
+    }
+    const system = await section('Settings & help')
+    const languages = await has(system.getByRole('group', { name: 'Language', ...hidden }))
+    return {
+      export: [quick.screenshot, projectShown.screenshot, projectShown.recording],
+      surfaceImage: [quick.image, quick.imageMenu, surfaceShown.tiff, surfaceShown.chooser],
+      languages: [quick.languages, languages],
+    }
+  }
+
+  test('each control is there by default, and each group a host sets false is gone from the whole interface', async ({ page }) => {
+    test.setTimeout(600_000)
+    await openControllerPage(page)
+    // One element wide enough for the side panel's rail (a narrower one folds it into a menu).
+    const cases: [Record<string, boolean> | undefined, typeof EVERYTHING][] = [
+      [undefined, EVERYTHING],
+      // Every group named true is the same as saying nothing.
+      [{ export: true, surfaceImage: true, languages: true }, EVERYTHING],
+      ...(['export', 'surfaceImage', 'languages'] as const).map(group =>
+        [{ [group]: false }, { ...EVERYTHING, [group]: EVERYTHING[group].map(() => false) }] as [Record<string, boolean>, typeof EVERYTHING]),
+    ]
+    for (const [fullControls, expected] of cases) {
+      expect(await mountViewer(page, 'box-a', fullControls ? { chrome: 'full', fullControls } : { chrome: 'full' })).toBeNull()
+      await showModel(page, 'box-a', SIMPLE)
+      expect(await shown(page, 'box-a'), JSON.stringify(fullControls)).toEqual(expected)
+      await destroyViewer(page, 'box-a')
+    }
+  })
+
+  test('the option is taken at every level and holds when the host switches to the full interface later', async ({ page }) => {
+    test.setTimeout(300_000)
+    await openControllerPage(page)
+    expect(await mountViewer(page, 'box-a', { chrome: 'compact', fullControls: { export: false, languages: false } })).toBeNull()
+    expect(await mountViewer(page, 'box-b', { chrome: 'none', fullControls: { surfaceImage: false } })).toBeNull()
+    await showModel(page, 'box-a', SIMPLE)
+    expect(await call(page, 'box-a', 'setChrome', 'full')).toMatchObject({ failed: false })
+    expect(await shown(page, 'box-a')).toEqual({ ...EVERYTHING, export: [false, false, false], languages: [false, false] })
+  })
+
+  test('a key that is no group, or a value that is not true or false, refuses the mount; a viewer says it takes the option', async ({ page }) => {
+    await openControllerPage(page)
+    expect(await mountViewer(page, 'box-a', { chrome: 'full' })).toBeNull()
+    expect((await whenReady(page, 'box-a')).failed).toBe(false)
+    expect(value<{ capabilities: string[] }>(await call(page, 'box-a', 'getCapabilities')).capabilities).toContain('fullControls')
+    for (const fullControls of [{ export: 'no' }, { languages: 0 }, { surfaceImage: null }, { recording: false }, true, null, ['export']]) {
+      expect(await mountViewer(page, 'box-auto', { chrome: 'full', fullControls }), JSON.stringify(fullControls)).toMatchObject({ code: 'invalid_argument' })
+    }
   })
 })
