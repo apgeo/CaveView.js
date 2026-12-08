@@ -15,7 +15,7 @@ type Bindings = Pick<NavigationBindings,
   't' | 'cave' | 'opts' | 'setOpts' | 'toggleOpt' | 'setActiveViewPreset' |
   'activeViewPreset' | 'handleExportScreenshot' | 'toggleFullscreen' |
   'measurementMode' | 'cycleMeasurementMode' | 'textureFileInputRef' | 'calibFileInputRef' |
-  'profilePicking' | 'startProfilePick' | 'setProfileClipping' | 'lang' | 'setLang'>
+  'profilePicking' | 'startProfilePick' | 'setProfileClipping' | 'lang' | 'setLang' | 'fullControls'>
 
 function Tool({ label, icon: Icon, action, active, disabled, badge, reveal }: {
   label: string; icon: LucideIcon; action: () => void; active?: boolean; disabled?: boolean; badge?: string
@@ -101,7 +101,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
     <div className="viewer-tool-group">
       {onOpen && <Tool icon={FolderOpen} label={t('navigation.openFile')} action={onOpen} />}
       <Tool icon={RotateCw} label={t('toolbar.reload')} action={onReload} disabled={!canReload} />
-      <Tool icon={Camera} label={t('navigation.screenshot')} action={b.handleExportScreenshot} />
+      {b.fullControls.export && <Tool icon={Camera} label={t('navigation.screenshot')} action={b.handleExportScreenshot} />}
     </div>
     <div className="viewer-tool-group">
       <Tool icon={Orbit} label={t('navigation.rotation')} active={opts.autoRotate} action={() => toggleOpt('autoRotate')} reveal={['view', 'rotation']} />
@@ -128,8 +128,9 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
       <Tool icon={Layers} label={t('toolbar.walls')} active={wallsActive} action={toggleWalls} reveal={['cave', 'walls']} />
       <Tool icon={Mountain} label={t('toolbar.surface')} active={surfaceActive} disabled={!cave.hasSurface && opts.engine !== 'v2'}
         action={toggleSurface} reveal={['surface', 'surface']} />
-      <Tool icon={ImagePlus} label={t('toolbar.image')} disabled={!cave.hasSurface}
-        action={() => openSurfaceMenu()} reveal={['surface', 'surface']} />
+      {/* Every choice of its menu opens a file chooser, or asks a map service a hosted viewer does not ask. */}
+      {b.fullControls.surfaceImage && <Tool icon={ImagePlus} label={t('toolbar.image')} disabled={!cave.hasSurface}
+        action={() => openSurfaceMenu()} reveal={['surface', 'surface']} />}
     </div>
     <div className="viewer-tool-group">
       <Tool icon={Ruler} label={`${t('navigation.measurement')}: ${t(`navigation.${b.measurementMode === 'polygon' ? 'area' : b.measurementMode}`)}`}
@@ -138,7 +139,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
         action={() => opts.showProfileClipping ? b.setProfileClipping(false) : b.startProfilePick()} reveal={['analysis', 'profile']} />
       {b.toggleFullscreen && <Tool icon={Maximize} label={t('navigation.fullscreen')} action={b.toggleFullscreen} />}
     </div>
-    <div className="viewer-tool-group viewer-language-bar" style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '3px', paddingLeft: '8px' }}>
+    {b.fullControls.languages && <div className="viewer-tool-group viewer-language-bar" style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '3px', paddingLeft: '8px' }}>
       {(['sk', 'en', 'de', 'fr', 'ro'] as const).map(l => (
         <button
           key={l}
@@ -166,8 +167,8 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
           {l.toUpperCase()}
         </button>
       ))}
-    </div>
-    <dialog ref={surfaceMenu} className="viewer-surface-menu" aria-label={t('toolbar.image')} onClick={e => {
+    </div>}
+    {b.fullControls.surfaceImage && <dialog ref={surfaceMenu} className="viewer-surface-menu" aria-label={t('toolbar.image')} onClick={e => {
       if (e.target === e.currentTarget) surfaceMenu.current?.close()
     }} onKeyDown={e => {
       // A modal window closes on Escape by itself; one opened as an ordinary window does not.
@@ -182,6 +183,6 @@ export const ViewerToolbar = memo(function ViewerToolbar({ bindings: b, onOpen, 
         <button type="button" onClick={event => { const from = event.currentTarget; chooseImage(() => revealInSidebar(from, 'surface', 'dmr5')) }}>🏔️ {t('terrain.dmr5Title')}</button>
       </>}
       <button type="button" onClick={() => surfaceMenu.current?.close()}>{t('ui.close')}</button>
-    </dialog>
+    </dialog>}
   </div>
 })

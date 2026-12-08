@@ -1,4 +1,4 @@
-import type { HostTheme, StripControl } from '@shared/host/hostLink'
+import { ALL_FULL_CONTROLS, type FullControlGroups, type HostTheme, type StripControl } from '@shared/host/hostLink'
 import type { LegShading, ViewerOptions } from '@shared/types'
 import { legShadingOf } from '@shared/utils/legShading'
 export { themeColours } from '@shared/host/theme'
@@ -171,6 +171,22 @@ export function readCompactControls(list: unknown): readonly StripControl[] | nu
   return Object.freeze([...(list as StripControl[])])
 }
 
+const FULL_CONTROL_GROUPS = ['export', 'surfaceImage', 'languages'] as const
+
+/** The groups of the full interface's controls a host offers: each left out or true is offered. */
+export function readFullControls(given: unknown): FullControlGroups {
+  if (given === undefined) return ALL_FULL_CONTROLS
+  if (given === null || typeof given !== 'object' || Array.isArray(given)) fail('fullControls is an object of true or false values')
+  const out = { ...ALL_FULL_CONTROLS }
+  for (const [key, value] of Object.entries(given as Record<string, unknown>)) {
+    if (!(FULL_CONTROL_GROUPS as readonly string[]).includes(key)) fail(`fullControls has no group '${key}'`)
+    if (value === undefined) continue
+    if (typeof value !== 'boolean') fail(`fullControls.${key} is true or false`)
+    out[key as typeof FULL_CONTROL_GROUPS[number]] = value
+  }
+  return Object.freeze(out)
+}
+
 /** The display options of `mount`, checked; what is left out takes its default. */
 export function readDisplayOptions(options: MountOptions) {
   const oneOf = <T extends string>(key: string, value: unknown, allowed: readonly T[], fallback: T): T => {
@@ -189,6 +205,7 @@ export function readDisplayOptions(options: MountOptions) {
     fullInterface: oneOf('fullInterface', options.fullInterface, ['host', 'off'] as const, 'off'),
     stationPopup: options.stationPopup,
     compactControls: readCompactControls(options.compactControls),
+    fullControls: readFullControls(options.fullControls),
     theme: readTheme(options.theme ?? 'dark'),
   }
 }

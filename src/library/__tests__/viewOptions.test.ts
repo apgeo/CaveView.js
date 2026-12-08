@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ViewerOptions } from '@shared/types'
 import { ControllerError } from '../api'
 import {
-  changedOptions, fromViewOptions, HONOURED, readCompactControls, readDisplayOptions, readTheme, readViewOptions, themeColours, toViewOptions,
+  changedOptions, fromViewOptions, HONOURED, readCompactControls, readDisplayOptions, readFullControls, readTheme, readViewOptions, themeColours, toViewOptions,
 } from '../viewOptions'
 
 const viewer = (change: Partial<ViewerOptions> = {}) => ({
@@ -73,7 +73,7 @@ describe('the display options of mount', () => {
   it('take their defaults, and refuse what is not one of their values', () => {
     expect(readDisplayOptions({})).toEqual({
       pixelRatioCap: 1.5, powerPreference: 'default', toolbarPlacement: 'top', fullscreen: 'self', fullInterface: 'off', stationPopup: undefined,
-      compactControls: null, theme: { base: 'dark', colors: {} },
+      compactControls: null, fullControls: { export: true, surfaceImage: true, languages: true }, theme: { base: 'dark', colors: {} },
     })
     for (const bad of [{ pixelRatioCap: 0.2 }, { pixelRatioCap: '2' }, { powerPreference: 'max' }, { toolbarPlacement: 'left' },
       { fullscreen: 'yes' }, { fullInterface: 'self' }, { fullInterface: true }, { stationPopup: 1 }, { compactControls: ['viewPlan', 'viewPlan'] }, { compactControls: ['zoom'] }, { compactControls: 'viewPlan' }]) {
@@ -82,5 +82,33 @@ describe('the display options of mount', () => {
     expect(readCompactControls(['viewPlan', 'shading'])).toEqual(['viewPlan', 'shading'])
     expect(readDisplayOptions({ fullInterface: 'host' }).fullInterface).toBe('host')
     expect(readCompactControls(['fullInterface', 'fullscreen'])).toEqual(['fullInterface', 'fullscreen'])
+  })
+})
+
+describe('the full interface\'s controls a host leaves out', () => {
+  it('are all offered when the host says nothing, and each one it names false is left out', () => {
+    const all = { export: true, surfaceImage: true, languages: true }
+    expect(readFullControls(undefined)).toEqual(all)
+    expect(readFullControls({})).toEqual(all)
+    expect(readFullControls({ export: false })).toEqual({ ...all, export: false })
+    expect(readFullControls({ surfaceImage: false, languages: false })).toEqual({ export: true, surfaceImage: false, languages: false })
+    expect(readFullControls({ export: true, surfaceImage: undefined })).toEqual(all)
+    expect(readDisplayOptions({ fullControls: { languages: false } }).fullControls).toEqual({ ...all, languages: false })
+  })
+
+  it('refuse a key that is no group and a value that is not true or false', () => {
+    for (const bad of [null, true, 'export', ['export'], { exports: false }, { recording: false }, { export: 'no' }, { languages: 0 },
+      { surfaceImage: null }]) {
+      expect(code(() => readFullControls(bad)), JSON.stringify(bad)).toBe('invalid_argument')
+      expect(code(() => readDisplayOptions({ fullControls: bad } as never)), JSON.stringify(bad)).toBe('invalid_argument')
+    }
+  })
+
+  it('are a copy the host cannot change afterwards', () => {
+    const given = { export: false }
+    const read = readFullControls(given)
+    given.export = true
+    expect(read.export).toBe(false)
+    expect(Object.isFrozen(read)).toBe(true)
   })
 })

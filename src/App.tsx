@@ -1,6 +1,6 @@
 import { NavigationSidebar } from '@shared/components/NavigationSidebar/NavigationSidebar';
 import { activeRecorders, drawingSurfaces, inFullscreen, instanceElement, type HandedModel, instanceEvents, instanceRoot, instanceSize, isInShadowRoot, isTyping, keyboardEvents, requestView, SET_VIEW_EVENT, type SetViewDetail } from '@shared/utils/instanceRoot'
-import { LoadFailure, type HostLink, type HostSettings, type ShownModel } from '@shared/host/hostLink'
+import { ALL_FULL_CONTROLS, LoadFailure, type HostLink, type HostSettings, type ShownModel } from '@shared/host/hostLink'
 import { describeLeg, describeModel, describeStation, modelLayers } from '@shared/host/modelReport'
 import { themeColours } from '@shared/host/theme'
 import { sectionMask } from '@shared/utils/sectionMask'
@@ -943,6 +943,8 @@ export default function App({ mounted }: AppProps = {}) {
   // Whether a click on a station opens the station card.
   const stationPopup = hostSettings ? hostSettings.stationPopup : true
   const fullscreenMode = hostSettings?.fullscreen ?? 'self'
+  // The groups of the full interface's controls a host leaves out where its page cannot serve them.
+  const fullControls = hostSettings?.fullControls ?? ALL_FULL_CONTROLS
   // The application's own ways of opening a model, and of closing the one on screen.
   const fileControls = hostSettings ? hostSettings.fileControls : true
   // The screen a model is chosen on. A driven instance without file controls waits for its model
@@ -3695,6 +3697,7 @@ export default function App({ mounted }: AppProps = {}) {
     activeAnomalyId,
     selectedSegmentProfile,
     toggleFullscreen: fullscreenMode === 'off' ? undefined : toggleFullscreen,
+    fullControls,
     applyTheme,
     currentTheme,
     setLang,
@@ -4200,7 +4203,7 @@ export default function App({ mounted }: AppProps = {}) {
               >
                 {t('ui.close')}
               </button>
-              <button
+              {fullControls.export && <button
                 className="share-copy-btn"
                 style={{ flex: 0 }}
                 onClick={() => {
@@ -4213,7 +4216,7 @@ export default function App({ mounted }: AppProps = {}) {
                 }}
               >
                 {t('planMap.savePng')}
-              </button>
+              </button>}
             </div>
           </div>
         </div>

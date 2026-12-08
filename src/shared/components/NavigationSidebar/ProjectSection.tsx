@@ -6,8 +6,11 @@ import { isHosted } from '@shared/utils/hosted';
 import { activeRecorders, instanceRoot } from '@shared/utils/instanceRoot';
 import { tellReader } from '@shared/utils/pageDialogs';
 
-export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings, 't' | 'lang' | 'isPlyLidar' | 'loadedFile' | 'cave' | 'handleExportScreenshot' | 'isEmbedMode' | 'fileControls' | 'sampleModels' | 'openShareDialog' | 'opts' | 'toggleOpt' | 'setOpts' | 'isRecording' | 'setIsRecording' | 'handleFile' | 'loadFromUrl' | 'handleReset' | 'downloadableTexture' | 'downloadGeneratedTexture' | 'lastDownloadedDmr' | 'handleSaveDmrFiles'> }) {
-  const { t, lang, isPlyLidar, loadedFile, cave, handleExportScreenshot, isEmbedMode, fileControls, sampleModels, openShareDialog, opts, toggleOpt, setOpts, isRecording, setIsRecording, handleFile, loadFromUrl, handleReset, downloadableTexture, downloadGeneratedTexture, lastDownloadedDmr, handleSaveDmrFiles } = bindings
+export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings, 't' | 'lang' | 'isPlyLidar' | 'loadedFile' | 'cave' | 'handleExportScreenshot' | 'isEmbedMode' | 'fileControls' | 'sampleModels' | 'openShareDialog' | 'opts' | 'toggleOpt' | 'setOpts' | 'isRecording' | 'setIsRecording' | 'handleFile' | 'loadFromUrl' | 'handleReset' | 'downloadableTexture' | 'downloadGeneratedTexture' | 'lastDownloadedDmr' | 'handleSaveDmrFiles' | 'fullControls'> }) {
+  const { t, lang, isPlyLidar, loadedFile, cave, handleExportScreenshot, isEmbedMode, fileControls, sampleModels, openShareDialog, opts, toggleOpt, setOpts, isRecording, setIsRecording, handleFile, loadFromUrl, handleReset, downloadableTexture, downloadGeneratedTexture, lastDownloadedDmr, handleSaveDmrFiles, fullControls } = bindings
+  // A host whose page hands a download to no one leaves out everything that saves a file.
+  const exports = fullControls.export
+  const share = !isEmbedMode && !__LV_LIBRARY__ && !isHosted()
   return <>
 <div className="sidebar-dataset-banner">
                         <div className="sidebar-dataset-top">
@@ -59,10 +62,10 @@ export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings
         <button type="button" className="btn-back" onClick={() => loadFromUrl(`${import.meta.env.BASE_URL}test_model2.lox`, 'model2.lox')}>LOX · Model 2</button>
         <button type="button" className="btn-back" onClick={() => loadFromUrl(`${import.meta.env.BASE_URL}vetrna_dira.ply`, 'Vetrna_dira_merge.ply')}>PLY · Vetrná diera</button>
       </SidebarAccordion>}
-      <SidebarAccordion heading={<h3>{t('navigation.exports')}</h3>} detailsLabel={t('navigation.details')}>
+      {(exports || share) && <SidebarAccordion heading={<h3>{t('navigation.exports')}</h3>} detailsLabel={t('navigation.details')}>
         {/* A hosted viewer offers no share link: it would hand out the model's address, and its
             check sends a request to whatever address is typed. */}
-        {!isEmbedMode && !__LV_LIBRARY__ && !isHosted() && (
+        {share && (
                   <button
                     onClick={openShareDialog}
                     data-close-navigation
@@ -81,8 +84,8 @@ export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings
                     <span>{t('project.share')}</span>
                   </button>
                 )}
-        <button type="button" className="btn-back" onClick={handleExportScreenshot}>{t('navigation.screenshot')}</button>
-        {downloadableTexture && (
+        {exports && <button type="button" className="btn-back" onClick={handleExportScreenshot}>{t('navigation.screenshot')}</button>}
+        {exports && downloadableTexture && (
                 <button
                   onClick={downloadGeneratedTexture}
                   style={{
@@ -106,7 +109,7 @@ export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings
                   {t('project.texture')}
                 </button>
               )}
-              {lastDownloadedDmr && (
+              {exports && lastDownloadedDmr && (
                 <button
                   type="button"
                   onClick={handleSaveDmrFiles}
@@ -131,7 +134,8 @@ export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings
                   DMR 5.0
                 </button>
               )}
-        <SidebarAccordion heading={<div className="cad-card-header">
+        {/* The recording is saved as a download when it stops. */}
+        {exports && <SidebarAccordion heading={<div className="cad-card-header">
                         <div className="cad-card-title">
                           <span className="material-symbols-outlined" aria-hidden="true">videocam</span>
                           {t('project.presentation')}
@@ -208,7 +212,7 @@ export function ProjectSection({ bindings }: { bindings: Pick<NavigationBindings
                       </button>
                       {isRecording && <button type="button" className="btn-back" onClick={event => activeRecorders.get(instanceRoot(event.currentTarget))?.stop()}>STOP</button>}
 
-</SidebarAccordion>
-      </SidebarAccordion>
+</SidebarAccordion>}
+      </SidebarAccordion>}
   </>
 }

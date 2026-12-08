@@ -1,6 +1,7 @@
 import type React from 'react'
 import type { ParsedCave, ViewerOptions, ViewPreset } from '@shared/types';
 import type { Language } from '@shared/i18n';
+import type { FullControlGroups } from '@shared/host/hostLink';
 import type { TextureDownloadInspector } from '@shared/utils/XyzTileDownloader';
 import type { LidarEditMode } from '@shared/utils/lidarPointEditing';
 import type { LiDARAnomaly, ProfileResult } from '@shared/utils/speleoAnalysis';
@@ -75,6 +76,8 @@ export interface NavigationBindings {
   setActiveAnomalyId: React.Dispatch<React.SetStateAction<string | null>>
   activeAnomalyId: string | null
   selectedSegmentProfile: ProfileResult | null
+  /** The groups of controls offered: a host may leave out what its page cannot serve. */
+  fullControls: FullControlGroups
   /** Absent where the viewer may not fill the screen (a host that said so). */
   toggleFullscreen?: () => void
   applyTheme: (name: "classic" | "precision" | "light") => void

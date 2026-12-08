@@ -4,13 +4,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parsePlt } from '@v1/parsers/caveParser'
 import { getTranslation } from '@shared/i18n'
 import type { ViewerOptions, ViewPreset } from '@shared/types'
+import { ALL_FULL_CONTROLS, type FullControlGroups } from '@shared/host/hostLink'
 import { ViewerToolbar } from '../ViewerToolbar'
 
 afterEach(cleanup)
 
 const startProfilePick = vi.fn()
 
-function setup(gps = false) {
+function setup(gps = false, fullControls: FullControlGroups = ALL_FULL_CONTROLS) {
   const cave = parsePlt('M 0 0 0\nD 10 10 10 station')
   cave.hasSurface = true
   if (gps) cave.stationLabels[0].gps = { lat: 48, lon: 20 }
@@ -30,7 +31,7 @@ function setup(gps = false) {
       handleExportScreenshot: vi.fn(), toggleFullscreen: vi.fn(), measurementMode: 'off', cycleMeasurementMode: vi.fn(),
       textureFileInputRef: useRef<HTMLInputElement>(null), calibFileInputRef: useRef<HTMLInputElement>(null),
       profilePicking: false, startProfilePick, setProfileClipping: vi.fn(),
-      lang: 'en', setLang: vi.fn(),
+      lang: 'en', setLang: vi.fn(), fullControls,
     }} />
   }
   render(<Harness />)
@@ -38,6 +39,25 @@ function setup(gps = false) {
 }
 
 describe('viewer quick actions', () => {
+  it('leaves out the screenshot, the surface image and the language buttons where a host says so, each alone', () => {
+    const present = () => ({
+      screenshot: screen.queryByRole('button', { name: 'Export PNG screenshot' }) !== null,
+      image: screen.queryByRole('button', { name: 'Add image to surface' }) !== null,
+      imageMenu: screen.queryByRole('button', { name: 'Image from file', hidden: true }) !== null,
+      languages: screen.queryByRole('button', { name: 'RO' }) !== null,
+    })
+    setup()
+    expect(present()).toEqual({ screenshot: true, image: true, imageMenu: true, languages: true })
+    cleanup()
+    setup(false, { ...ALL_FULL_CONTROLS, export: false })
+    expect(present()).toEqual({ screenshot: false, image: true, imageMenu: true, languages: true })
+    cleanup()
+    setup(false, { ...ALL_FULL_CONTROLS, surfaceImage: false })
+    expect(present()).toEqual({ screenshot: true, image: false, imageMenu: false, languages: true })
+    cleanup()
+    setup(false, { ...ALL_FULL_CONTROLS, languages: false })
+    expect(present()).toEqual({ screenshot: true, image: true, imageMenu: true, languages: false })
+  })
   it('offers the map image and the terrain download only in the standalone application', () => {
     setup()
     expect(screen.getByRole('button', { name: /· ZBGIS$/, hidden: true })).toBeInTheDocument()

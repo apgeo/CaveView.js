@@ -8,10 +8,12 @@ import { Dmr5DownloadPanel } from './Dmr5DownloadPanel';
 import { isHosted } from '@shared/utils/hosted';
 import { tellReader } from '@shared/utils/pageDialogs';
 
-export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings, 't' | 'cave' | 'lang' | 'opts' | 'setOpts' | 'toggleOpt' | 'contourLevels' | 'trackObjectUrl' | 'clearSurfaceTextureUrl' | 'textureDownloadInfo' | 'handleClearTileCache' | 'textureFileInputRef' | 'shiftTexture' | 'calibFileInputRef' | 'handleCalibFile' | 'handleTextureFile' | 'shiftCave' | 'tiffFileInputRef' | 'handleTiffFile' | 'tfwFileInputRef' | 'handleDownloadDmr5' | 'isDmrDownloading' | 'lastDownloadedDmr' | 'handleSaveDmrFiles'> }) {
+export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings, 't' | 'cave' | 'lang' | 'opts' | 'setOpts' | 'toggleOpt' | 'contourLevels' | 'trackObjectUrl' | 'clearSurfaceTextureUrl' | 'textureDownloadInfo' | 'handleClearTileCache' | 'textureFileInputRef' | 'shiftTexture' | 'calibFileInputRef' | 'handleCalibFile' | 'handleTextureFile' | 'shiftCave' | 'tiffFileInputRef' | 'handleTiffFile' | 'tfwFileInputRef' | 'handleDownloadDmr5' | 'isDmrDownloading' | 'lastDownloadedDmr' | 'handleSaveDmrFiles' | 'fullControls'> }) {
   // A hosted viewer requests nothing from map services: no downloaded textures, terrain or Mapbox.
   const hosted = __LV_LIBRARY__ || isHosted()
-  const { t, cave, lang, opts, setOpts, toggleOpt, contourLevels, trackObjectUrl, clearSurfaceTextureUrl, textureDownloadInfo, handleClearTileCache, textureFileInputRef, shiftTexture, calibFileInputRef, handleCalibFile, handleTextureFile, shiftCave, tiffFileInputRef, handleTiffFile, tfwFileInputRef, handleDownloadDmr5, isDmrDownloading, lastDownloadedDmr, handleSaveDmrFiles } = bindings
+  const { t, cave, lang, opts, setOpts, toggleOpt, contourLevels, trackObjectUrl, clearSurfaceTextureUrl, textureDownloadInfo, handleClearTileCache, textureFileInputRef, shiftTexture, calibFileInputRef, handleCalibFile, handleTextureFile, shiftCave, tiffFileInputRef, handleTiffFile, tfwFileInputRef, handleDownloadDmr5, isDmrDownloading, lastDownloadedDmr, handleSaveDmrFiles, fullControls } = bindings
+  // A host whose page hands a file chooser to no one leaves out every control that opens one.
+  const chooseFiles = fullControls.surfaceImage
   return <>
       <SidebarAccordion navTarget="surface" infoTopic="surface" lang={lang} heading={<div className="cad-card-header">
                         <div className="cad-card-title">
@@ -102,7 +104,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                               {t('terrain.texture')}
                             </label>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              <button
+                              {chooseFiles && <button
                                 onClick={() => {
                                   const inp = document.createElement('input');
                                   inp.type = 'file';
@@ -128,7 +130,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                                 className="btn-mini"
                               >
                                 {t('surfacePanel.upload')}
-                              </button>
+                              </button>}
                               {opts.surfaceTextureUrl && (
                                 <button
                                   onClick={() => setOpts(p => {
@@ -248,14 +250,14 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
 
                                 {opts.surfaceTextureSource === 'custom' && (
                                   <div style={{ display: 'flex', gap: '4px' }}>
-                                    <button
+                                    {chooseFiles && <button
                                       onClick={() => textureFileInputRef.current?.click()}
                                       className="btn-mini"
                                       style={{ flex: 1 }}
                                     >
                                       <span className="material-symbols-outlined" style={{ fontSize: '12px' }} aria-hidden="true">upload</span>
                                       <span>{t('surfacePanel.uploadImage')}</span>
-                                    </button>
+                                    </button>}
                                     {opts.surfaceTextureUrl && (
                                       <button
                                         onClick={() => setOpts(p => {
@@ -293,12 +295,12 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                                   {t('surfacePanel.resetTextureOffset')}
                                 </button>
 
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                {chooseFiles && <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                   <span style={{ fontSize: '10px', color: 'var(--cv-text-muted)' }}>{t('surfacePanel.calibTxt')}</span>
                                   <button onClick={() => calibFileInputRef.current?.click()} className="btn-mini" style={{ color: '#fbbf24', borderColor: 'rgba(251,191,36,0.3)' }}>
                                     {t('surfacePanel.load')}
                                   </button>
-                                </div>
+                                </div>}
                                 {opts.surfaceTextureCalibration && (
                                   <div style={{ fontSize: '9px', color: '#10b981', marginTop: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                                     <span className="material-symbols-outlined" style={{ fontSize: '12px' }} aria-hidden="true">check_circle</span>
@@ -306,8 +308,10 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                                     <button onClick={() => setOpts(p => ({ ...p, surfaceTextureCalibration: null }))} style={{ marginLeft: 'auto', background: 'none', border: 'none', color: '#f87171', padding: 0, cursor: 'pointer' }}>✕</button>
                                   </div>
                                 )}
+                                {chooseFiles && <>
                                 <input type="file" ref={calibFileInputRef} onChange={handleCalibFile} accept=".txt" style={{ display: 'none' }} aria-label={t('surfacePanel.calibrationFile')} />
                                 <input type="file" ref={textureFileInputRef} onChange={handleTextureFile} accept="image/*" style={{ display: 'none' }} aria-label={t('surfacePanel.surfaceTexture')} />
+                                </>}
                               </div>
                             </div>
                           )}
@@ -440,7 +444,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                         </div>
                       )}
 
-</SidebarAccordion><SidebarAccordion infoTopic="surface" lang={lang} heading={<div className="cad-card-header">
+</SidebarAccordion>{chooseFiles && <SidebarAccordion infoTopic="surface" lang={lang} heading={<div className="cad-card-header">
                         <div className="cad-card-title">
                           <span className="material-symbols-outlined" aria-hidden="true">upload_file</span>
                           <span>{t('surfacePanel.addTiff')}</span>
@@ -480,7 +484,7 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                         />
                       </div>
 
-</SidebarAccordion>{!hosted && <SidebarAccordion navTarget="dmr5" infoTopic="dmr5" lang={lang} heading={<div className="cad-card-header">
+</SidebarAccordion>}{!hosted && <SidebarAccordion navTarget="dmr5" infoTopic="dmr5" lang={lang} heading={<div className="cad-card-header">
                         <div className="cad-card-title">
                           <span className="material-symbols-outlined" style={{ color: '#f59e0b' }} aria-hidden="true">cloud_download</span>
                           <span>{t('surfacePanel.downloadDmr5')}</span>

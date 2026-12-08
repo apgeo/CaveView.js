@@ -37,6 +37,8 @@ export interface HostSettings {
   fullscreen: 'self' | 'host' | 'off'
   /** Whether the compact strip offers to open the whole interface elsewhere: 'host' asks the host to, 'off' offers nothing. */
   fullInterface: 'host' | 'off'
+  /** Which groups of the full interface's controls are offered; one that is false is left out wherever it appears. */
+  fullControls: FullControlGroups
   /** Whether a click on a station also opens the instance's own station card. */
   stationPopup: boolean
   /** Read once, when a drawing surface is made. */
@@ -47,6 +49,18 @@ export interface HostSettings {
   initialOptions: Partial<ViewerOptions>
 }
 
+/** The groups of the full interface's controls a host may leave out. */
+export interface FullControlGroups {
+  /** What saves a file through a download. */
+  export: boolean
+  /** What opens a file chooser to add an image or a terrain file to the surface. */
+  surfaceImage: boolean
+  /** The buttons that change the interface language. */
+  languages: boolean
+}
+
+export const ALL_FULL_CONTROLS: FullControlGroups = Object.freeze({ export: true, surfaceImage: true, languages: true })
+
 /** The settings of an instance a host mounts, where it says nothing else. */
 export function hostSettings(given: Pick<HostSettings, 'chrome' | 'language' | 'fileControls' | 'preserveDrawingBuffer'> & Partial<HostSettings>): HostSettings {
   return {
@@ -54,6 +68,7 @@ export function hostSettings(given: Pick<HostSettings, 'chrome' | 'language' | '
     toolbarPlacement: 'top',
     fullscreen: 'self',
     fullInterface: 'off',
+    fullControls: ALL_FULL_CONTROLS,
     stationPopup: given.chrome !== 'none',
     pixelRatioCap: 1.5,
     powerPreference: 'default',
