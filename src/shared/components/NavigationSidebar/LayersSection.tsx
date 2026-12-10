@@ -1,15 +1,19 @@
 
 
+import { useId } from 'react';
 import type { NavigationBindings } from './types';
 import { SidebarAccordion } from './SidebarAccordion';
 import { ColorPicker, POINT_CLOUD_SHAPE_ICONS } from './controls';
 import { CheckCircle2 as CheckCircleIcon, Eraser as EraserIcon, MousePointer2 as MousePointerIcon, X as XIcon, Undo2 as UndoIcon, RotateCcw as RotateCcwIcon } from 'lucide-react';
 import { DEFAULT_POINT_CLOUD_SHAPE, POINT_CLOUD_SHAPE_OPTIONS } from '@v2/components/pointCloudShape';
+import { LEG_SHADINGS, legShadingOf } from '@shared/utils/legShading';
 
 export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
   const { t, opts, setOpts, toggleOpt, cave, splayCount, lang, appStatus, setAppStatus, isPlyLidar, lidarEditMode, setLidarEditMode, lidarEditBusy, lidarBrushSize, setLidarBrushSize, lidarKeepSelectionCount, applyLidarKeepSelection, clearLidarKeepSelection, undoLidarEdit, lidarUndoCaveRef, resetLidarEdits, lidarOriginalCaveRef, lidarEditRemovedCount, loadedFile } = bindings
   // LOX: legacy accurateScraps (e.g. from shared URL) renders the same wire overlay.
   const wireOn = opts.scrapsWireframe || (!isPlyLidar && opts.accurateScraps)
+  const shading = legShadingOf(opts)
+  const shadingLabel = useId()
   return <>
 <SidebarAccordion navTarget="survey" infoTopic="survey" lang={lang} heading={<div className="cad-card-header">
                     <div className="cad-card-title">
@@ -65,11 +69,18 @@ export function LayersSection({ bindings }: { bindings: NavigationBindings }) {
                       onClick={() => toggleOpt('showBoundingBox')} role="switch"
                       aria-checked={opts.showBoundingBox} aria-label={t('survey.bbox')} />
                   </div>
-                  <div className="toggle-row">
-                    <label className="toggle-label">{t('survey.altitude')}</label>
-                    <button type="button" className={`switch${opts.traverseAltitude ? ' on' : ''}`}
-                      onClick={() => toggleOpt('traverseAltitude')} role="switch"
-                      aria-checked={opts.traverseAltitude} aria-label={t('survey.altitude')} />
+                  <div className="nav-shading">
+                    <span className="toggle-label" id={shadingLabel}>{t('compact.shading')}</span>
+                    {/* The same colourings as the compact strip's menu, so that a reader who switches
+                        to this interface keeps the one they chose. */}
+                    <div className="nav-shading-choices" role="radiogroup" aria-labelledby={shadingLabel}>
+                      {LEG_SHADINGS.map(s => (
+                        <button type="button" key={s} role="radio" aria-checked={shading === s} className="nav-shading-choice"
+                          onClick={() => setOpts(p => ({ ...p, legShading: s, traverseAltitude: s === 'height' }))}>
+                          {t(`compact.shading_${s}`)}
+                        </button>
+                      ))}
+                    </div>
                   </div></>}>
 {opts.showGrid && <div className="toggle-row"><span>{t('survey.grid')}</span><ColorPicker t={t} value={opts.colorGrid} onChange={(c) => setOpts(p => ({ ...p, colorGrid: c }))} /></div>}
 

@@ -7,6 +7,9 @@ import { sampleDtmAt } from './stationAltitude'
 // height scale's colours to its high end: by height, by length, by inclination and by depth below
 // the surface; by survey gives each survey a colour of its own.
 
+/** The colourings a reader chooses among, in the order the compact strip and the side panel offer them. */
+export const LEG_SHADINGS: readonly LegShading[] = ['single', 'height', 'depth', 'survey', 'length', 'inclination']
+
 /** The colouring the legs are drawn with: one chosen among the colourings, or else the height switch's. */
 export function legShadingOf(options: Pick<ViewerOptions, 'legShading' | 'traverseAltitude'>): LegShading {
   return options.legShading ?? (options.traverseAltitude ? 'height' : 'single')
