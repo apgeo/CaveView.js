@@ -1591,7 +1591,8 @@ test.describe('the full viewer in a window of the host\'s', () => {
     await page.evaluate(() => { const b = document.getElementById('box-b')!; b.style.width = '200px'; b.style.height = '420px' })
     await mountViewer(page, 'box-b', { chrome: 'compact', fullInterface: 'host' })
     await showModel(page, 'box-b', SIMPLE)
-    expect(await labels(page, 'box-b')).toEqual(['Layers', 'Views', 'Orthographic projection', 'Colouring', 'About this viewer', 'Fullscreen', OPEN_FULL])
+    // Too narrow even for both menus: the About control gives way, the whole interface still says it.
+    expect(await labels(page, 'box-b')).toEqual(['Layers', 'Views', 'Orthographic projection', 'Colouring', 'Fullscreen', OPEN_FULL])
     // Seen without scrolling: inside the strip's visible part, and the strip inside the viewer.
     const seen = await box(page, 'box-b').getByRole('button', { name: OPEN_FULL }).evaluate(button => {
       const strip = button.closest('[role="toolbar"]')!.getBoundingClientRect()

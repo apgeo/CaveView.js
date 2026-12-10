@@ -78,7 +78,8 @@ function coarsePointer(): boolean {
 
 /**
  * What the strip shows: the host's controls one by one; or, chosen by the strip, every control as a
- * button of its own where the row fits, else the views in one menu, else the layers in another too.
+ * button of its own where the row fits, else the views in one menu, else the layers in another too, and
+ * where even that does not fit, without the About control.
  */
 export function stripItems(controls: readonly StripControl[] | null, available: (control: StripControl) => boolean, width: number, size: number): Item[] {
   if (controls) return controls.filter(available).map(control => ({ kind: 'control' as const, control }))
@@ -91,7 +92,11 @@ export function stripItems(controls: readonly StripControl[] | null, available: 
   const layerMenu: Item[] = layers.length > 0 ? [{ kind: 'menu', menu: 'layers', controls: [...layers] }] : []
   if (fits(layers.length + views.length + rest.length)) return [...single(layers), ...single(views), ...single(rest)]
   if (fits(layers.length + viewMenu.length + rest.length)) return [...single(layers), ...viewMenu, ...single(rest)]
-  return [...layerMenu, ...viewMenu, ...single(rest)]
+  if (fits(layerMenu.length + viewMenu.length + rest.length)) return [...layerMenu, ...viewMenu, ...single(rest)]
+  // Narrower still, as a phone's model window is: what the viewer is gives way before anything that
+  // works the model, since the whole interface says it too. A row that overflows its viewer puts the
+  // first control out of reach.
+  return [...layerMenu, ...viewMenu, ...single(rest.filter(control => control !== 'about'))]
 }
 
 function Button({ label, icon: Icon, pressed, onPress, size, haspopup, expanded, role, checked }: {

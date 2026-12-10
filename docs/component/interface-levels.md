@@ -52,7 +52,7 @@ for assistive technology, so the strip reads the same in any page language.
 | `viewNorth`, `viewEast`, `viewSouth`, `viewWest` | Elevation looking that way | always |
 | `projection` | Perspective / orthographic | always |
 | `shading` | A menu of the six colourings | always |
-| `about` | "About this viewer": a small panel with the name, version and release, and the build's details on a press (slx.10) | always |
+| `about` | "About this viewer": a small panel with the name, version and release, and the build's details on a press (slx.10); left out of the narrowest row (slx.11) | always where it fits |
 | `fullscreen` | The whole screen, on or off | `fullscreen` is not `'off'` |
 | `fullInterface` | "Open the full viewer" | `fullInterface: 'host'` |
 
@@ -67,9 +67,11 @@ folds by the viewer's width (not the window's), watching the element as it resiz
 
 1. every control as a button of its own, when the row fits;
 2. else the five views folded into one "views" menu;
-3. else the layers folded into a "layers" menu too.
+3. else the layers folded into a "layers" menu too;
+4. else that row without the About control (slx.11), which the full interface also offers — so a phone's
+   seven 44 px buttons, 336 px with the margins, do not push the layers menu out of a viewer narrower than that.
 
-Projection, colouring, About, fullscreen and "Open the full viewer" are never folded. A button is 32 px for a
+Projection, colouring, fullscreen and "Open the full viewer" are never folded. A button is 32 px for a
 mouse and 44 px on a coarse pointer (a touch screen). When even the most folded row is wider than the
 viewer, the row scrolls and shows its end, so fullscreen and "Open the full viewer" stay in view.
 
