@@ -1,3 +1,27 @@
+> **About this fork — LochViewer as an embeddable component**
+>
+> The branches named `modernized/*` in this repository turn [LochViewer](https://github.com/dankez/CaveView.js)
+> into a component that other software embeds: one `mount()` call puts the viewer inside any element of a page
+> (in a shadow root, no iframe), with a controller API, events, a capability list, three interface levels
+> (`full`, `compact`, `none`) switchable while a model is shown, and no request to any server but the page's own.
+>
+> **Why.** Several programs need the same modern 3D cave-survey viewer, each inside its own interface and under
+> its own rules about where survey data may go: **[SilexGIS](https://github.com/apgeo/silexgis)** (a web GIS for
+> cave and karst data, where it is the second 3D viewer beside CaveView.js), **[ThIDE](https://github.com/apgeo/ThIDE)**
+> (a desktop IDE for Therion), **[SpeleoLoc](https://github.com/apgeo/SpeleoLoc)** (a mobile cave-location app)
+> and other parts such as a WordPress plugin. Rather than each one framing the standalone application, they share
+> one library with one contract, built from this fork. The standalone application below keeps working unchanged,
+> the changes are kept in a pull-request shape so they can be offered upstream, and the MIT licence is kept.
+>
+> - **Documentation:** [docs/component/README.md](docs/component/README.md) — quick start, interface levels, and
+>   the technical documents.
+> - **What the fork adds, in detail:** [docs/component/FEATURES.md](docs/component/FEATURES.md) — every addition,
+>   which release brought it, where each program uses it, examples, and the relation to upstream.
+> - **Based on** upstream `main` at 2.5.15 (commit `96601a9f`, 2026-10-27); releases are named
+>   `v2.5.15-slx.N` — see [docs/component/versioning.md](docs/component/versioning.md).
+>
+> The upstream README follows.
+
 # LochViewer - Speleological Viewer (v2.4.15)
 
 [🇸🇰 Slovenská verzia nižšie / Slovak version below](#slovenská-verzia)
