@@ -104,8 +104,10 @@ test.describe('whenReady, getCapabilities and the ready event', () => {
       'open', 'chrome.full', 'chrome.none', 'language', 'stationPick',
       'chrome.compact', 'close', 'progress', 'drawn', 'options', 'theme', 'views', 'camera', 'fullscreen',
       'surveyTree', 'stationList', 'resolveRef', 'focus', 'mark', 'sections', 'legPick', 'entrancePick', 'fullInterface',
-      'fullControls',
+      'fullControls', 'build',
     ])
+    expect(info.build.release).toMatch(/^v\d+\.\d+\.\d+-slx\.\d+$/)
+    expect(info.build.upstream).toMatchObject({ name: 'LochViewer', repository: 'github.com/dankez/CaveView.js' })
     expect(info.shadings).toEqual(['single', 'height', 'depth', 'survey', 'length', 'inclination'])
     expect(info.options).toEqual([
       'legs', 'splays', 'surfaceLegs', 'stations', 'stationLabels', 'entrances', 'walls', 'scraps', 'box', 'grid', 'hud',
@@ -1381,7 +1383,7 @@ test.describe('the compact interface', () => {
     expect(labels).toEqual([
       'Stations', 'Station names', 'Splays', 'Passage walls from the survey', 'Drawn walls',
       'Plan', 'Elevation looking north', 'Elevation looking east', 'Elevation looking south', 'Elevation looking west',
-      'Orthographic projection', 'Colouring', 'Fullscreen',
+      'Orthographic projection', 'Colouring', 'About this viewer', 'Fullscreen',
     ])
     // Pictures with names as tooltips, no words on the strip itself.
     expect((await strip.innerText()).trim()).toBe('')
@@ -1427,13 +1429,14 @@ test.describe('the compact interface', () => {
     await showModel(page, 'box-a', SIMPLE)
     // At a phone's width, for a mouse, the views go into a menu and the layers stay single buttons.
     expect(await box(page, 'box-a').getByRole('toolbar').getByRole('button').evaluateAll(b => b.map(x => x.getAttribute('aria-label')))).toEqual([
-      'Stations', 'Station names', 'Splays', 'Passage walls from the survey', 'Drawn walls', 'Views', 'Orthographic projection', 'Colouring', 'Fullscreen',
+      'Stations', 'Station names', 'Splays', 'Passage walls from the survey', 'Drawn walls', 'Views', 'Orthographic projection', 'Colouring',
+      'About this viewer', 'Fullscreen',
     ])
     await page.evaluate(() => { document.getElementById('box-b')!.style.width = '300px'; document.getElementById('box-b')!.style.height = '640px' })
     await mountViewer(page, 'box-b', { chrome: 'compact' })
     await showModel(page, 'box-b', SIMPLE)
     const strip = box(page, 'box-b').getByRole('toolbar', { name: 'View controls' })
-    expect(await strip.getByRole('button').evaluateAll(b => b.map(x => x.getAttribute('aria-label')))).toEqual(['Layers', 'Views', 'Orthographic projection', 'Colouring', 'Fullscreen'])
+    expect(await strip.getByRole('button').evaluateAll(b => b.map(x => x.getAttribute('aria-label')))).toEqual(['Layers', 'Views', 'Orthographic projection', 'Colouring', 'About this viewer', 'Fullscreen'])
     const area = (await box(page, 'box-b').boundingBox())!
     const bar = (await strip.boundingBox())!
     expect(bar.x).toBeGreaterThanOrEqual(area.x)
@@ -2039,5 +2042,92 @@ test.describe('the full interface\'s controls a host leaves out', () => {
     for (const fullControls of [{ export: 'no' }, { languages: 0 }, { surfaceImage: null }, { recording: false }, true, null, ['export']]) {
       expect(await mountViewer(page, 'box-auto', { chrome: 'full', fullControls }), JSON.stringify(fullControls)).toMatchObject({ code: 'invalid_argument' })
     }
+  })
+})
+
+test.describe('what the viewer says about itself', () => {
+  test('the compact strip\'s About panel: name, version and release, and the build\'s story on a press', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a', { chrome: 'compact' })
+    await showModel(page, 'box-a', SIMPLE)
+    const build = value<ReadyInfo & { build: { release: string; version: string; commit: string | null; upstream: { commit: string; date: string } } }>(
+      await call(page, 'box-a', 'getCapabilities')).build
+    const strip = box(page, 'box-a').getByRole('toolbar', { name: 'View controls' })
+    const about = strip.getByRole('button', { name: 'About this viewer' })
+    await expect(about).toHaveAttribute('aria-expanded', 'false')
+    await about.click()
+    const panel = box(page, 'box-a').getByRole('dialog', { name: 'About this viewer' })
+    await expect(panel).toBeVisible()
+    await expect(panel.getByTestId('lv-about-summary')).toHaveText(`LochViewer ${build.version} · release ${build.release.replace(/^.*-/, '')}`)
+    await expect(panel.getByTestId('lv-about-details')).toHaveCount(0)
+    await panel.getByRole('button', { name: 'Version details' }).click()
+    const details = panel.getByTestId('lv-about-details')
+    await expect(details).toContainText(build.release)
+    await expect(details).toContainText(`commit ${build.upstream.commit} of ${build.upstream.date}`)
+    if (build.commit) await expect(details).toContainText(`commit ${build.commit}`)
+    // The panel lies inside the viewer, and goes on a press outside it and on Escape.
+    const area = (await box(page, 'box-a').boundingBox())!
+    const shown = (await panel.boundingBox())!
+    expect(shown.x).toBeGreaterThanOrEqual(area.x)
+    expect(shown.x + shown.width).toBeLessThanOrEqual(area.x + area.width + 0.5)
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+    await about.click()
+    await expect(panel).toBeVisible()
+    await page.mouse.click(area.x + area.width / 2, area.y + area.height - 40)
+    await expect(panel).toHaveCount(0)
+    // A host that lists its own controls leaves it out by not naming it.
+    expect(await mountViewer(page, 'box-b', { chrome: 'compact', compactControls: ['about', 'projection'] })).toBeNull()
+    await showModel(page, 'box-b', SIMPLE)
+    expect(await box(page, 'box-b').getByRole('toolbar').getByRole('button').evaluateAll(b => b.map(x => x.getAttribute('aria-label'))))
+      .toEqual(['About this viewer', 'Orthographic projection'])
+  })
+
+  test('the full interface\'s Settings & help opens the same in a window of its own, in the viewer\'s language', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a', { chrome: 'full' })
+    await showModel(page, 'box-a', SIMPLE)
+    const viewer = box(page, 'box-a')
+    await viewer.getByRole('navigation', { name: 'Control categories' }).getByRole('button', { name: 'Settings & help' }).click()
+    await viewer.getByRole('region', { name: 'Settings & help' }).getByRole('button', { name: 'About this viewer' }).click()
+    const dialog = viewer.getByRole('dialog', { name: 'About this viewer' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByTestId('lv-about-summary')).toContainText('LochViewer')
+    await dialog.getByRole('button', { name: 'Version details' }).click()
+    await expect(dialog.getByTestId('lv-about-details')).toContainText('github.com/dankez/CaveView.js')
+    await expect(dialog.getByRole('link')).toHaveCount(0)
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await expect(dialog).toHaveCount(0)
+    await call(page, 'box-a', 'setLanguage', 'ro')
+    await viewer.getByRole('region').getByRole('button', { name: 'Despre acest vizualizator' }).click()
+    await expect(viewer.getByRole('dialog', { name: 'Despre acest vizualizator' }).getByTestId('lv-about-summary')).toContainText('versiunea')
+  })
+})
+
+test.describe('the colouring in the full interface', () => {
+  test('offers the same six colourings as the compact strip, and keeps the one chosen there across a switch', async ({ page }) => {
+    await openControllerPage(page)
+    await mountViewer(page, 'box-a', { chrome: 'compact' })
+    await showModel(page, 'box-a', SIMPLE)
+    const strip = box(page, 'box-a').getByRole('toolbar', { name: 'View controls' })
+    await strip.getByRole('button', { name: 'Colouring' }).click()
+    await box(page, 'box-a').getByRole('menuitemradio', { name: 'By leg length' }).click()
+    await expect.poll(async () => (await events(page, 'box-a', 'options')).at(-1)).toEqual({ changed: { shading: 'length' } })
+    expect(await call(page, 'box-a', 'setChrome', 'full')).toMatchObject({ failed: false })
+    const viewer = box(page, 'box-a')
+    await viewer.getByRole('navigation', { name: 'Control categories' }).getByRole('button', { name: 'Cave & Model' }).click()
+    const choices = viewer.getByRole('radiogroup', { name: 'Colouring' })
+    await expect(choices.getByRole('radio')).toHaveText([
+      'One colour', 'By height', 'By depth below the surface', 'By survey', 'By leg length', 'By inclination',
+    ])
+    await expect(choices.getByRole('radio', { name: 'By leg length' })).toHaveAttribute('aria-checked', 'true')
+    await choices.getByRole('radio', { name: 'By survey' }).click()
+    await expect(choices.getByRole('radio', { name: 'By survey' })).toHaveAttribute('aria-checked', 'true')
+    await expect.poll(async () => value<{ shading: string }>(await call(page, 'box-a', 'getOptions')).shading).toBe('survey')
+    await expect.poll(async () => (await events(page, 'box-a', 'options')).at(-1)).toEqual({ changed: { shading: 'survey' } })
+    // And back: the strip's menu shows the colouring chosen in the full interface.
+    expect(await call(page, 'box-a', 'setChrome', 'compact')).toMatchObject({ failed: false })
+    await strip.getByRole('button', { name: 'Colouring' }).click()
+    await expect(box(page, 'box-a').getByRole('menuitemradio', { name: 'By survey' })).toHaveAttribute('aria-checked', 'true')
   })
 })

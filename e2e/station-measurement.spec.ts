@@ -147,7 +147,7 @@ test('LOX walls offer one wireframe switch; legacy triangle-mesh links map onto 
   test.skip(isMobile, 'Sidebar content is identical on mobile.')
   await page.goto('/?model=test_model2.lox&scraps=1&acc=1')
   await expect(page.locator('#main-cave-canvas canvas')).toBeVisible()
-  await page.getByRole('button', { name: 'Layers & data' }).click()
+  await page.getByRole('navigation', { name: 'Control categories' }).getByRole('button', { name: 'Cave & Model' }).click()
   await expect(page.getByRole('switch', { name: 'Triangle mesh' })).toHaveCount(0)
   const wire = page.getByRole('switch', { name: 'Wireframe model' })
   await expect(wire).toHaveAttribute('aria-checked', 'true')
@@ -159,6 +159,8 @@ test('LOX walls offer one wireframe switch; legacy triangle-mesh links map onto 
   await expect(heightSwitches).toHaveCount(2)
   await expect(heightSwitches.first()).toBeVisible()
   await expect(heightSwitches.last()).toBeVisible()
+  // The survey legs are coloured by one of six colourings rather than by a height switch.
+  await expect(page.getByRole('radiogroup', { name: 'Colouring' }).getByRole('radio')).toHaveCount(6)
   await expect(page.getByText('Scale (Caver)')).toHaveCount(0)
 })
 
