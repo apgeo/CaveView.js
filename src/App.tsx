@@ -7,6 +7,7 @@ import { sectionMask } from '@shared/utils/sectionMask'
 import { legPalette, legShadingOf } from '@shared/utils/legShading'
 import type { CameraDriver, CameraLink } from '@shared/components/HostCamera'
 import { CompactStrip, stripHeight } from '@shared/components/CompactStrip'
+import { AboutDialog } from '@shared/components/AboutViewer'
 import { startWorker } from '@shared/utils/workers'
 import { askReader, NOTICE_EVENT, type NoticeDetail } from '@shared/utils/pageDialogs'
 import { ViewerToolbar } from '@shared/components/ViewerToolbar'
@@ -1037,6 +1038,7 @@ export default function App({ mounted }: AppProps = {}) {
   const [gdriveStatus, setGdriveStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle')
   const [shareDialogOpen, setShareDialogOpen] = useState(false)
   const [helpDialogOpen, setHelpDialogOpen] = useState(false)
+  const [aboutDialogOpen, setAboutDialogOpen] = useState(false)
   const [activeViewPreset, setActiveViewPreset] = useState<ViewPreset | null>(null)
 
   useEffect(() => {
@@ -3702,6 +3704,7 @@ export default function App({ mounted }: AppProps = {}) {
     currentTheme,
     setLang,
     setHelpDialogOpen,
+    setAboutDialogOpen,
     handleFile,
     loadFromUrl,
     // Driven by a host, the reader's own close is the same close as the host's, and is told as one.
@@ -4364,6 +4367,8 @@ export default function App({ mounted }: AppProps = {}) {
           />
         </Suspense>
       )}
+
+      {aboutDialogOpen && showChrome && <AboutDialog t={t} onClose={() => setAboutDialogOpen(false)} />}
 
       {/* ── EMBED MODE TOP BAR (minimal branding) ── */}
       {!__LV_LIBRARY__ && isEmbedMode && appState === 'viewer' && (() => {

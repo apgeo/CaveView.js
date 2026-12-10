@@ -1,0 +1,18 @@
+/* What the viewer says about itself: in the compact strip's popover and in a window over the full interface. */
+.lv-about { display:flex; flex-direction:column; gap:6px; font:12px/1.45 var(--cv-font-sans); color:var(--cv-text); }
+.lv-about-summary { margin:0; font-weight:600; }
+.lv-about-toggle { align-self:flex-start; padding:3px 8px; border:1px solid var(--cv-border); border-radius:5px; background:var(--cv-surface-low);
+  color:var(--cv-text); font:inherit; cursor:pointer; }
+.lv-about-toggle:hover { border-color:var(--cv-primary); }
+.lv-about-toggle:focus-visible, .lv-about-close:focus-visible { outline:2px solid var(--cv-primary); outline-offset:2px; }
+.lv-about-details { display:grid; grid-template-columns:max-content minmax(0, 1fr); gap:3px 10px; margin:2px 0 0; }
+.lv-about-details dt { color:var(--cv-text-muted); }
+.lv-about-details dd { margin:0; overflow-wrap:anywhere; user-select:text; }
+.lv-strip-about { flex-direction:column; width:min(340px, calc(100cqw - 16px)); padding:10px 12px; }
+.lv-about-dialog { width:min(440px, 100%); padding:16px 18px; border:1px solid var(--cv-border); border-radius:12px; background:var(--cv-surface);
+  color:var(--cv-text); box-shadow:0 24px 80px rgba(0,0,0,.55); }
+.lv-about-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+.lv-about-head h2 { margin:0; font:700 15px var(--cv-font-sans); }
+.lv-about-close { display:grid; place-items:center; width:28px; height:28px; border:1px solid var(--cv-border); border-radius:6px;
+  background:transparent; color:var(--cv-text-muted); cursor:pointer; }
+@media (pointer: coarse) { .lv-about { font-size:14px; } .lv-about-toggle { min-height:40px; } .lv-about-close { width:40px; height:40px; } }

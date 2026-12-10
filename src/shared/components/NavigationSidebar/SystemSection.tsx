@@ -3,8 +3,8 @@ import type { Language } from '@shared/i18n';
 import type { NavigationBindings } from './types';
 import { SidebarAccordion } from './SidebarAccordion';
 
-export function SystemSection({ bindings }: { bindings: Pick<NavigationBindings, 'toggleFullscreen' | 'lang' | 'applyTheme' | 'currentTheme' | 't' | 'setLang' | 'setHelpDialogOpen' | 'fullControls'> }) {
-  const { toggleFullscreen, lang, applyTheme, currentTheme, t, setLang, setHelpDialogOpen, fullControls } = bindings
+export function SystemSection({ bindings }: { bindings: Pick<NavigationBindings, 'toggleFullscreen' | 'lang' | 'applyTheme' | 'currentTheme' | 't' | 'setLang' | 'setHelpDialogOpen' | 'setAboutDialogOpen' | 'fullControls'> }) {
+  const { toggleFullscreen, lang, applyTheme, currentTheme, t, setLang, setHelpDialogOpen, setAboutDialogOpen, fullControls } = bindings
   return <>
 {toggleFullscreen && <button type="button" className="btn-back" onClick={toggleFullscreen}>{t('navigation.fullscreen')}</button>}
       <SidebarAccordion infoTopic="system" lang={lang} heading={<h3>{t('navigation.appearance')}</h3>} detailsLabel={t('navigation.details')}><div className="" style={{ display: 'flex', gap: '2px', background: 'var(--cv-surface-low)', padding: '2px', borderRadius: '6px', border: '1px solid var(--cv-border)' }}>
@@ -48,6 +48,7 @@ export function SystemSection({ bindings }: { bindings: Pick<NavigationBindings,
                   ))}
                 </div></div>}
       <button type="button" className="btn-back" data-close-navigation onClick={() => setHelpDialogOpen(true)}>{t('ui.help')}</button>
+      <button type="button" className="btn-back" data-close-navigation onClick={() => setAboutDialogOpen(true)}>{t('about.title')}</button>
       <SidebarAccordion infoTopic="system" lang={lang} heading={<div className="cad-card-header">
                         <div className="cad-card-title">
                           <span className="material-symbols-outlined" aria-hidden="true">help_outline</span>

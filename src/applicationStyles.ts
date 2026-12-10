@@ -6,11 +6,12 @@ import navigation from './shared/components/NavigationSidebar/NavigationSidebar.
 import toolbar from './shared/components/ViewerToolbar.css?inline'
 import measurement from './shared/components/MeasurementPanel.css?inline'
 import compactStrip from './shared/components/CompactStrip.css?inline'
+import about from './shared/components/AboutViewer.css?inline'
 import application from './App.css?inline'
 import calibration from './shared/components/CalibrationModal.css?inline'
 
 /** The rules the components bring, in the order they used to load them. */
-export const applicationStyles = [navigation, toolbar, measurement, compactStrip].join('\n')
+export const applicationStyles = [navigation, toolbar, measurement, compactStrip, about].join('\n')
 
 /**
  * The application's own rules and its calibration window's, which it used to put into style

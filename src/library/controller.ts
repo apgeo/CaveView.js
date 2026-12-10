@@ -9,6 +9,7 @@ import {
   type LoadedInfo, type ReadyInfo, type StationInfo, type StationPick, type StationRef, type SurveyNode, type ViewName, type ViewOptions,
 } from './api'
 import { indexModel, type ModelIndex } from './modelIndex'
+import { BUILD_INFO } from '@shared/version'
 import {
   changedOptions, fromViewOptions, HONOURED, readTheme, readViewOptions, sameTheme, SHADINGS, toViewOptions,
 } from './viewOptions'
@@ -40,7 +41,7 @@ export const CAPABILITIES: readonly string[] = fixed([
   'open', 'chrome.full', 'chrome.none', 'language', 'stationPick',
   'chrome.compact', 'close', 'progress', 'drawn', 'options', 'theme', 'views', 'camera', 'fullscreen',
   'surveyTree', 'stationList', 'resolveRef', 'focus', 'mark', 'sections', 'legPick', 'entrancePick', 'fullInterface',
-  'fullControls',
+  'fullControls', 'build',
 ])
 
 export const LANGUAGES: readonly Language[] = fixed(Object.keys(languages) as Language[])
@@ -205,6 +206,7 @@ export function createController(host: ControllerHost): Controller {
       api: API_VERSION,
       viewer: 'dankez-caveview',
       version: host.version,
+      build: BUILD_INFO,
       capabilities: CAPABILITIES,
       formats: FORMATS,
       languages: LANGUAGES,

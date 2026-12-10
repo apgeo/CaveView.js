@@ -14,7 +14,7 @@ export type HostChrome = 'full' | 'compact' | 'none'
 export type StripControl =
   | 'stations' | 'stationLabels' | 'splays' | 'walls' | 'scraps' | 'entrances'
   | 'viewPlan' | 'viewNorth' | 'viewEast' | 'viewSouth' | 'viewWest'
-  | 'projection' | 'shading' | 'fullscreen' | 'fullInterface'
+  | 'projection' | 'shading' | 'fullscreen' | 'fullInterface' | 'about'
 
 /** The look an instance is drawn in: the dark or the light one, with colours of the host's own. */
 export interface HostTheme {

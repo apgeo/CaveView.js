@@ -156,7 +156,7 @@ export function sameTheme(a: HostTheme, b: HostTheme): boolean {
 
 export const COMPACT_CONTROLS: readonly CompactControl[] = [
   'stations', 'stationLabels', 'splays', 'walls', 'scraps', 'entrances',
-  'viewPlan', 'viewNorth', 'viewEast', 'viewSouth', 'viewWest', 'projection', 'shading', 'fullscreen', 'fullInterface',
+  'viewPlan', 'viewNorth', 'viewEast', 'viewSouth', 'viewWest', 'projection', 'shading', 'fullscreen', 'fullInterface', 'about',
 ]
 
 export function readCompactControls(list: unknown): readonly StripControl[] | null {

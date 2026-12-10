@@ -84,6 +84,7 @@ export interface NavigationBindings {
   currentTheme: string
   setLang: React.Dispatch<React.SetStateAction<Language>>
   setHelpDialogOpen: React.Dispatch<React.SetStateAction<boolean>>
+  setAboutDialogOpen: React.Dispatch<React.SetStateAction<boolean>>
   handleFile: (file: File) => Promise<void>
   loadFromUrl: (rawUrl: string, label: string) => Promise<void>
   handleReset: () => void

@@ -47,8 +47,15 @@ describe('ready', () => {
       'open', 'chrome.full', 'chrome.none', 'language', 'stationPick',
       'chrome.compact', 'close', 'progress', 'drawn', 'options', 'theme', 'views', 'camera', 'fullscreen',
       'surveyTree', 'stationList', 'resolveRef', 'focus', 'mark', 'sections', 'legPick', 'entrancePick', 'fullInterface',
-      'fullControls',
+      'fullControls', 'build',
     ])
+    expect(info.build).toMatchObject({
+      release: expect.stringMatching(/^v\d+\.\d+\.\d+-slx\.\d+$/),
+      repository: 'github.com/apgeo/CaveView.js',
+      upstream: { name: 'LochViewer', repository: 'github.com/dankez/CaveView.js', branch: 'main' },
+      origin: { repository: 'github.com/aardgoose/CaveView.js' },
+    })
+    expect(() => { info.build.upstream.commit = '0' }).toThrow()
     expect(info.shadings).toEqual(['single', 'height', 'depth', 'survey', 'length', 'inclination'])
     expect(info.options).toEqual([
       'legs', 'splays', 'surfaceLegs', 'stations', 'stationLabels', 'entrances', 'walls', 'scraps', 'box', 'grid', 'hud',

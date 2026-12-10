@@ -11,6 +11,13 @@ try {
 } catch {
   gitCommit = 'dev'
 }
+// The day the commit a build is made from was made: for this fork, the day it was last updated.
+let gitCommitDate = ''
+try {
+  gitCommitDate = execSync('git log -1 --format=%cs').toString().trim()
+} catch {
+  gitCommitDate = ''
+}
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -19,6 +26,7 @@ export default defineConfig({
   cacheDir: path.resolve(__dirname, '.vite'),
   define: {
     __GIT_COMMIT__: JSON.stringify(gitCommit),
+    __GIT_COMMIT_DATE__: JSON.stringify(gitCommitDate),
     __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
     // True only in the library build (vite.library.config.ts), which leaves out everything that
     // talks to a map service, a public proxy or Google.

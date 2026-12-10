@@ -1,16 +1,17 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  Box, Check, CircleDot, DoorOpen, ExternalLink, Eye, Layers, Map, Maximize, Minimize, MoveDown, MoveLeft, MoveRight, MoveUp,
+  Box, Check, CircleDot, DoorOpen, ExternalLink, Eye, Info, Layers, Map, Maximize, Minimize, MoveDown, MoveLeft, MoveRight, MoveUp,
   Palette, Radio, Shapes, Tags, Cylinder,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { StripControl } from '@shared/host/hostLink'
-import type { LegShading, ViewerOptions, ViewPreset } from '@shared/types'
-import { legShadingOf } from '@shared/utils/legShading'
+import type { ViewerOptions, ViewPreset } from '@shared/types'
+import { LEG_SHADINGS as SHADINGS, legShadingOf } from '@shared/utils/legShading'
+import { AboutViewer } from './AboutViewer'
 
 // The compact interface: the 3D view with one small strip of controls — the layers, the plan and
 // the four elevations, the projection, the colouring, the whole screen and, where the host offers it,
-// the whole interface in a window of the host's. Its controls carry
+// the whole interface in a window of the host's, and what the viewer is. Its controls carry
 // pictures, and their names only as tooltips and for assistive technology, so that a strip reads
 // the same whatever language the page around it is in.
 
@@ -19,7 +20,6 @@ type ViewControl = 'viewPlan' | 'viewNorth' | 'viewEast' | 'viewSouth' | 'viewWe
 
 const LAYERS: readonly LayerControl[] = ['stations', 'stationLabels', 'splays', 'walls', 'scraps', 'entrances']
 const VIEWS: readonly ViewControl[] = ['viewPlan', 'viewNorth', 'viewEast', 'viewSouth', 'viewWest']
-const SHADINGS: readonly LegShading[] = ['single', 'height', 'depth', 'survey', 'length', 'inclination']
 
 /** Each layer control, with the option it switches and the kind of thing a model must have for it. */
 const LAYER_OPTION: Record<LayerControl, { key: keyof ViewerOptions; has: string; icon: LucideIcon }> = {
@@ -84,7 +84,7 @@ export function stripItems(controls: readonly StripControl[] | null, available: 
   if (controls) return controls.filter(available).map(control => ({ kind: 'control' as const, control }))
   const layers = LAYERS.filter(available)
   const views = VIEWS.filter(available)
-  const rest = (['projection', 'shading', 'fullscreen', 'fullInterface'] as const).filter(available)
+  const rest = (['projection', 'shading', 'about', 'fullscreen', 'fullInterface'] as const).filter(available)
   const fits = (count: number) => count * size + Math.max(0, count - 1) * GAP + 2 * MARGIN <= width
   const single = (list: readonly StripControl[]) => list.map(control => ({ kind: 'control' as const, control }))
   const viewMenu: Item[] = views.length > 0 ? [{ kind: 'menu', menu: 'views', controls: [...views] }] : []
@@ -114,7 +114,7 @@ export const CompactStrip = memo(function CompactStrip(props: CompactStripProps)
   const row = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [size] = useState(() => (coarsePointer() ? COARSE : FINE))
-  const [open, setOpen] = useState<'layers' | 'views' | 'shading' | null>(null)
+  const [open, setOpen] = useState<'layers' | 'views' | 'shading' | 'about' | null>(null)
 
   // The strip follows the width of the viewer, not of the window.
   useLayoutEffect(() => {
@@ -209,6 +209,23 @@ export const CompactStrip = memo(function CompactStrip(props: CompactStripProps)
     }
     if (control === 'fullInterface') {
       return <Button key={control} label={t('compact.fullInterface')} icon={ExternalLink} onPress={onFullInterface} size={size} />
+    }
+    if (control === 'about') {
+      // Not a menu: a small panel of text, with one button of its own that shows the details.
+      return (
+        <div key={control} className="lv-strip-menu-anchor">
+          <button type="button" className="lv-strip-button" title={t('about.title')} aria-label={t('about.title')}
+            aria-haspopup="dialog" aria-expanded={open === 'about'} data-size={size === COARSE ? 'coarse' : 'fine'}
+            onClick={() => setOpen(open === 'about' ? null : 'about')}>
+            <Info size={size === COARSE ? 22 : 18} strokeWidth={1.7} aria-hidden="true" />
+          </button>
+          {open === 'about' && (
+            <div className="lv-strip-menu lv-strip-about" role="dialog" aria-label={t('about.title')}>
+              <AboutViewer t={t} />
+            </div>
+          )}
+        </div>
+      )
     }
     return <Button key={control} label={t(fullscreenOn ? 'compact.exitFullscreen' : 'compact.fullscreen')}
       icon={fullscreenOn ? Minimize : Maximize} pressed={fullscreenOn} onPress={onFullscreen} size={size} />

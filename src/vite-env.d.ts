@@ -12,6 +12,8 @@ interface ImportMeta {
 }
 
 declare const __GIT_COMMIT__: string
+/** The day the commit a build is made from was made, YYYY-MM-DD; empty outside a git checkout. */
+declare const __GIT_COMMIT_DATE__: string
 declare const __BUILD_DATE__: string
 /** True only in the library build, which holds no code that talks to a map service, a public proxy or Google. */
 declare const __LV_LIBRARY__: boolean

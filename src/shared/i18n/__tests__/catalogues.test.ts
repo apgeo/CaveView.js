@@ -46,7 +46,7 @@ describe('catalogues', () => {
     // The browser walk cannot see an English text left in the Romanian catalogue (it is the
     // Romanian text by definition), so the catalogue itself is held to this list.
     const sameOnPurpose = ['compact.viewPlan', 'toolbar.gps', 'app.title', 'file.format', 'layers.nextgen',
-      'layers.colorOriginal', 'compass.north', 'help.kPng', 'analysis.lrud', 'project.manual', 'tiles.cache', 'crs.utm']
+      'layers.colorOriginal', 'compass.north', 'help.kPng', 'analysis.lrud', 'project.manual', 'tiles.cache', 'crs.utm', 'about.commit']
     const romanian = flatten(languages.ro as unknown as Tree)
     expect([...english].filter(([key, text]) => romanian.get(key) === text && !sameOnPurpose.includes(key)).map(([k]) => k)).toEqual([])
   })
