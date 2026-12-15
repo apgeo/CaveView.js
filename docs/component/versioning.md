@@ -2,12 +2,13 @@
 
 ## Release names
 
-A release of the library is named `v<upstream version>-slx.<n>`, for example `v2.5.15-slx.10`:
+A release of the library is named `v<upstream version>-slx.<n>`, for example `v2.5.19-slx.12`:
 
-- `2.5.15` is the upstream LochViewer release the fork is based on (the `version` in `package.json`, which the
+- `2.5.19` is the upstream LochViewer release the fork is based on (the `version` in `package.json`, which the
   fork does not change);
 - `slx.<n>` counts the fork's own releases, and only goes up. It does not start again when the fork takes in a
-  newer upstream release: the next release after a move to upstream 2.5.19 would be `v2.5.19-slx.<n+1>`.
+  newer upstream release: `v2.5.15-slx.11` was the last release on upstream 2.5.15, and the fork's move to
+  upstream 2.5.19 was released as `v2.5.19-slx.12`.
 
 Each release is a git tag of that name on the commit its library folder was built from, and the folder's
 `CHANGELOG.md` names that commit.
@@ -18,16 +19,16 @@ The repository's root holds `fork.json`, the facts about the fork that git alone
 
 ```json
 {
-  "release": "v2.5.15-slx.10",
+  "release": "v2.5.19-slx.12",
   "repository": "github.com/apgeo/CaveView.js",
   "branch": "modernized/component",
   "upstream": {
     "name": "LochViewer",
     "repository": "github.com/dankez/CaveView.js",
     "branch": "main",
-    "version": "2.5.15",
-    "commit": "96601a9f",
-    "date": "2026-10-27"
+    "version": "2.5.19",
+    "commit": "9e976644",
+    "date": "2026-12-07"
   },
   "origin": { "name": "CaveView.js", "repository": "github.com/aardgoose/CaveView.js" }
 }
@@ -52,8 +53,8 @@ has `build`:
 const info = await viewer.whenReady()
 if (info.capabilities.includes('build')) {
   const b = info.build
-  // b.release      'v2.5.15-slx.10'
-  // b.version      '2.5.15'
+  // b.release      'v2.5.19-slx.12'
+  // b.version      '2.5.19'
   // b.commit       'dff8826b' or null       b.commitDate  '2026-12-10' or null
   // b.repository   'github.com/apgeo/CaveView.js'   b.branch  'modernized/component'
   // b.upstream     { name, repository, branch, version, commit, date }
@@ -61,7 +62,7 @@ if (info.capabilities.includes('build')) {
 }
 ```
 
-`info.version` stays what it was: `2.5.15+<commit>`, a text for a log line, never for a decision. Decide by
+`info.version` stays what it was: `2.5.19+<commit>`, a text for a log line, never for a decision. Decide by
 capabilities, never by a version.
 
 ## The About panel
@@ -74,7 +75,7 @@ The viewer shows the same to the reader:
 - **full**: *Settings & help → About this viewer* opens it in a window over the interface.
 - **none**: nothing; a host shows `ready.build` in its own words if it wants to.
 
-The panel's first line is the name, version and release (`LochViewer 2.5.15 · release slx.10`). "Version details"
+The panel's first line is the name, version and release (`LochViewer 2.5.19 · release slx.12`). "Version details"
 shows:
 
 | Line | From |

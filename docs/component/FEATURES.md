@@ -90,6 +90,8 @@ releases were builds of the application only.
 | `style-src 'self'` | No inline style blocks; the viewer runs under a strict policy without `'unsafe-inline'`. | Hosts with a Content-Security-Policy keep it strict. | slx.4 | [privacy and security](privacy-and-security.md#content-security-policy) |
 | No page globals | three.js sets no `window.__THREE__`; fonts under the viewer's own names. | A page with its own three.js sees no warning and no conflict. | slx.4 | [privacy and security](privacy-and-security.md#no-globals) |
 | No message boxes or modals | No `alert`/`confirm`/`prompt`, no modal over the page, no reload. | The page stays in control. | slx.4 | [privacy and security](privacy-and-security.md#what-a-hosted-viewer-never-does) |
+| The guide inside the viewer | Upstream 2.5.19 made the help guide a keyboard-accessible dialog; the fork draws it over the viewer, inside the viewer's element. It takes focus, keeps Tab inside it, closes on Escape and gives focus back to the control that opened it. While it is open the viewer's own keys and the navigation drawer's Escape leave it alone. | The page's own modal stack and focus stay the page's; the guide works in any host. | slx.12 | [privacy and security](privacy-and-security.md#what-a-hosted-viewer-never-does) |
+| One landmark per page | A mounted viewer draws its regions as plain blocks, not as `main`, and gives no "skip to the model" link; the standalone application has both (upstream 2.5.19). | A page has one `main` landmark, its own. | slx.12 | |
 
 ## Languages
 
@@ -218,7 +220,9 @@ changes reach it too:
 - the Survex `.3d` reader reads files item by item as the format defines them, and assets resolve against
   the configured base path;
 - a Romanian catalogue, and texts once written inline moved into the catalogues;
-- a click on a station opens its card with "All stations" off, as CaveView.js does.
+- a click on a station opens its card with "All stations" off, as CaveView.js does;
+- upstream 2.5.19's surface export, help guide, compass button and skip link are kept, with the export's
+  texts moved into the catalogues (Romanian included) and the guide drawn in place, not as a page dialog.
 
 **The library build leaves out**:
 
@@ -227,7 +231,9 @@ changes reach it too:
 - browser storage of any kind, including the remembered language;
 - the application's own embedding through its page address and frame messages, its share link and its
   privacy page;
-- the sample models.
+- the sample models;
+- the surface export upstream added in 2.5.19 (a surface written out georeferenced, with its coordinates), as
+  it leaves out every other terrain download.
 
 A hosted viewer also differs in what it shows: it starts in one colour, marks only file-flagged entrances,
 gives a host CaveView.js's station set, keeps the reader's view on resize, and its station card shows no
@@ -235,9 +241,9 @@ latitude, longitude or map links.
 
 ## Relation to upstream
 
-The fork is based on dankez/CaveView.js `main` at version 2.5.15, commit `96601a9f` (2026-10-27). Upstream has since
-released 2.5.19 (2026-12-07), which the fork has not taken in yet; `fork.json` and the About panel always name
-the base a build was made from ([versioning](versioning.md)). That
+The fork is based on dankez/CaveView.js `main` at version 2.5.19, commit `9e976644` (2026-12-07), taken in at
+`slx.12`; `slx.4` to `slx.11` were based on 2.5.15, commit `96601a9f` (2026-10-27). `fork.json` and the About
+panel always name the base a build was made from ([versioning](versioning.md)). That
 repository is a React 18 and react-three-fiber rewrite that carries the history of aardgoose's CaveView.js
 ([github.com/aardgoose/CaveView.js](https://github.com/aardgoose/CaveView.js)).
 

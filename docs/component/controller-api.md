@@ -92,7 +92,7 @@ const info = await viewer.open({ name: 'test_simple.lox', bytes })  // ArrayBuff
 | `openId` | The open this answers. |
 | `name` | The name given to `open`. |
 | `format` | `'.lox'`, `'.3d'`, `'.plt'`, `'.ply'` or `'.stl'`. |
-| `stations` | The number of stations `getStations()` lists; for a format without station names, the named points. |
+| `stations` | The number of stations `getStations()` lists; for a format without station names, the named points: a Compass `.plt` counts every point of its plot (four lines, 4), while `getStations()` lists none. |
 | `segments` | Legs, splays included. |
 | `stationRefs` | Whether this file's stations carry full names a host may store. False: viewing only. |
 | `surveyTree` | Whether the file has a survey hierarchy. |

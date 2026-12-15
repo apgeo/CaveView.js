@@ -17,8 +17,8 @@
 >   the technical documents.
 > - **What the fork adds, in detail:** [docs/component/FEATURES.md](docs/component/FEATURES.md) — every addition,
 >   which release brought it, where each program uses it, examples, and the relation to upstream.
-> - **Based on** upstream `main` at 2.5.15 (commit `96601a9f`, 2026-10-27); releases are named
->   `v2.5.15-slx.N` — see [docs/component/versioning.md](docs/component/versioning.md).
+> - **Based on** upstream `main` at 2.5.19 (commit `9e976644`, 2026-12-07) since `v2.5.19-slx.12`; releases are
+>   named `v2.5.19-slx.N` — see [docs/component/versioning.md](docs/component/versioning.md).
 >
 > The upstream README follows.
 

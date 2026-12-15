@@ -30,7 +30,8 @@ host; no feature of the current build calls it.
 
 The standalone application has features that talk to other servers: map and terrain textures from map
 services (with public proxies as a fallback), a tile cache, Google sign-in and Drive for sharing, a share
-link, its embedding through its own page address and frame messages, and a privacy page. The library
+link, its embedding through its own page address and frame messages, a privacy page, and the surface export
+(a terrain surface written out georeferenced, which upstream added in 2.5.19). The library
 build is made with a build flag (`__LV_LIBRARY__`) that switches all of that code off, and the bundler then
 leaves it out of the files: it is not hidden, it is absent. A hosted viewer is hosted from the start; there
 is no option of `mount()` that turns any of it back on.
@@ -115,6 +116,8 @@ The viewer lives in an open shadow root on the mount element:
 - Its keyboard shortcuts are heard only while the focus is inside it, and stay inside the viewer they
   belong to. A key typed into an editable element is typing.
 - Its phone drawer leaves the page's Tab and Escape alone and never makes the rest of the page inert.
+- Its help guide opens over the viewer inside the viewer's element, not as a dialog over the page; it keeps
+  Tab inside itself only while it is open and gives focus back to the control that opened it.
 - It changes nothing of the document: not its language, not its fullscreen state (fullscreen goes to the
   mount element), not its scroll position.
 - Several viewers on a page each have their own root, camera, events and keys.

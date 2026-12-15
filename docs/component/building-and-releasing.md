@@ -74,10 +74,11 @@ libraries (React, React DOM, scheduler, three.js, react-three-fiber, drei).
 
 ## Release names
 
-Releases are named **`v<upstream version>-slx.<n>`**, for example `v2.5.15-slx.9`:
+Releases are named **`v<upstream version>-slx.<n>`**, for example `v2.5.19-slx.12`:
 
-- `2.5.15` is the version of the upstream LochViewer the fork is based on;
-- `slx.<n>` counts the fork's own releases on that base, and never goes back to 1 within it.
+- `2.5.19` is the version of the upstream LochViewer the fork is based on;
+- `slx.<n>` counts the fork's own releases and only goes up; it does not start again on a newer base
+  (`v2.5.15-slx.11` was followed by `v2.5.19-slx.12`).
 
 A release is a git tag of that name in `github.com/apgeo/CaveView.js`. A preview may carry a suffix
 (`v2.5.15-slx.4-preview.1`); calls named as preview in its notes may still change. See
