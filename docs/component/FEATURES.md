@@ -91,7 +91,7 @@ releases were builds of the application only.
 | No page globals | three.js sets no `window.__THREE__`; fonts under the viewer's own names. | A page with its own three.js sees no warning and no conflict. | slx.4 | [privacy and security](privacy-and-security.md#no-globals) |
 | No message boxes or modals | No `alert`/`confirm`/`prompt`, no modal over the page, no reload. | The page stays in control. | slx.4 | [privacy and security](privacy-and-security.md#what-a-hosted-viewer-never-does) |
 | The guide inside the viewer | Upstream 2.5.19 made the help guide a keyboard-accessible dialog; the fork draws it over the viewer, inside the viewer's element. It takes focus, keeps Tab inside it, closes on Escape and gives focus back to the control that opened it. While it is open the viewer's own keys and the navigation drawer's Escape leave it alone. | The page's own modal stack and focus stay the page's; the guide works in any host. | slx.12 | [privacy and security](privacy-and-security.md#what-a-hosted-viewer-never-does) |
-| One landmark per page | A mounted viewer draws its regions as plain blocks, not as `main`, and gives no "skip to the model" link; the standalone application has both (upstream 2.5.19). | A page has one `main` landmark, its own. | slx.12 | |
+| One landmark per page | A mounted viewer draws its regions as plain blocks, not as `main`, and gives no "Skip to main content" link; the standalone application has both (upstream 2.5.19). | A page has one `main` landmark, its own. | slx.12 | |
 
 ## Languages
 
