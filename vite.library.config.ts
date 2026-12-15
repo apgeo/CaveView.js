@@ -35,6 +35,20 @@ function threeKeepsToItself(): Plugin {
     },
   }
 }
+// The surface export writes a surface out georeferenced, a terrain download the library never
+// offers; the sidebar leaves it out under `__LV_LIBRARY__`. That alone does not keep it out of the
+// folder: the bundler builds and emits a worker as soon as it reads the code that starts one, before
+// it learns that nothing calls that code. So the library reads an empty panel in its place.
+function leaveOutSurfaceExport(): Plugin {
+  return {
+    name: 'lochviewer:leave-out-surface-export',
+    enforce: 'pre',
+    load(id) {
+      if (!/[\\/]NavigationSidebar[\\/]TerrainExportPanel\.tsx$/.test(id)) return null
+      return 'export function TerrainExportPanel(_props: unknown) { return null }\n'
+    },
+  }
+}
 // The licence notices of every library compiled into the folder, the workers' included, in
 // licenses/THIRD-PARTY-NOTICES.txt.
 const notices = thirdPartyNotices({ root: __dirname, title: 'LochViewer library: third-party notices' })
@@ -45,7 +59,7 @@ const vendorChunks = (Array.isArray(baseOutput) ? undefined : baseOutput?.manual
 export default mergeConfig(base, defineConfig({
   base: './',
   publicDir: false,
-  plugins: [threeKeepsToItself(), notices.main],
+  plugins: [leaveOutSurfaceExport(), threeKeepsToItself(), notices.main],
   worker: { plugins: () => [threeKeepsToItself(), notices.worker] },
   define: {
     __LV_LIBRARY__: 'true',

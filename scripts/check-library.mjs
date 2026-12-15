@@ -143,6 +143,8 @@ if (missingVendors.length && !process.argv.includes('--allow-unsplit')) {
 }
 // Terrain from Mapbox comes with a library of its own, which has no place here.
 if (names.some(name => /vendor-mapbox-terrain|three-geo|MapboxTerrain/.test(name))) problems.push('holds the Mapbox terrain part')
+// Nor has the surface export, which writes a surface out georeferenced, or its worker.
+if (names.some(name => /terrainExport/i.test(name))) problems.push('holds the surface export')
 
 // ── what must not be there ─────────────────────────────────────────────────────
 const TEXT = /\.(js|mjs|css|html|json|map|ts|txt|svg)$/
