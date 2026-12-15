@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { getTranslation, type Language } from '@shared/i18n';
 import { NAV_REVEAL_EVENT, type NavRevealDetail } from './reveal'
-import { instanceElement, instanceEvents, isInShadowRoot, keyboardEvents } from '@shared/utils/instanceRoot'
+import { instanceElement, instanceEvents, isInShadowRoot, keyboardEvents, OPEN_DIALOG } from '@shared/utils/instanceRoot'
 
 const categories = [
   { id: 'project', icon: 'folder_open' },
@@ -130,6 +130,8 @@ export function NavigationSidebar({
       // With the page's keys heard page-wide, a key pressed in the host page (where the drawer's
       // shadow root has no focused element at all) is the host's, its Tab and its Escape included.
       if (isInShadowRoot(root) && !event.composedPath().includes(root.getRootNode())) return
+      // An open dialog (the guide) has the keys to itself; it lives where the drawer does.
+      if ((root.getRootNode() as Document | ShadowRoot).querySelector(OPEN_DIALOG)) return
       if (event.key === 'Escape') {
         event.preventDefault()
         event.stopPropagation()

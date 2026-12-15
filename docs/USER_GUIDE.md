@@ -1,10 +1,32 @@
-# 📖 LochViewer - Complete User Guide (v2.5.11)
+# 📖 LochViewer - Complete User Guide (v2.5.19)
 
 *Web-based 3D platform for speleological visualization, survey measurement, and spatial analysis of cave systems & LiDAR point clouds.*  
 *Design System: Stitch CAD Precision Glassmorphism & Fieldwork High-Contrast (including gentle sand vertical gradient in light mode).*  
 *Official Portal: [loch.sss.sk](https://loch.sss.sk)*
 
+### Keyboard access and loading (v2.5.19)
+
+The first Tab exposes **Skip to main content**; Enter focuses the upload area or model controls. Activate **Select file** and the compass with Enter or Space. The file picker includes `.tif` and `.tiff`. The user guide opens as a named modal: focus starts on Close, Tab/Shift+Tab stay within the guide, and Escape closes it. Focus returns to the opener, or the menu launcher when the mobile sidebar has closed. Model shortcuts do not run while a native dialog is open. Welcome history now describes the actual recent releases. Three.js analysis/projection and the GeoTIFF decoder load on demand rather than with the welcome screen.
+
+### Readable altitudes and export buttons (v2.5.18)
+
+Enable **Surface & Terrain → Terrain → Details → Show altitudes** with contours enabled. Major contour labels retain a fixed screen size when zoomed out. After camera motion stops, labels are selected within the current viewport without overlaps and include the surface elevation offset. They temporarily hide during navigation. Export controls use distinct colors: blue GeoTIFF, purple JPG, amber Therion ZIP and a green prepared-file link, all with icons and prominent borders.
+
+### Cropped surface exports (v2.5.16)
+
+Since v2.5.17, completed exports retain a **Download prepared file** link below the buttons. Use it if your browser blocks automatic downloads. “File ready” confirms file generation, not saving to disk. Disabled controls explain missing CRS, invalid crops or unavailable textures. The link remains valid until the next export, surface replacement or closing the app.
+
+Under **Surface & Terrain → Export surface**, expand the panel, select a loaded surface and crop using the first column/row (zero-based) and column/row counts. Crops require at least 2 × 2 and at most 4 million samples. This export crop is independent of 3D clipping.
+
+- **Cropped GeoTIFF** saves current elevation samples, coordinates and NoData in `.tif`, including applied Bpv correction and surface offset.
+- **Cropped JPG** saves hillshade or the selected current texture, not a 3D canvas screenshot. A standalone JPG has no embedded georeferencing.
+- **Therion: TH + TXT + JPG (ZIP)** contains `surface.th`, `surface.txt`, `bitmap.jpg`, `bitmap.jgw` and Slovak/English READMEs. Extract into a `surface` folder beside the main `.th`; add `input surface/surface.th` outside `survey`/`centerline`, and use `export model -fmt loch -o model.lox` in your existing `thconfig`. Cave survey sources are not included.
+
+Confirm the CRS; selecting EPSG does not reproject coordinates. LOX and unknown CRS require manual confirmation. Check the height datum, texture licensing and alignment with the cave. Exports use the loaded grid, potentially subsampled from the input TIFF; the existing DMR `.tif + .tfw` button still saves the original downloaded data. Cave offsets are not included in surface exports. Rotated grids are bilinearly resampled to an inscribed north-up rectangle, trimming corners. Missing elevations remain NoData in GeoTIFF; Therion requires a complete crop. Streamed Mapbox terrain without a loaded DTM grid is not exported by this tool.
+
 ---
+
+JPG and Therion use square pixels for accurate two-point calibration. Unequal axis spacing is bilinearly resampled and edges may be slightly trimmed. The current remote texture becomes available after downloading completes for the selected surface and map source.
 
 ## 📑 Table of Contents
 1. [Supported Formats & Data Loading](#1-supported-formats--data-loading)

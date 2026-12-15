@@ -146,14 +146,14 @@ describe('LiDAR point editing', () => {
     expect(hasRenderablePointColors(result.cave)).toBe(true);
   });
 
-  it('selects LiDAR points by projected brush stroke', () => {
+  it('selects LiDAR points by projected brush stroke', async () => {
     const cave = makeCave([
       0, 0, 0,
       4, 0, 0,
       -4, 0, 0,
     ]);
 
-    const result = selectProjectedLidarPoints(cave, camera, { width: 100, height: 100 }, [{ x: 50, y: 50 }], 12);
+    const result = await selectProjectedLidarPoints(cave, camera, { width: 100, height: 100 }, [{ x: 50, y: 50 }], 12);
 
     expect(result.selectedCount).toBe(1);
     expect(Array.from(result.mask)).toEqual([1, 0, 0]);

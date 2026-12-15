@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect, useRef, useId } from 'react'
 import packageJson from '../../../package.json'
 import { fmt, getTranslation, type Language } from '@shared/i18n'
 
@@ -22,15 +22,61 @@ export const HelpModal: React.FC<HelpModalProps> = ({
   const [lang, setLang] = useState<HelpLanguage>(initialLang === 'sk' || initialLang === 'ro' ? initialLang : 'en')
   const [activeTab, setActiveTab] = useState<TabKey>('basics')
   const [searchQuery, setSearchQuery] = useState('')
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const titleId = useId()
+
+  // The guide is drawn where the viewer is — inside a host's shadow root when a page mounts the
+  // viewer, sized to the viewer — so it is neither moved to the page's body nor raised to the
+  // browser's top layer by showModal(), either of which would put it outside the viewer's styles and
+  // over the host's page. It is a dialog by its role, and does what one does: the close button takes
+  // the focus on opening, Tab stays inside it, Escape closes it and the focus goes back to its opener.
+  useEffect(() => {
+    if (!isOpen) return
+    const root = dialogRef.current?.getRootNode() as Document | ShadowRoot | undefined
+    const active = root?.activeElement ?? document.activeElement
+    const opener = active instanceof HTMLElement ? active : null
+    closeRef.current?.focus()
+    return () => {
+      if (opener?.isConnected) opener.focus()
+    }
+  }, [isOpen])
 
   if (!isOpen) return null
 
   const t = (key: string) => getTranslation(lang, key)
 
   return (
-    <div 
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      data-lv-modal=""
+      aria-labelledby={titleId}
+      lang={lang}
       className="share-overlay"
       style={{ zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+      onKeyDown={e => {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          e.stopPropagation()
+          onClose()
+          return
+        }
+        if (e.key !== 'Tab') return
+        const controls = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex="0"]'))
+          .filter(node => !node.hasAttribute('disabled') && node.getClientRects().length > 0)
+        const first = controls[0]
+        const last = controls[controls.length - 1]
+        const active = (e.currentTarget.getRootNode() as Document | ShadowRoot).activeElement
+        if (e.shiftKey && active === first) {
+          e.preventDefault()
+          last?.focus()
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault()
+          first?.focus()
+        }
+      }}
       onClick={onClose}
     >
       <div 
@@ -53,6 +99,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
         {/* Header */}
         <div style={{
           padding: '16px 20px',
+          flexShrink: 0,
           background: 'rgba(15, 23, 42, 0.95)',
           borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
           display: 'flex',
@@ -62,7 +109,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <span style={{ fontSize: '20px' }}>📖</span>
             <div>
-              <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#f8fafc', letterSpacing: '0.02em' }}>
+              <h2 id={titleId} style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#f8fafc', letterSpacing: '0.02em' }}>
                 {t('help.title')}
               </h2>
               <span style={{ fontSize: '11px', color: '#94a3b8' }}>
@@ -96,6 +143,9 @@ export const HelpModal: React.FC<HelpModalProps> = ({
 
             {/* Close Button */}
             <button
+              ref={closeRef}
+              type="button"
+              aria-label={t('help.closeGuide')}
               onClick={onClose}
               style={{
                 background: 'rgba(239, 68, 68, 0.15)',
@@ -121,6 +171,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
         {/* Tab Navigation */}
         <div style={{
           display: 'flex',
+          flexShrink: 0,
           overflowX: 'auto',
           background: 'rgba(30, 41, 59, 0.4)',
           borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
@@ -155,6 +206,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
                   alignItems: 'center',
                   gap: '6px',
                   whiteSpace: 'nowrap',
+                  flexShrink: 0,
                   transition: 'all 0.15s'
                 }}
               >
@@ -170,6 +222,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
           padding: '24px',
           overflowY: 'auto',
           flex: 1,
+          minHeight: 0,
           color: '#e2e8f0',
           fontSize: '13px',
           lineHeight: '1.6'
@@ -177,6 +230,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
           {activeTab === 'basics' && (
             <div>
               <h3 style={{ color: '#60a5fa', marginTop: 0 }}>📁 {t('help.formatsTitle')}</h3>
+              <p>{t('help.keyboardAccess')}</p>
               <p>
                 {t('help.formatsIntro')}
               </p>
@@ -338,12 +392,15 @@ export const HelpModal: React.FC<HelpModalProps> = ({
                 {t('help.terrainIntro')}
               </p>
               <ul style={{ paddingLeft: '18px', fontSize: '12px', color: '#cbd5e1' }}>
+                <li>{t('help.tExportHint')}</li>
                 <li><strong>{t('help.tDmr5')}</strong>: {t('help.tDmr5Desc')}</li>
+                <li><strong>{t('help.tExport')}</strong>: {t('help.tExportDesc')}</li>
                 <li><strong>{t('help.tBpv')}</strong>: {t('help.tBpvDesc')}</li>
                 <li><strong>{t('help.tCrs')}</strong>: {t('help.tCrsDesc')}</li>
                 <li><strong>{t('help.tContours')}</strong>: {t('help.tContoursDesc')}</li>
                 <li><strong>{t('help.tOpacity')}</strong>: {t('help.tOpacityDesc')}</li>
                 <li><strong>{t('help.tLabels')}</strong>: {t('help.tLabelsDesc')}</li>
+                <li>{t('help.tExportButtons')}</li>
                 <li><strong>{t('help.tTransparency')}</strong>: {t('help.tTransparencyDesc')}</li>
                 <li><strong>{t('help.tInstant')}</strong>: {t('help.tInstantDesc')}</li>
               </ul>
@@ -363,6 +420,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
         {/* Footer */}
         <div style={{
           padding: '12px 20px',
+          flexShrink: 0,
           background: 'rgba(15, 23, 42, 0.95)',
           borderTop: '1px solid rgba(255, 255, 255, 0.08)',
           display: 'flex',

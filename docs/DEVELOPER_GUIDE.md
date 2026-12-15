@@ -1,6 +1,34 @@
-# 🛠️ LochViewer - Developer & Mathematical Specification (v2.5.11)
+# 🛠️ LochViewer - Developer & Mathematical Specification (v2.5.19)
 
 *Comprehensive technical architecture, mathematical formulations, shader models, and Web Worker data flows for developers and contributors.*
+
+### Audit fixes: dialogs and chunk boundaries (v2.5.19)
+
+`HelpModal` portals a native `<dialog>` to `document.body`, uses `showModal()`/`close()` for top-layer background inertness and restores a still-connected opener on cleanup. The title is linked by `useId()`/`aria-labelledby`; close receives initial focus. Tab boundaries wrap explicitly, Escape/cancel close, and model/global/sidebar keyboard handlers defer to open native dialogs. The compass uses a native button; the dropzone is a non-interactive drag/drop container with a single native file button. Each app state has one focusable `main#main-content` targeted by the skip link.
+
+The profile effect dynamically imports `speleoAnalysis` and ignores obsolete requests after selection/model changes. `selectProjectedLidarPoints` now returns `Promise<LidarSelectionResult>` and imports Three.js only after input validation; its camera projection math is unchanged. The brush handler awaits selection, rejects results for a replaced cave and clears busy state in `finally`. Vite separates `vendor-geotiff` from the eager `vendor-geo` (proj4) chunk, preserving worker ES imports. No worker message schemas or rendering algorithms change. Verify welcome resource requests as well as parsing, exports, measurement and brush selection; a smaller initial download is not a 60 FPS claim.
+
+Vite's shared preload and CommonJS helpers live in `vendor-runtime`, preventing a dynamic decoder chunk from becoming an eager dependency just to provide those helpers.
+
+### Contour visibility and export controls (v2.5.18)
+
+`ContourLabelItem` omits `distanceFactor`: 11 px text no longer shrinks with distance. `ContourLabels` projects candidates through the camera to NDC, including the parent `(offset.x, offset.z, -offset.y)` translation. Only points inside ±0.92 NDC and ±1 depth are considered, preferring the viewport center. A 64 × 24 px collision box prevents overlap, capped at one label per elevation and 36 total. Values are `targetAlt + surfaceOffset.z`; NoData edges are skipped. Selection runs on remount after motion, without a new `useFrame` loop. The export worker protocol is unchanged. Buttons use scoped CSS color variables, gradients, lower borders and existing Lucide icons.
+
+### Surface export and worker protocol (v2.5.16)
+
+V2.5.17: `TerrainExportPanel` owns the resulting Blob URL in `result` state; effect cleanup revokes it on replacement or unmount, not on a timer. Automatic clicking is preserved, alongside a persistent download link providing a real user gesture. Readiness does not claim successful disk storage. A failed `postMessage` terminates the worker. E2E covers replacing a LOX surface with 500 × 500 DMR and a real raster, suppressing automatic clicks and manually downloading GeoTIFF/ZIP.
+
+`TerrainExportPanel` owns crop, CRS, image mode and progress locally without changing `App` or Canvas state. `terrainExport.worker.ts` receives `{format: 'tiff'|'jpg'|'therion', surface, crop: {x,y,width,height}, epsg, offset, texture?}` and returns `{blob,name,width,height,resampled}` or `{error}`. The live DTM buffer is cloned, not transferred away from the scene. The worker terminates on completion, cancellation, surface replacement or unmount.
+
+Sample calibration is `X = xOrigin + col·xx + row·xy`, `Y = yOrigin + col·yx + row·yy`. Add `surfaceOffset.xy` to coordinates and `surfaceOffset.z` to heights. Do not add scene `centerOffset`. Rotated grids use an inscribed north-up rectangle: scale its half-extents until inverse-affine corner coordinates all fit inside the crop, then bilinearly interpolate four neighboring samples. Missing elevations are not invented.
+
+The existing `geotiff.writeArrayBuffer` writes Float64, `GTRasterTypeGeoKey=2` (PixelIsPoint), projected EPSG, tiepoint/pixel scale, `GDAL_NODATA=nan`, and a height-system `ImageDescription`. The parser uses GeoTIFF 3 `getValue`, preserves EPSG, the height system of our exports and `noDataMask`, and reads `ModelTransformation`. Valid zero elevations remain valid.
+
+Therion uses the southwest sample as grid origin and north-to-south TXT rows without `grid-flip`. JPG pixel edges extend half a sample beyond the outer samples; JGW uses the same reference. `EPSG:5514` maps to `cs ijtsk`; east/north rasters labeled `EPSG:3046` use equivalent `cs EPSG:25834` with east/north axes. Incomplete grids are rejected for Therion. `OffscreenCanvas` creates JPG from height-field normals or calibrated texture samples. WMS images use the S-JTSK bbox; custom/LOX images use their calibration.
+
+A small ZIP STORE/CRC32 helper avoids a new dependency. Crop limit: 4 million samples; JPG maximum: 16384 pixels per side. Export does not write LOX or modify cave sources. Selecting EPSG declares CRS rather than reprojecting; unknown CRS must not be silently guessed.
+
+JPG/Therion additionally require `dx = -yy`: Therion bitmap calibration uses a similarity transform, not a general affine transform. Normalization chooses the smaller native axis spacing (bounded by the inscribed rectangle dimensions), rounds sample counts down and centers the result. Remote texture cache entries carry the surface reference, source and resolution; the panel rejects unrelated or stale entries. Vite workers use ES format for the dynamic GeoTIFF import. Deferred `ImageDescription` is read with `loadValue`.
 
 ### Contour Rendering 60 FPS Performance Architecture (v2.5.11)
 
@@ -8,14 +36,11 @@
    - **Root Cause**: Each elevation contour label previously instantiated an independent `@react-three/drei` `<Html>` component. On steep or large terrains (e.g., 500 m DMR 5.0), this generated 100–400 active DOM elements. During camera orbit and panning, Drei ran 3D-to-2D matrix unprojections and DOM inline transform modifications (`style.transform`) on every frame (16.6 ms). Combined with CSS `backdropFilter: blur` and per-label `useFrame` distance calculations, this caused severe layout thrashing and dropped frame rates to 15–25 FPS.
    - **Motion Gate (`isMoving`)**:
      ```typescript
-     const ContourLabels = React.memo(({ surface, majorInterval, color, opacity, isMoving }: any) => {
-       if (isMoving) return null;
-       // ... point extraction
-     });
+     {!isMoving && terrainReadyForFullDetail && <ContourLabels {...labelProps} />}
      ```
      During continuous camera navigation (`isMoving === true`), DOM label projection is completely deferred (0 DOM operations). Once motion ceases (180 ms idle threshold), labels cleanly remount.
    - **`ContourLabelItem` Simplification**:
-     Removed per-item `useFrame` hook, removed expensive GPU `backdropFilter: blur(2px)`, and eliminated CSS transition fight. Perspective scaling is handled directly by Drei's native `distanceFactor={85}` alongside hardware GPU layer promotion (`willChange: transform`). Label budget is constrained to a maximum of 36 globally and 3 per elevation contour.
+     Removed per-item `useFrame`, expensive GPU `backdropFilter: blur(2px)`, and conflicting CSS transitions. Since v2.5.18, text has fixed screen size without `distanceFactor`, capped at 36 labels and one per visible elevation.
 
 2. **Shared Lightweight Contour Material (`MeshBasicMaterial` in `TerrainMesh`)**:
    - **Root Cause**: Previously, each terrain tile instantiated its own `MeshStandardMaterial` ($N$ tiles = $N$ compilations). Standard materials performed full PBR lighting calculations (4 lights, normal matrices, diffuse/specular evaluation) across 500,000 triangles, only for the `#include <dithering_fragment>` injection to overwrite the fragment color with an unlit line color. Face culling was also disabled (`DoubleSide`).

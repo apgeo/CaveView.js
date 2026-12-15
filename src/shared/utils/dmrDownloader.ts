@@ -247,6 +247,7 @@ export async function createDmr5Surface(
 
   const { parseGeoTiff } = await import('@v1/parsers/tiffParser');
   const surface = await parseGeoTiff(tifBuffer, tfwText, centerOffset);
+  surface.epsg = 3046;
 
   // 1. Zisťovanie stredu stiahnutého rastra vo WGS84 pre výpočet odľahlosti kvázigeoidu
   const extentWidth = surface.dtm.samples * Math.abs(surface.dtm.calib.xx || 1.0);
@@ -302,11 +303,13 @@ export async function createDmr5Surface(
           xy: yTarget[0] - oTarget[0],
           yy: yTarget[1] - oTarget[1],
         };
+        surface.epsg = 5514;
         surface.centerOffset = { ...cave.centerOffset };
       } catch (e) {
         console.error('[DMR5] Reprojection from UTM34 to S-JTSK failed:', e);
       }
     } else {
+      surface.epsg = undefined;
       // Jaskyňa je v lokálnych meračských súradniciach, ale máme GPS referenčného vchodu
       const ref = findReferenceStation(cave);
       const refPos = ref?.station?.pos || (ref && ref.idx >= 0 && cave.stations ? cave.stations[ref.idx] : null) || { x: 0, y: 0, z: 0 };

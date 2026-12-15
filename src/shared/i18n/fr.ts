@@ -68,6 +68,8 @@ export const fr = {
     fullscreen: "Plein écran", appearance: "Apparence et légende", language: "Langue",
   },
   app: {
+    skipToMain: "Aller au contenu principal",
+    mainRegion: "Modèle 3D et commandes",
     title: "LochViewer",
     tagline: "Visualisation 3D moderne de grottes",
   },
@@ -277,6 +279,7 @@ export const fr = {
     surface: "Surface", // untranslated
   },
   status: {
+    lidarEditFailed: "Impossible de démarrer l’édition LiDAR",
     dmr5Downloading: "Downloading the DMR 5.0 elevation model ({0}×{1} m)...", // untranslated
     dmr5Processing: "Processing the DMR 5.0 GeoTIFF and building the 3D surface...", // untranslated
     dmr5Bpv: "Bpv m a.s.l. (-{0} m quasigeoid)", // untranslated
@@ -421,6 +424,7 @@ export const fr = {
     apply: "Apply calibration", // untranslated
   },
   compass: {
+    resetNorth: "Réorienter vers le nord",
     heading: "Heading: {0}° ({1}) • Click to reset North", // untranslated
     north: "N", // untranslated
   },
@@ -438,6 +442,12 @@ export const fr = {
     top: "Top", // untranslated
   },
   help: {
+    closeGuide: "Close user guide", // untranslated
+    keyboardAccess: "Keyboard: the first Tab offers a skip to main content. Activate the file picker (including .tif/.tiff) and compass with Enter or Space. Within this guide, Tab/Shift+Tab cycle through its controls; Escape closes it and restores focus to the opener or mobile menu. Model shortcuts pause while a dialog is open.", // untranslated
+    tExportHint: "If an export does not download automatically, use “Download prepared file” below the export buttons. The panel also explains disabled controls (CRS, crop or texture).", // untranslated
+    tExport: "Cropped surface export", // untranslated
+    tExportDesc: "Surface & Terrain → Export surface: current-height GeoTIFF, JPG (hillshade or texture), or Therion ZIP (TH + TXT + JPG, JGW and SK/EN READMEs). Crop uses zero-based columns/rows independently of 3D clipping. Confirm CRS; selecting EPSG is not reprojection. Rotated grids are resampled to an inscribed rectangle. JPG/Therion use square pixels; edges may be trimmed. Therion requires complete elevations and original cave sources. Surface offset is included; cave offset is not.", // untranslated
+    tExportButtons: "Export buttons with icons: blue GeoTIFF, purple JPG, amber Therion ZIP and green prepared-file download.", // untranslated
     title: "LochViewer — User Guide", // untranslated
     subtitle: "Comprehensive guide to tools, shortcuts & workflows v{0} (Stitch CAD Design)", // untranslated
     tabBasics: "Formats & Topbar", // untranslated
@@ -554,8 +564,8 @@ export const fr = {
     tContoursDesc: "Contours are unified into a single row with direct color pickers for thin base and thick major lines alongside the toggle switch; texture (JPG/PNG) is positioned as the final terrain option.", // untranslated
     tOpacity: "Surface Opacity", // untranslated
     tOpacityDesc: "Dedicated opacity slider for shaded relief and height network.", // untranslated
-    tLabels: "Contour Altitudes & 60 FPS Motion", // untranslated
-    tLabelsDesc: "Dual-axis elevation detection with optimized rendering. During camera motion, DOM labels are deferred and contour lines utilize a lightweight shared MeshBasicMaterial with hardware culling for instant response and guaranteed 60 FPS.", // untranslated
+    tLabels: "Contour altitudes", // untranslated
+    tLabelsDesc: "Enable “Show altitudes” in terrain details with contours enabled. Labels keep a readable screen size when zoomed out, use non-overlapping positions in the current viewport and include the surface offset. They hide during motion and return after settling.", // untranslated
     tTransparency: "Persistent Transparency", // untranslated
     tTransparencyDesc: "Surface and wall transparency remains active during camera movement without flipping to opaque.", // untranslated
     tInstant: "Instant 60 FPS", // untranslated
@@ -830,12 +840,48 @@ export const fr = {
     failed: "Error generating the Splay SDF walls: {0}", // untranslated
     workerFailed: "Splay SDF worker error: {0}", // untranslated
   },
+  terrainExport: {
+    title: "Exporter le terrain",
+    surface: "Terrain",
+    crs: "Système de coordonnées confirmé",
+    unknown: "Choisir le SCR ; aucune reprojection",
+    x: "Première colonne (depuis 0)",
+    y: "Première ligne (depuis 0)",
+    width: "Nombre de colonnes",
+    height: "Nombre de lignes",
+    reset: "Terrain entier",
+    image: "Image",
+    shade: "Relief ombré",
+    texture: "Texture actuelle",
+    tiff: "GeoTIFF recadré",
+    jpg: "JPG recadré",
+    therion: "Therion : TH + TXT + JPG (ZIP)",
+    busy: "Exportation…",
+    done: "Fichier prêt",
+    cancel: "Annuler l'exportation",
+    save: "Télécharger le fichier préparé",
+    missingCrs: "GeoTIFF et ZIP Therion désactivés : choisissez le SCR ci-dessus. LOX ne fournit pas de SCR fiable.",
+    invalidCrop: "Exportation désactivée : choisissez un recadrage valide de 2 × 2 à 4 millions de points.",
+    missingTexture: "Texture indisponible : choisissez le relief ombré ou attendez le chargement.",
+    saveHint: "Si le téléchargement ne démarre pas automatiquement, utilisez ce lien.",
+    hint: "Recadrage indépendant des coupes 3D, par échantillons de la grille chargée. Décalage du terrain inclus, celui de la grotte exclu.",
+    rotated: "Grille ajustée : rectangle intérieur orienté au nord. JPG/Therion utilisent des pixels carrés ; les bords peuvent être recadrés.",
+    error: "Échec de l'exportation",
+    choose: "Confirmer le SCR du terrain et vérifier le référentiel vertical inconnu.",
+  },
   changelog: {
-    current: "Removal of SSAO and a tidier interface", // untranslated
-    current_1: "Ambient Occlusion (SSAO) removed entirely — it had no real use and kept looking too dark", // untranslated
-    current_2: "Internal work labels removed from captions (e.g. \"(2A)\", \"(2C)\", \"(3C)\")", // untranslated
-    current_3: "The Splay switch now hides or shows the rays and their end dots together", // untranslated
+    current: "Accessibility and a faster start", // untranslated
+    current_1: "An accessible guide: focus stays in the dialog, Escape closes it and focus returns", // untranslated
+    current_2: "A compass operable from the keyboard, the TIFF file choice fixed and a link that skips the navigation", // untranslated
+    current_3: "The 3D analysis and the GeoTIFF decoder load only when needed, not on the start page", // untranslated
     badgeCurrent: "Current", // untranslated
+    v2_5_18: "Readable contour altitudes and surface export", // untranslated
+    v2_5_18_1: "Contour altitudes keep a constant size and are chosen from the current view", // untranslated
+    v2_5_18_2: "Clearly coloured GeoTIFF, JPG and Therion ZIP exports with a manual download link", // untranslated
+    v2_4_22: "Removal of SSAO and a tidier interface", // untranslated
+    v2_4_22_1: "Ambient Occlusion (SSAO) removed entirely — it had no real use and kept looking too dark", // untranslated
+    v2_4_22_2: "Internal work labels removed from captions (e.g. \"(2A)\", \"(2C)\", \"(3C)\")", // untranslated
+    v2_4_22_3: "The Splay switch now hides or shows the rays and their end dots together", // untranslated
     v2_4_20: "The model no longer darkens when the camera stops", // untranslated
     v2_4_20_1: "The real cause: wall transparency (75 % by default) switched on when the camera stopped and the dark background showed through", // untranslated
     v2_4_20_2: "New default: wall transparency 100 % (opaque) — the model no longer darkens by itself", // untranslated

@@ -9,6 +9,11 @@ export async function parseGeoTiff(
   const tiff = await fromArrayBuffer(tifBuffer);
   const image = await tiff.getImage();
   const rasters = await image.readRasters();
+  const geoKeys = image.getGeoKeys();
+  const projectedCode = Number(geoKeys?.ProjectedCSTypeGeoKey);
+  const epsg = Number.isInteger(projectedCode) && projectedCode > 0 && projectedCode < 32767 ? projectedCode : undefined;
+  const description = String(await image.getFileDirectory().loadValue('ImageDescription') || '');
+  const exportedHeightSystem = description.startsWith('LochViewer terrain;') ? description.match(/heights=(bpv|etrs89);/)?.[1] : undefined;
   
   let width = image.getWidth();
   let height = image.getHeight();
@@ -34,17 +39,21 @@ export async function parseGeoTiff(
     }
   } else {
     const tiePoints = await image.getTiePoints();
-    const fileDirectory = image.getFileDirectory() as any;
-    if (tiePoints && tiePoints.length > 0) {
+    const fileDirectory = image.getFileDirectory();
+    const transform = fileDirectory.getValue('ModelTransformation') as number[] | undefined;
+    const pixelScale = fileDirectory.getValue('ModelPixelScale') as number[] | undefined;
+    if (transform?.length === 16) {
+      xOrigin = transform[3]; yOrigin = transform[7];
+      xx = transform[0]; xy = transform[1]; yx = transform[4]; yy = transform[5];
+    } else if (tiePoints && tiePoints.length > 0) {
       const tp = tiePoints[0];
       // geotiff.js TiePoint: {i, j, k} = raster pixel coords, {x, y, z} = world coords
       xOrigin = tp.x;  
       yOrigin = tp.y;
       // Adjust for pixel offset: tiepoint refers to pixel (i,j), origin is top-left corner
-      xOrigin = xOrigin - tp.i * (fileDirectory.ModelPixelScale?.[0] || 1);
-      yOrigin = yOrigin + tp.j * (fileDirectory.ModelPixelScale?.[1] || 1);
+      xOrigin = xOrigin - tp.i * (pixelScale?.[0] || 1);
+      yOrigin = yOrigin + tp.j * (pixelScale?.[1] || 1);
 
-      const pixelScale = fileDirectory.ModelPixelScale;
       if (pixelScale) {
         xx = pixelScale[0];
         yy = -pixelScale[1];
@@ -77,9 +86,8 @@ export async function parseGeoTiff(
   }
 
   // ── Read actual NoData value from metadata ──
-  const fileDir = image.getFileDirectory() as any;
   let noDataVal: number | null = null;
-  const noDataStr = fileDir.GDAL_NODATA;
+  const noDataStr = image.getFileDirectory().getValue('GDAL_NODATA');
   if (noDataStr != null) {
     noDataVal = parseFloat(String(noDataStr).trim());
     if (!isFinite(noDataVal)) noDataVal = null;
@@ -88,15 +96,17 @@ export async function parseGeoTiff(
   let minZ = Infinity;
   let maxZ = -Infinity;
   const dtmData = new Float64Array(data.length);
+  const noDataMask = new Uint8Array(data.length);
   for (let i = 0; i < data.length; i++) {
     const val = data[i];
     // Filter NoData: exact match, NaN, large negative, or suspiciously large positive
     const isNoData = isNaN(val) 
       || val < -9000 
       || val > 1e30
-      || (noDataVal !== null && Math.abs(val - noDataVal) < 1e20);
+      || (noDataVal !== null && val === noDataVal);
     if (isNoData) {
       dtmData[i] = 0;
+      noDataMask[i] = 1;
     } else {
       dtmData[i] = val;
       if (val < minZ) minZ = val;
@@ -116,11 +126,14 @@ export async function parseGeoTiff(
   };
 
   return {
+    epsg,
+    heightSystem: exportedHeightSystem as CaveSurface['heightSystem'],
     dtm: {
       data: dtmData,
       samples: width,
       lines: height,
-      calib
+      calib,
+      noDataMask,
     },
     bitmapUrl: null,
     centerOffset: centerOffset || { x: 0, y: 0, z: 0 },

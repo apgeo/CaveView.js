@@ -33,6 +33,7 @@ export default defineConfig({
     __LV_LIBRARY__: 'false',
   },
   plugins: [react()],
+  worker: { format: 'es' },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -57,6 +58,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.includes('commonjsHelpers') || id.includes('vite/preload-helper')) return 'vendor-runtime';
           if (!id.includes('node_modules')) return;
           const normalized = id.replace(/\\/g, '/');
           if (normalized.includes('/node_modules/react/') || normalized.includes('/node_modules/react-dom/')) {
@@ -71,7 +73,10 @@ export default defineConfig({
           if (normalized.includes('/node_modules/three-geo/')) {
             return 'vendor-mapbox-terrain';
           }
-          if (normalized.includes('/node_modules/geotiff/') || normalized.includes('/node_modules/proj4/')) {
+          if (normalized.includes('/node_modules/geotiff/')) {
+            return 'vendor-geotiff';
+          }
+          if (normalized.includes('/node_modules/proj4/')) {
             return 'vendor-geo';
           }
         },

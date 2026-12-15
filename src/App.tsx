@@ -1,5 +1,5 @@
 import { NavigationSidebar } from '@shared/components/NavigationSidebar/NavigationSidebar';
-import { activeRecorders, drawingSurfaces, inFullscreen, instanceElement, type HandedModel, instanceEvents, instanceRoot, instanceSize, isInShadowRoot, isTyping, keyboardEvents, requestView, SET_VIEW_EVENT, type SetViewDetail } from '@shared/utils/instanceRoot'
+import { activeRecorders, drawingSurfaces, inFullscreen, instanceElement, type HandedModel, instanceEvents, instanceRoot, instanceSize, isInShadowRoot, isTyping, keyboardEvents, OPEN_DIALOG, requestView, SET_VIEW_EVENT, type SetViewDetail } from '@shared/utils/instanceRoot'
 import { ALL_FULL_CONTROLS, LoadFailure, type HostLink, type HostSettings, type ShownModel } from '@shared/host/hostLink'
 import { describeLeg, describeModel, describeStation, modelLayers } from '@shared/host/modelReport'
 import { themeColours } from '@shared/host/theme'
@@ -30,10 +30,11 @@ import { ErrorBoundary } from '@shared/components/ErrorBoundary';
 import { loadGoogleIdentity } from '@shared/utils/googleIdentity';
 import { tryUtmToWgs84, tryJtskToWgs84, worldToWgs84, getZbgisPointUrl } from "@shared/utils/coords";
 import type { ParsedCave, ViewerOptions, CaveSurface, StationLabel, Vec3, ViewerCameraSnapshot, ViewPreset } from '@shared/types';
+import type { DownloadedSurfaceTexture } from '@shared/utils/terrainExport';
 import type { TextureDownloadInspector } from '@shared/utils/XyzTileDownloader';
 import { clearBrowserTileCache } from '@shared/utils/tileCache';
 import { isHosted } from '@shared/utils/hosted';
-import { calculateVolumeAndProfile } from '@shared/utils/speleoAnalysis';
+import type { ProfileResult } from '@shared/utils/speleoAnalysis';
 import { calculateTectonics } from '@shared/utils/tectonics';
 import { getSjtskBoundsFromDtm } from '@shared/utils/surfaceBounds';
 import { createSurfaceTextureCalibrationFromSjtskBbox, parseSjtskBboxCalibrationText } from '@shared/utils/surfaceTextureCalibration';
@@ -89,6 +90,8 @@ type LidarPlanMapWorkerMessage =
 // The text of every entry is in the catalogues, under changelog.<key> and changelog.<key>_<n>.
 const WELCOME_CHANGELOG = [
   { version: APP_VERSION, current: true, key: 'current', items: 3 },
+  { version: '2.5.18', key: 'v2_5_18', items: 2 },
+  { version: '2.4.22', key: 'v2_4_22', items: 3 },
   { version: '2.4.20', key: 'v2_4_20', items: 3 },
   { version: '2.4.19', key: 'v2_4_19', items: 3 },
   { version: '2.4.18', key: 'v2_4_18', items: 3 },
@@ -939,6 +942,9 @@ export default function App({ mounted }: AppProps = {}) {
   const hostSettings: HostSettings | null = useSyncExternalStore(link ? link.subscribe : neverChanges, link ? link.getSettings : noSettings)
   // The toolbar, the sidebar and the cards and panels over the 3D view.
   const showChrome = !hostSettings || hostSettings.chrome === 'full'
+  // The application's own page has one main region; a mounted instance sits inside a host's page,
+  // which has its own, so there the same region is a plain element.
+  const Landmark = mounted ? 'div' : 'main'
   // The one small strip of controls over the 3D view.
   const compactChrome = hostSettings?.chrome === 'compact'
   // Whether a click on a station opens the station card.
@@ -1096,7 +1102,7 @@ export default function App({ mounted }: AppProps = {}) {
     events.addEventListener(NOTICE_EVENT, onNotice)
     return () => events.removeEventListener(NOTICE_EVENT, onNotice)
   }, [])
-  const [downloadableTexture, setDownloadableTexture] = useState<{ dataUrl: string, bbox: string } | null>(null)
+  const [downloadableTexture, setDownloadableTexture] = useState<DownloadedSurfaceTexture | null>(null)
   const [textureDownloadInfo, setTextureDownloadInfo] = useState<TextureDownloadInspector | null>(null)
   const [isDmrDownloading, setIsDmrDownloading] = useState(false)
   const dmrDownloadRef = useRef<AbortController | null>(null)
@@ -1126,7 +1132,9 @@ export default function App({ mounted }: AppProps = {}) {
   const [lidarKeepSelectionCount, setLidarKeepSelectionCount] = useState(0)
   const [lidarEditBusy, setLidarEditBusy] = useState(false)
   const [lidarEditRemovedCount, setLidarEditRemovedCount] = useState(0)
-  const [selectedSegmentProfile, setSelectedSegmentProfile] = useState<ReturnType<typeof calculateVolumeAndProfile> | null>(null)
+  const [selectedSegmentProfile, setSelectedSegmentProfile] = useState<ProfileResult | null>(null)
+  const currentCaveRef = useRef(cave)
+  currentCaveRef.current = cave
 
   const lidarWorkerRef = useRef<Worker | null>(null)
   const lidarMapWorkerRef = useRef<Worker | null>(null)
@@ -1548,6 +1556,8 @@ export default function App({ mounted }: AppProps = {}) {
     const handleGlobalKeyDown = (event: Event) => {
       const e = event as KeyboardEvent
       if (isTyping(e)) return
+      // An open dialog (the guide) has the keys to itself: the model's shortcuts wait.
+      if (e.defaultPrevented || (anchor?.getRootNode() as Document | ShadowRoot | undefined)?.querySelector(OPEN_DIALOG)) return
       if (e.ctrlKey || e.altKey || e.metaKey) return
 
       if (e.key === 'o' || e.key === 'O') {
@@ -1693,7 +1703,7 @@ export default function App({ mounted }: AppProps = {}) {
     return result.removedCount;
   }, [cave, commitEditedLidarCave, lang, pushLidarUndoSnapshot]);
 
-  const selectLidarStrokePoints = useCallback((stroke: LidarScreenPoint[], existingMask?: Uint8Array | null) => {
+  const selectLidarStrokePoints = useCallback(async (stroke: LidarScreenPoint[], existingMask?: Uint8Array | null) => {
     if (!cave?.points || cave.pointCount === 0 || !cameraData) return null;
     const canvas = getActiveViewerCanvas();
     if (!canvas) return null;
@@ -1721,9 +1731,10 @@ export default function App({ mounted }: AppProps = {}) {
     }
 
     setLidarEditBusy(true);
-    window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(async () => {
       try {
-        const selection = selectLidarStrokePoints(stroke, mode === 'keep' ? lidarKeepMaskRef.current : null);
+        const selection = await selectLidarStrokePoints(stroke, mode === 'keep' ? lidarKeepMaskRef.current : null);
+        if (currentCaveRef.current !== cave) return;
         if (!selection || selection.newlySelectedCount === 0) {
           setAppStatus({
             msg: t('status.lidarBrushEmpty'),
@@ -1749,11 +1760,17 @@ export default function App({ mounted }: AppProps = {}) {
             type: 'success',
           });
         }
+      } catch (error) {
+        setAppStatus({
+          msg: t('status.lidarEditFailed'),
+          type: 'error',
+        });
+        console.warn('Failed to select LiDAR points:', error);
       } finally {
         setLidarEditBusy(false);
       }
     });
-  }, [applyLidarMaskEdit, cameraData, lang, lidarEditBusy, selectLidarStrokePoints]);
+  }, [applyLidarMaskEdit, cameraData, cave, lang, lidarEditBusy, selectLidarStrokePoints]);
 
   const applyLidarKeepSelection = useCallback(() => {
     const mask = lidarKeepMaskRef.current;
@@ -2167,13 +2184,16 @@ export default function App({ mounted }: AppProps = {}) {
       };
     }
     
-    try {
-      const profile = calculateVolumeAndProfile(activeSegment, cave);
-      setSelectedSegmentProfile(profile);
-    } catch (e) {
+    let cancelled = false;
+    setSelectedSegmentProfile(null);
+    import('@shared/utils/speleoAnalysis').then(({ calculateVolumeAndProfile }) => {
+      if (!cancelled) setSelectedSegmentProfile(calculateVolumeAndProfile(activeSegment, cave));
+    }).catch(e => {
+      if (cancelled) return;
       console.warn("Failed to calculate segment profile:", e);
       setSelectedSegmentProfile(null);
-    }
+    });
+    return () => { cancelled = true; };
   }, [selectedStations, cave]);
 
   const handleSurfaceClick = useCallback((origX: number, origY: number, altitude: number, screenX: number, screenY: number, ctrlKey: boolean = false) => {
@@ -3070,6 +3090,8 @@ export default function App({ mounted }: AppProps = {}) {
               xy: yTarget[0] - oTarget[0],
               yy: yTarget[1] - oTarget[1]
             };
+            const utmZone = caveProj.match(/\+zone=(\d+)/)?.[1];
+            newSurface.epsg = caveProj === SJTSK_DEF ? 5514 : utmZone ? 32600 + Number(utmZone) : undefined;
             console.log('[TIFF] Reprojection successful:', newSurface.dtm.calib);
           } catch(e) {
             console.error('[TIFF] Failed to reproject:', e);
@@ -3620,7 +3642,7 @@ export default function App({ mounted }: AppProps = {}) {
     bytes > 1024 * 1024 ? (bytes / 1024 / 1024).toFixed(2) + ' MB' : (bytes / 1024).toFixed(1) + ' KB'
 
   const handleProcessingEnd = useCallback(() => setProcessingInfo(null), [])
-  const handleTextureReady = useCallback((dataUrl: string, bbox: string) => setDownloadableTexture({ dataUrl, bbox }), [])
+  const handleTextureReady = useCallback((texture: DownloadedSurfaceTexture) => setDownloadableTexture(texture), [])
   const handleSurfaceOffsetChange = useCallback((offset: Vec3) => setOpts(prev => ({ ...prev, surfaceOffset: offset })), [])
   const manualConnectionMemo = useMemo(() => {
     if (selectedStations.length !== 2 || !selectedStations[0] || !selectedStations[1] || !cave) return null
@@ -3722,6 +3744,11 @@ export default function App({ mounted }: AppProps = {}) {
       {/* The first element, always there: the instance is found from it. Its rules are in the
           application's stylesheet, which whoever mounts the application puts where it renders. */}
       <template ref={anchorRef} />
+      {/* A keyboard reader's way past the start screen's controls, on the application's own page
+          only: inside a host's page the link would point into a shadow root, and the host has its own. */}
+      {!__LV_LIBRARY__ && !mounted && !isEmbedMode && (
+        <a className="skip-main" href="#main-content">{t('app.skipToMain')}</a>
+      )}
 
       {/* The start screen sizes this canvas as it draws on it. A driven instance may show no start
           screen and still shows the background, so there the canvas is stretched over the instance. */}
@@ -3732,7 +3759,7 @@ export default function App({ mounted }: AppProps = {}) {
         {/* ── WELCOME ── */}
         {showStart && (appState === 'welcome' || appState === 'error') && (
           <div className="welcome">
-            <div className="welcome-main">
+            <Landmark className="welcome-main" id="main-content" tabIndex={-1}>
               <div style={{ textAlign: 'center' }}>
                 <div className="logo-icon">🏔️</div>
                 <h1 className="logo-title" style={{ marginBottom: '3.2px' }}>LochViewer v{APP_VERSION}</h1>
@@ -3747,8 +3774,6 @@ export default function App({ mounted }: AppProps = {}) {
                 onDragOver={e => { e.preventDefault(); setIsDragging(true) }}
                 onDragLeave={e => { e.preventDefault(); setIsDragging(false) }}
                 onClick={() => fileInputRef.current?.click()}
-                role="button" tabIndex={0}
-                onKeyDown={e => e.key === 'Enter' && fileInputRef.current?.click()}
               >
                 <span className="dz-icon">📂</span>
                 <p className="dz-title">{t('welcome.dzTitle')}</p>
@@ -3761,7 +3786,7 @@ export default function App({ mounted }: AppProps = {}) {
                 >
                   📁 {t('welcome.selectFile')}
                 </button>
-                <input ref={fileInputRef} type="file" aria-label={t('welcome.selectFile')} accept=".lox,.3d,.plt,.ply,.stl" onChange={e => {
+                <input ref={fileInputRef} type="file" aria-label={t('welcome.selectFile')} accept=".lox,.3d,.plt,.ply,.stl,.tif,.tiff" onChange={e => {
                   const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''
                 }} />
               </div>
@@ -3825,7 +3850,7 @@ export default function App({ mounted }: AppProps = {}) {
                   </button>
                 </div>
               </div>}
-            </div>
+            </Landmark>
 
             {/* Scrollable Changelog Sidebar */}
             <div className="welcome-sidebar">
@@ -3854,7 +3879,7 @@ export default function App({ mounted }: AppProps = {}) {
 
         {/* ── LOADING ── */}
         {appState === 'loading' && showChrome && (
-          <div className="loading-screen">
+          <Landmark className="loading-screen" id="main-content" tabIndex={-1} aria-live="polite">
             <div className="load-icon">⛏️</div>
             <div>
               <div className="load-title">
@@ -3866,7 +3891,7 @@ export default function App({ mounted }: AppProps = {}) {
               <div className="prog-bar" style={{ width: `${progress}%` }} />
             </div>
             <div className="prog-pct">{progress}%</div>
-          </div>
+          </Landmark>
         )}
 
         {/* ── VIEWER ── */}
@@ -3965,7 +3990,7 @@ export default function App({ mounted }: AppProps = {}) {
             </div>
             )}
 
-            <div className="viewer-body">
+            <Landmark className="viewer-body" id="main-content" tabIndex={-1} aria-label={t('app.mainRegion')}>
               <div className="canvas-wrap" style={isEmbedMode ? { paddingTop: 36 } : undefined}>
                 <Suspense fallback={
                   <div className="loading-overlay">
@@ -4172,7 +4197,7 @@ export default function App({ mounted }: AppProps = {}) {
             />
             </>}
             <ProcessingOverlay info={processingInfo} lang={lang} />
-          </div>
+          </Landmark>
         </div>
       )}
     </div>

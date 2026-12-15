@@ -117,8 +117,10 @@ export interface Calibration {
 
 /** Parsed terrain surface (LOX type 5 + type 6) */
 export interface CaveSurface {
+  /** Explicit projected CRS, when preserved from the source. Never infer it silently on export. */
+  epsg?: number
   /** Width × Height elevation grid in metres (Float64, row-major) */
-  dtm: { data: Float64Array; samples: number; lines: number; calib: Calibration }
+  dtm: { data: Float64Array; samples: number; lines: number; calib: Calibration; noDataMask?: Uint8Array }
   /** Raw bitmap data if extracted from file */
   bitmapData?: Uint8Array | null
   /** MIME type of bitmapData */

@@ -130,6 +130,54 @@
 .nav-panel-content .btn-back { white-space: normal; min-height: 36px; }
 .nav-panel-content input[type="file"] { max-width: 100%; font-size: 11px; }
 .nav-panel-content label.btn-back { display: flex; flex-direction: column; align-items: flex-start; }
+.terrain-export { padding: 10px; border: 1px solid var(--cv-border); border-radius: 6px; font-size: 11px; line-height: 1.5; }
+.terrain-export summary { cursor: pointer; min-height: 24px; }
+.terrain-export summary::after { content: '+'; margin-left: auto; }
+.terrain-export[open] > summary::after { content: '-'; }
+.terrain-export fieldset { display: grid; gap: 7px; min-width: 0; margin: 0; padding: 8px 0 0; border: 0; }
+.terrain-export label { display: grid; gap: 3px; min-width: 0; }
+.terrain-export input, .terrain-export select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 5px 6px;
+  border: 1px solid var(--cv-border);
+  border-radius: 4px;
+  background: var(--cv-surface-low);
+  color: var(--cv-text);
+  font: 11px var(--cv-font-mono);
+}
+.terrain-export p { margin: 0; color: var(--cv-text-muted); font-size: 10px; }
+.terrain-export .btn-back { width: 100%; margin: 0; justify-content: center; }
+.terrain-export > .btn-back { margin-top: 7px; }
+.terrain-export-result { display: grid; gap: 5px; margin-top: 8px; }
+.terrain-export-result a { box-sizing: border-box; text-decoration: none; }
+.terrain-export :disabled { opacity: 0.6; }
+.terrain-export .terrain-export-action {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--export-border);
+  border-bottom-width: 3px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--export-top), var(--export-bottom));
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 3px 7px #0004, inset 0 1px #ffffff30;
+  text-align: left;
+}
+.terrain-export-action svg { flex-shrink: 0; }
+.terrain-export-tiff { --export-top: #12648b; --export-bottom: #084263; --export-border: #38bdf8; }
+.terrain-export-jpg { --export-top: #6848a1; --export-bottom: #44306e; --export-border: #c4b5fd; }
+.terrain-export-therion { --export-top: #835114; --export-bottom: #59360b; --export-border: #fbbf24; }
+.terrain-export-ready { --export-top: #17684d; --export-bottom: #104633; --export-border: #6ee7b7; }
+.terrain-export-action:not(:disabled):hover { filter: brightness(1.2); box-shadow: 0 4px 10px #0005, inset 0 1px #ffffff50; }
+.terrain-export-action:not(:disabled):active { box-shadow: inset 0 2px 4px #0005; }
+.terrain-export-action:disabled { filter: grayscale(0.7); box-shadow: none; }
 .nav-mobile-launcher { display: none; }
 @container lv (max-width: 768px) {
   .navigation-sidebar { position: absolute; inset: 0 0 0 auto; width: 0; border: 0; }

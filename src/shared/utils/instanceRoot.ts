@@ -213,3 +213,11 @@ export function registerDrawingSurface(surface: DrawingSurface): () => void {
 export function drawingSurfaces(root: Document | ShadowRoot): DrawingSurface[] {
   return Array.from(surfaces.get(root) ?? [])
 }
+
+/**
+ * A dialog that is open and has the keys to itself: a native one, or the guide, which is drawn in the
+ * viewer (marked `data-lv-modal`) rather than raised to the browser's top layer, so as to stay inside a
+ * host's shadow root. While one is open the model's keyboard shortcuts and the drawer's keys wait.
+ * The mobile drawer is a modal dialog too, but it is the one that waits, so it is not marked.
+ */
+export const OPEN_DIALOG = 'dialog[open], [data-lv-modal]'

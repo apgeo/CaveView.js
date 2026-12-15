@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import type { ParsedCave, Vec3, ViewerCameraSnapshot } from '@shared/types';
 import { hasRenderablePointColors, hasUsefulPointColors } from './pointCloudColors';
 
@@ -214,8 +214,8 @@ export function downsampleStrokePoints(points: LidarScreenPoint[], minSpacing: n
   return result;
 }
 
-function createCamera(snapshot: ViewerCameraSnapshot): THREE.PerspectiveCamera {
-  const camera = new THREE.PerspectiveCamera(snapshot.fov, snapshot.aspect, snapshot.near, snapshot.far);
+function createCamera(snapshot: ViewerCameraSnapshot, three: typeof THREE): THREE.PerspectiveCamera {
+  const camera = new three.PerspectiveCamera(snapshot.fov, snapshot.aspect, snapshot.near, snapshot.far);
   camera.position.fromArray(snapshot.position);
   camera.quaternion.fromArray(snapshot.quaternion);
   camera.updateProjectionMatrix();
@@ -266,7 +266,7 @@ function hasNearbyStrokePoint(
   return false;
 }
 
-export function selectProjectedLidarPoints(
+export async function selectProjectedLidarPoints(
   cave: ParsedCave,
   cameraSnapshot: ViewerCameraSnapshot,
   canvasRect: LidarCanvasRect,
@@ -274,7 +274,7 @@ export function selectProjectedLidarPoints(
   radiusPx: number,
   existingMask?: Uint8Array | null,
   calibrationOffset?: Vec3 | null
-): LidarSelectionResult {
+): Promise<LidarSelectionResult> {
   const points = cave.points;
   const pointCount = cave.pointCount;
   const mask = existingMask && existingMask.length === pointCount ? new Uint8Array(existingMask) : new Uint8Array(pointCount);
@@ -284,9 +284,10 @@ export function selectProjectedLidarPoints(
     return { mask, selectedCount, newlySelectedCount: 0 };
   }
 
-  const camera = createCamera(cameraSnapshot);
+  const three = await import('three');
+  const camera = createCamera(cameraSnapshot, three);
   const strokeGrid = createStrokeGrid(strokePoints, radiusPx);
-  const projected = new THREE.Vector3();
+  const projected = new three.Vector3();
   const offsetX = calibrationOffset?.x || 0;
   const offsetY = calibrationOffset?.y || 0;
   const offsetZ = calibrationOffset?.z || 0;

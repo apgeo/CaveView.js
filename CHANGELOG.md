@@ -1,5 +1,30 @@
 # Changelog
 
+## [2.5.19] - 2026-11-04
+### Opravy webového auditu / Web audit fixes
+- Natívny pomenovaný modálny dialóg príručky, fokus, Tab/Shift+Tab, Escape a návrat fokusu; skratky neovládajú pozadie. / Native named guide dialog with focus containment, Escape, restored focus and guarded background shortcuts.
+- Klávesnicový kompas, jedno natívne tlačidlo výberu bez vnorených interaktívnych rolí, filter TIFF, hlavné landmarky a skip-link. Aktualizovaná história vydaní na úvode. / Keyboard compass, upload semantics, TIFF filter, main landmarks, skip link and current welcome release history.
+- Odložená Three.js projekcia/analýza, ochrana zastaraného výsledku a oddelený GeoTIFF chunk; bez zmeny matematiky a protokolov workerov. / Deferred Three.js projection/analysis, stale-result protection and separate GeoTIFF chunk without math or worker protocol changes.
+
+## [2.5.18] - 2026-11-02
+### Čitateľné kóty a výrazné exporty / Readable contour labels and prominent exports
+- Kóty vrstevníc sa už nezmenšujú vzdialenosťou. Výber kandidátov z aktuálneho záberu namiesto okrajov celého rastra, bez prekrývania; správny výškový posun a ignorovanie NoData. / Fixed screen-size contour labels selected within the viewport, with collision filtering, surface elevation offset and NoData handling.
+- Farebné exportné tlačidlá s ikonami, gradientom, výrazným okrajom a tieňom: GeoTIFF modrý, JPG fialový, Therion jantárový, pripravený súbor zelený. / Distinct colored export controls with icons, gradients, borders and shadows.
+
+## [2.5.17] - 2026-11-02
+### Spoľahlivejšie sťahovanie exportov / More reliable export downloads
+- Pripravený GeoTIFF/JPG/Therion ZIP má priamy odkaz na stiahnutie aj pri blokovaní automatických downloadov; Blob URL ostáva platné do výmeny výsledku/povrchu alebo unmount. / Prepared exports retain a direct download link when automatic downloads are blocked.
+- Panel vysvetlí chýbajúce CRS, neplatný výrez a nedostupnú textúru; stav potvrdzuje pripravený súbor, nie uloženie na disk. / Explicit validation messages and truthful file-readiness status.
+- Cleanup workera pri chybe odoslania požiadavky; E2E s celým 500 m DMR a reálnym rastrom vrátane manuálneho downloadu. / Worker cleanup on request failure and full-size DMR download coverage.
+
+## [2.5.16] - 2026-11-02
+### Export povrchu pre GIS a Therion / Surface export for GIS and Therion
+- **Tri varianty orezaného exportu / Three cropped export variants:** GeoTIFF s aktuálnymi výškami a CRS; JPG s tieňovaným reliéfom alebo aktuálnou textúrou; Therion ZIP so `surface.th`, `surface.txt`, `bitmap.jpg`, JGW a README SK/EN. / Current-height georeferenced GeoTIFF, hillshade/current-texture JPG, and a complete Therion source package.
+- **Kalibrácia a bezpečný výrez / Calibration and safe cropping:** Lokálny stav panelu, výber povrchu, vzorkový výrez, explicitné potvrdenie CRS, zachovaný posun povrchu a výškový systém; bilineárne prevzorkovanie natočených mriežok do vnútorného severného obdĺžnika. / Local panel state, surface selection, sample crop, explicit CRS confirmation, retained surface offset and height datum, and safe inscribed north-up resampling.
+- **Worker bez nových závislostí / Worker without new dependencies:** GeoTIFF, obrazové dáta a ZIP sa generujú mimo hlavného vlákna, export sa dá zrušiť. / GeoTIFF, image and ZIP generation run off the main thread with cancellation.
+- **GeoTIFF 3 kompatibilita / Compatibility:** Čítanie kalibrácie a NoData cez `getValue`, zachovanie EPSG a masky chýbajúcich výšok; platné hodnoty sa už nezahadzujú pre príliš široké porovnanie NoData. / Correct calibration/NoData access, EPSG and missing-data mask preservation, and exact numeric NoData comparison.
+- **Presná textúra / Accurate texture:** Štvorcové pixely pre dvojbodovú kalibráciu Therion a kontrola príslušnosti cache k povrchu, zdroju a rozlíšeniu. / Square pixels for Therion two-point calibration; cached textures must match the surface, source and resolution.
+
 ## [2.5.15] - 2026-10-27
 ### Webová kvalita, prístupnosť WCAG 2.2 a SEO optimalizácia / Web Quality, WCAG 2.2 Accessibility & SEO Optimization
 - **100% prístupnosť (WCAG 2.2 AA)**: Všetky prvky pre výber súborov (`<input type="file">` v dropzone aj bočných paneloch) boli doplnené o explicitný atribút `aria-label`, čím sa zabezpečila plná podpora pre asistenčné čítačky obrazovky. Upravené kontrastné pomery pre odznaky verzií (`.changelog-badge`, kontrast 6.8:1), kategórie zmien (`.changelog-group`, kontrast 7.5:1) a odkaz na zásady ochrany osobných údajov (`/privacy.html`, kontrast >6.5:1) tak, aby spoľahlivo prevyšovali prahovú hodnotu WCAG AA 4.5:1. / Reached 100% WCAG 2.2 AA accessibility score: added explicit `aria-label` attributes to all file upload inputs (`<input type="file">`), and increased color contrast ratios for changelog badges (`.changelog-badge`, 6.8:1), changelog category headers (`.changelog-group`, 7.5:1), and privacy footer links (`/privacy.html`, >6.5:1) well above the 4.5:1 threshold.

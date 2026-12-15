@@ -3,6 +3,7 @@ import type { ParsedCave, ViewerOptions, ViewPreset } from '@shared/types';
 import type { Language } from '@shared/i18n';
 import type { FullControlGroups } from '@shared/host/hostLink';
 import type { TextureDownloadInspector } from '@shared/utils/XyzTileDownloader';
+import type { DownloadedSurfaceTexture } from '@shared/utils/terrainExport';
 import type { LidarEditMode } from '@shared/utils/lidarPointEditing';
 import type { LiDARAnomaly, ProfileResult } from '@shared/utils/speleoAnalysis';
 import type { SelStation } from '../../../App';
@@ -88,7 +89,7 @@ export interface NavigationBindings {
   handleFile: (file: File) => Promise<void>
   loadFromUrl: (rawUrl: string, label: string) => Promise<void>
   handleReset: () => void
-  downloadableTexture: { dataUrl: string; bbox: string; } | null
+  downloadableTexture: DownloadedSurfaceTexture | null
   downloadGeneratedTexture: () => void
   handleDownloadDmr5: (lat: number, lon: number, extentMeters: number, heightSystem?: 'bpv' | 'etrs89') => Promise<void>
   isDmrDownloading: boolean

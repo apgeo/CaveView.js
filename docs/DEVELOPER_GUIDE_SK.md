@@ -1,6 +1,34 @@
-# 🛠️ LochViewer - Vývojárska a matematická dokumentácia (v2.5.11)
+# 🛠️ LochViewer - Vývojárska a matematická dokumentácia (v2.5.19)
 
 *Kompletná technická špecifikácia, matematický aparát, architektúra a flow diagramy pre vývojárov.*
+
+### Opravy auditu: dialógy a hranice chunkov (v2.5.19)
+
+`HelpModal` prenesie natívny `<dialog>` portálom do `document.body`, použije `showModal()`/`close()` pre top layer a inertné pozadie a pri cleanup vráti fokus na stále pripojené otvárajúce tlačidlo. Nadpis prepája `useId()`/`aria-labelledby`; po otvorení dostane fokus zatvorenie. Tab na hraniciach cyklí, Escape/cancel zatvára a globálne/sidebarové skratky ustúpia otvorenému natívnemu dialógu. Kompas je natívny button; dropzone je neinteraktívny drag/drop kontajner s jedným natívnym tlačidlom súboru. Každý stav aplikácie má jeden fokusovateľný `main#main-content` pre skip-link.
+
+Efekt profilu dynamicky importuje `speleoAnalysis` a ignoruje zastaranú požiadavku po zmene výberu/modelu. `selectProjectedLidarPoints` vracia `Promise<LidarSelectionResult>` a importuje Three.js až po validácii vstupu; matematika projekcie sa nemení. Obsluha štetca počká na výber, odmietne výsledok pre vymenenú jaskyňu a vo `finally` obnoví busy stav. Vite oddeľuje `vendor-geotiff` od eager `vendor-geo` (proj4), ES importy workerov zostávajú zachované. Protokoly workerov ani renderovacie algoritmy sa nemenia. Overujte požiadavky úvodu aj parsing, exporty, meranie a výber štetcom; menší počiatočný download nie je dôkaz 60 FPS.
+
+Zdieľané preload a CommonJS helpery Vite sú vo `vendor-runtime`, aby sa dynamický dekodér nestal eager závislosťou len kvôli týmto helperom.
+
+### Viditeľnosť kót a exportné ovládanie (v2.5.18)
+
+`ContourLabelItem` nepoužíva `distanceFactor`: 11 px text nemení veľkosť podľa vzdialenosti. `ContourLabels` premietne kandidátov cez `camera` do NDC so započítaním rodičovského posunu `(offset.x, offset.z, -offset.y)`. Vyberá iba body v NDC rozsahu ±0.92 a hĺbke ±1, prioritne pri strede záberu; kolízny obdĺžnik má 64 × 24 px, najviac jednu kótu na hladinu a 36 kót celkovo. Hodnota je `targetAlt + surfaceOffset.z`; NoData hrany sa preskočia. Výber prebehne pri opätovnom pripojení po pohybe, nie v novom `useFrame` cykle. Protokol exportného workera ostáva nezmenený. Tlačidlá používajú lokálne CSS farebné premenné, gradient, spodný okraj a ikony z existujúceho Lucide.
+
+### Export povrchu a protokol workera (v2.5.16)
+
+V2.5.17: výsledný Blob URL vlastní `TerrainExportPanel` cez stav `result`; cleanup efekt ho zruší pri nahradení alebo unmount, nie časovačom. Automatické kliknutie zostáva zachované, ale pripravený súbor má aj trvalý download odkaz pre skutočné používateľské gesto. Stav pripravenosti nepredstiera potvrdenie uloženia. Pri výnimke z `postMessage` sa worker ukončí. E2E pokrýva výmenu LOX povrchu za 500 × 500 DMR aj reálny raster, s potlačeným automatickým kliknutím a následným manuálnym stiahnutím GeoTIFF/ZIP.
+
+`TerrainExportPanel` uchováva výrez, CRS, obrazový režim a priebeh lokálne; nemení stav `App` ani Canvas. `terrainExport.worker.ts` dostane `{format: 'tiff'|'jpg'|'therion', surface, crop: {x,y,width,height}, epsg, offset, texture?}` a vráti `{blob,name,width,height,resampled}` alebo `{error}`. Živý DTM buffer sa neodovzdáva ako Transferable, aby zostal použiteľný v scéne. Worker sa ukončí po výsledku, pri zrušení, výmene povrchu alebo unmount.
+
+Kalibrácia vzorky: `X = xOrigin + col·xx + row·xy`, `Y = yOrigin + col·yx + row·yy`; pripočíta sa `surfaceOffset.xy` a k výškam `surfaceOffset.z`. `centerOffset` je iba centrovanie scény, preto sa nepripočítava. Natočená mriežka sa prevedie do vnútorného severného obdĺžnika; jeho polovičné rozmery sa škálujú tak, aby po inverznej afine všetky rohy zostali vo výreze. Výšky interpoluje bilineárna vážená suma štyroch susedov. NoData sa nevyplňuje odhadom.
+
+GeoTIFF zapisuje existujúci `geotiff.writeArrayBuffer`: Float64, `GTRasterTypeGeoKey=2` (PixelIsPoint), projektovaný EPSG, tiepoint a pixel scale, `GDAL_NODATA=nan`, výškový systém v `ImageDescription`. Parser používa API GeoTIFF 3 `getValue`, zachováva `epsg`, výškový systém vlastných exportov, `noDataMask` a číta aj `ModelTransformation`. Nulová výška nie je automaticky NoData.
+
+Therion používa juhozápadnú vzorku ako počiatok a TXT riadky sever → juh, bez `grid-flip`. JPG pixelové hrany siahajú o polovicu kroku za krajné vzorky; rovnakú georeferenciu má JGW. Pre `EPSG:5514` sa zapisuje `cs ijtsk`; pre east/north raster označený `EPSG:3046` sa používa ekvivalentné `cs EPSG:25834` s east/north poradím osí. Neúplný raster Therion export odmietne. JPG vzniká cez `OffscreenCanvas`, buď z normály výškového poľa, alebo vzorkovaním kalibrovanej textúry. WMS textúra sa mapuje cez S-JTSK bbox, vlastné/LOX obrázky cez ich kalibráciu.
+
+ZIP STORE s CRC32 tvorí malý lokálny helper bez novej závislosti. Limit výrezu je 4 milióny vzoriek; JPG najviac 16384 pixelov na stranu. Export nepíše LOX a nemení zdrojové súbory jaskyne. Výber EPSG iba deklaruje CRS, nejde o transformáciu; neznáme CRS sa nesmie automaticky hádať.
+
+JPG/Therion navyše vyžadujú `dx = -yy`: Therion bitmap používa similarity transform, nie všeobecnú afinu. Pri normalizácii sa zvolí najmenší krok pôvodných osí (najviac šírka/výška vnútorného obdĺžnika), počet vzoriek sa zaokrúhli nadol a výrez sa vycentruje. Cache vzdialenej textúry nesie referenciu povrchu, zdroj a rozlíšenie; panel odmietne nesúvisiaci alebo starý záznam. Vite workery používajú ES formát kvôli dynamickému importu GeoTIFF. Odložený `ImageDescription` sa číta cez `loadValue`.
 
 ### Optimalizácia vykresľovania vrstevníc na 60 FPS počas pohybu (v2.5.11)
 
@@ -8,14 +36,11 @@
    - **Problém**: Každá výšková kóta vrstevnice bola reprezentovaná samostatnou inštanciou komponentu `<Html>` z knižnice `@react-three/drei`. Pri strmých alebo členitých modeloch terénu (napr. 500 m DMR 5.0) sa generovalo 100 až 400 DOM prvkov. Pri rotácii a pohybe kamery knižnica Drei na každej snímke (16.6 ms) vykonávala inverznú transformáciu kamery, unproject do 2D obrazovky a modifikáciu DOM inline štýlov (`style.transform`), čo spolu s CSS `backdropFilter: blur` a per-label `useFrame` hookom spôsobovalo layout thrashing a pokles snímkovej frekvencie na 15–25 FPS.
    - **Riešenie (`isMoving` brána)**:
      ```typescript
-     const ContourLabels = React.memo(({ surface, majorInterval, color, opacity, isMoving }: any) => {
-       if (isMoving) return null;
-       // ... generovanie bodov
-     });
+     {!isMoving && terrainReadyForFullDetail && <ContourLabels {...labelProps} />}
      ```
      Počas pohybu kamery (`isMoving === true`) je vykresľovanie HTML kót okamžite potlačené (0 DOM operácií). Po uvoľnení manipulácie (180 ms idle prah) sa kóty okamžite zobrazia.
    - **Optimalizácia `ContourLabelItem`**:
-     Odstránený per-item hook `useFrame`, odstránený `backdropFilter: blur(2px)` a konfliktná CSS `transition`. Perspektívne škálovanie zabezpečuje priamo Drei `distanceFactor={85}` a hardvérové vrstvenie `willChange: transform`. Maximálny rozpočet kót je obmedzený na 36 prvkov globálne a 3 na jednu výškovú hladinu.
+     Odstránený per-item hook `useFrame`, odstránený `backdropFilter: blur(2px)` a konfliktná CSS `transition`. Od v2.5.18 má text stálu obrazovkovú veľkosť bez `distanceFactor`, maximálne 36 kót a jednu na hladinu vo viditeľnom zábere.
 
 2. **Konsolidácia a odľahčenie materiálu vrstevníc (`MeshBasicMaterial` v `TerrainMesh`)**:
    - **Problém**: Pôvodná implementácia inštanciovala `MeshStandardMaterial` v každej dlaždici terénu samostatne ($N$-krát pre $N$ dlaždíc). Standard materiál vykonával kompletný fyzikálny PBR výpočet osvetlenia (4 bodové/smerové svetlá, normálové matice, odrazy) na 500 000 trojuholníkoch, hoci výstup fragment shaderu v `#include <dithering_fragment>` bol nahradený unlit farbou vrstevnice. Súčasne bol vypnutý face culling (`DoubleSide`).

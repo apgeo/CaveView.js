@@ -3,6 +3,7 @@ import { Canvas, useThree, useFrame } from '@react-three/fiber'
 import { OrbitControls, Grid, Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import type { DownloadedSurfaceTexture } from '@shared/utils/terrainExport';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh'
 import { reconstructSurface } from '@shared/utils/surfaceReconstruction'
 
@@ -618,14 +619,14 @@ const CaveTraverse = React.memo(({ cave, radius, shading, singleColor, hidden, i
 // ─── Contour Label Item (with dynamic scaling) ──────────────────────────────
 const ContourLabelItem = React.memo(({ pos, val, color, opacity }: any) => {
   return (
-    <Html position={pos} center distanceFactor={85} occlude={false} style={{ pointerEvents: 'none', willChange: 'transform' }}>
-      <div style={{
-        fontSize: '10px',
+    <Html position={pos} center occlude={false} style={{ pointerEvents: 'none', willChange: 'transform' }}>
+      <div className="contour-altitude-label" style={{
+        fontSize: '11px',
         fontFamily: '"LochViewer Inter", monospace',
         color: color || '#ffffff',
         fontWeight: 800,
         textShadow: '0 0 3px #000, 0 0 5px #000',
-        opacity: opacity || 0.9,
+        opacity: Math.max(0.85, opacity ?? 1),
         whiteSpace: 'nowrap',
         userSelect: 'none',
         padding: '1px 4px',
@@ -641,10 +642,8 @@ const ContourLabelItem = React.memo(({ pos, val, color, opacity }: any) => {
 });
 
 // ─── Contour Labels (Altitude markers for major contours) ────────────────────
-const ContourLabels = React.memo(({ surface, majorInterval, color, opacity, isMoving }: any) => {
-  // Počas pohybu kamery skryjeme HTML overlay, aby sme garantovali okamžitú odozvu a 60 FPS
-  if (isMoving) return null;
-
+const ContourLabels = React.memo(({ surface, majorInterval, color, opacity, offset }: any) => {
+  const { camera, size } = useThree();
   const { dtm, centerOffset } = surface;
   const { data, samples, lines, calib } = dtm;
 
@@ -656,13 +655,11 @@ const ContourLabels = React.memo(({ surface, majorInterval, color, opacity, isMo
     const stepR = Math.max(2, Math.floor(lines / 36));
     const stepC = Math.max(2, Math.floor(samples / 36));
 
-    const maxDim = Math.max((samples - 1) * Math.abs(calib.xx || 1), (lines - 1) * Math.abs(calib.yy || 1));
-    const minDist = Math.max(30, maxDim / 14);
-
     for (let r = 0; r < lines - stepR; r += stepR) {
       for (let c = 0; c < samples - stepC; c += stepC) {
         const idx = r * samples + c;
         const z = data[idx];
+        if (dtm.noDataMask?.[idx] || !Number.isFinite(z)) continue;
 
         // 1. Horizontálne hrany
         const idxRight = r * samples + (c + stepC);
@@ -670,7 +667,7 @@ const ContourLabels = React.memo(({ surface, majorInterval, color, opacity, isMo
         const minZh = Math.min(z, zRight);
         const maxZh = Math.max(z, zRight);
 
-        if (maxZh - minZh > 0.001) {
+        if (!dtm.noDataMask?.[idxRight] && Number.isFinite(zRight) && maxZh - minZh > 0.001) {
           const startAlt = Math.ceil(minZh / majorInterval) * majorInterval;
           for (let targetAlt = startAlt; targetAlt <= maxZh; targetAlt += majorInterval) {
             const t = (targetAlt - z) / (zRight - z);
@@ -694,7 +691,7 @@ const ContourLabels = React.memo(({ surface, majorInterval, color, opacity, isMo
         const minZv = Math.min(z, zDown);
         const maxZv = Math.max(z, zDown);
 
-        if (maxZv - minZv > 0.001) {
+        if (!dtm.noDataMask?.[idxDown] && Number.isFinite(zDown) && maxZv - minZv > 0.001) {
           const startAlt = Math.ceil(minZv / majorInterval) * majorInterval;
           for (let targetAlt = startAlt; targetAlt <= maxZv; targetAlt += majorInterval) {
             const t = (targetAlt - z) / (zDown - z);
@@ -714,43 +711,37 @@ const ContourLabels = React.memo(({ surface, majorInterval, color, opacity, isMo
       }
     }
 
-    // Zoskupiť body podľa vrstevnice a rovnomerne ich rozmiestniť v zornom poli
-    const grouped = new Map<number, typeof pts>();
-    pts.forEach(p => {
-      if (!grouped.has(p.val)) grouped.set(p.val, []);
-      grouped.get(p.val)!.push(p);
-    });
+    return pts;
+  }, [data, samples, lines, calib, majorInterval, centerOffset, dtm.noDataMask]);
 
-    const finalPts: typeof pts = [];
-    grouped.forEach((levelPts) => {
-      if (finalPts.length >= 36) return;
-      levelPts.sort((a, b) => a.x - b.x || a.z - b.z);
-      const chosen: typeof pts = [];
-      for (const p of levelPts) {
-        const tooClose = chosen.some(c => Math.hypot(c.x - p.x, c.z - p.z) < minDist);
-        if (!tooClose) {
-          chosen.push(p);
-          if (chosen.length >= 3) break; // Dostatočný počet štítkov na vrstevnicu
-        }
-      }
-      if (chosen.length === 1 && levelPts.length > 2) {
-        chosen.push(levelPts[levelPts.length - 1]);
-      }
-      finalPts.push(...chosen);
-    });
+  const visiblePoints = useMemo(() => {
+    camera.updateMatrixWorld();
+    const projected = new THREE.Vector3();
+    const candidates = labelPoints.flatMap(p => {
+      projected.set(p.x + offset.x, p.y + offset.z, p.z - offset.y).project(camera);
+      if (Math.abs(projected.x) > 0.92 || Math.abs(projected.y) > 0.92 || Math.abs(projected.z) > 1) return [];
+      return [{ ...p, sx: projected.x * size.width / 2, sy: projected.y * size.height / 2 }];
+    }).sort((a, b) => Math.hypot(a.sx, a.sy) - Math.hypot(b.sx, b.sy));
+    const chosen: typeof candidates = [];
+    const levels = new Set<number>();
+    for (const p of candidates) {
+      if (levels.has(p.val) || chosen.some(q => Math.abs(q.sx - p.sx) < 64 && Math.abs(q.sy - p.sy) < 24)) continue;
+      chosen.push(p);
+      levels.add(p.val);
+      if (chosen.length >= 36) break;
+    }
+    return chosen;
+  }, [labelPoints, camera, size.width, size.height, offset]);
 
-    return finalPts;
-  }, [data, samples, lines, calib, majorInterval, centerOffset]);
-
-  if (labelPoints.length === 0) return null;
+  if (visiblePoints.length === 0) return null;
 
   return (
     <group>
-      {labelPoints.map((p, i) => (
+      {visiblePoints.map((p, i) => (
         <ContourLabelItem 
           key={i} 
           pos={[p.x, p.y + 0.3, p.z]} 
-          val={p.val} 
+          val={Math.round((p.val + offset.z) * 100) / 100}
           color={color} 
           opacity={opacity} 
         />
@@ -1475,7 +1466,10 @@ const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTe
             ? fmt(tr('mapTiles.loadedWithErrors'), result.successfulTiles, result.totalTiles, failedCount)
             : tr('mapTiles.loaded');
           onStatusChange?.({ msg: successMsg, type: 'success' });
-          if (props.onTextureReady) props.onTextureReady(result.dataUrl, result.sjtskBbox);
+          props.onTextureReady?.({
+            dataUrl: result.dataUrl, bbox: result.sjtskBbox, surface, source,
+            resolution: props.options.surfaceWmsResolution,
+          });
           setTimeout(() => { if (isActive) onStatusChange?.(null); }, 3000);
         });
       }).catch((err: Error) => {
@@ -1671,7 +1665,7 @@ const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTe
           majorInterval={props.contourInterval || 10.0} 
           color={props.contourColor10 || props.contourColor}
           opacity={props.opacity}
-          isMoving={props.isMoving}
+          offset={props.options.surfaceOffset}
         />
       )}
     </group>
@@ -1817,7 +1811,7 @@ interface Props {
   onProcessingStart?: (info: string) => void
   onProcessingEnd?: () => void
   onStatusChange?: (status: { msg: string; type: 'info' | 'error' | 'success' | 'progress'; progress?: number } | null) => void
-  onTextureReady?: (dataUrl: string, bbox: string) => void
+  onTextureReady?: (texture: DownloadedSurfaceTexture) => void
   onTextureDownloadInfo?: (info: TextureDownloadInspector | null) => void
   manualConnection?: { p1: {x:number, y:number, z:number}, p2: {x:number, y:number, z:number} } | null
   placedCaver?: { pos: [number, number, number], pose: 'standing' | 'crawling' } | null

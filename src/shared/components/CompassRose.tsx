@@ -51,7 +51,7 @@ export const CompassRose: React.FC<CompassRoseProps> = ({
     return cardinals[index]
   }, [headingDeg, lang])
 
-  const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+  const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     if (onResetNorth) {
       onResetNorth()
     } else {
@@ -63,7 +63,10 @@ export const CompassRose: React.FC<CompassRoseProps> = ({
   const needleRotation = -headingDeg
 
   return (
-    <div
+    <button
+      type="button"
+      className="compass-reset"
+      aria-label={t('compass.resetNorth')}
       onClick={handleClick}
       title={fmt(t('compass.heading'), Math.round(headingDeg), cardinalLabel)}
       style={{
@@ -72,6 +75,8 @@ export const CompassRose: React.FC<CompassRoseProps> = ({
         position: 'relative',
         cursor: 'pointer',
         userSelect: 'none',
+        padding: 0,
+        color: 'inherit',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -168,6 +173,6 @@ export const CompassRose: React.FC<CompassRoseProps> = ({
       >
         {`${Math.round(headingDeg).toString().padStart(3, '0')}° ${cardinalLabel}`}
       </div>
-    </div>
+    </button>
   )
 }

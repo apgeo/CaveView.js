@@ -1,10 +1,32 @@
-# 📖 LochViewer - Kompletná používateľská príručka (v2.5.11)
+# 📖 LochViewer - Kompletná používateľská príručka (v2.5.19)
 
 *Webová 3D platforma pre vizualizáciu, speleologické meranie a analýzu jaskynných systémov a LiDAR dát.*  
 *Dizajnový systém: Stitch CAD Precision Glassmorphism & Fieldwork High-Contrast (vrátane jemného pieskového gradientu vo svetlom režime).*  
 *Oficiálny portál: [loch.sss.sk](https://loch.sss.sk)*
 
+### Klávesnica a načítanie (v2.5.19)
+
+Prvý Tab zobrazí **Preskočiť na hlavný obsah**; Enter presunie fokus na načítanie alebo ovládanie modelu. **Vybrať súbor** a kompas aktivujete Enterom alebo medzerníkom. Výber súborov zahŕňa `.tif` aj `.tiff`. Príručka je pomenovaný modálny dialóg: fokus začne na zatvorení, Tab/Shift+Tab zostávajú v príručke a Escape ju zavrie. Fokus sa vráti na otvárajúce tlačidlo alebo tlačidlo menu po zatvorení mobilného sidebaru. Skratky modelu sa pri otvorenom natívnom dialógu nevykonávajú. História na úvode opisuje aktuálne vydania. Three.js analýza/projekcia a dekodér GeoTIFF sa načítavajú až pri použití, nie spolu s úvodom.
+
+### Čitateľné výšky a exportné tlačidlá (v2.5.18)
+
+V **Povrch & terén → Terén → Detaily → Zobraziť výšky** zapnite kóty hrubých vrstevníc. Vrstevnice musia byť zapnuté. Kóty majú stálu veľkosť na obrazovke aj po oddialení; po zastavení kamery sa vyberajú podľa aktuálneho záberu bez prekrývania. Zohľadňujú výškový posun povrchu. Počas pohybu sa dočasne skryjú. Exporty sú farebne odlíšené: modrý GeoTIFF, fialový JPG, jantárový Therion ZIP a zelený odkaz pripraveného súboru, všetky s ikonou a výrazným okrajom.
+
+### Export orezaného povrchu (v2.5.16)
+
+Od v2.5.17 zostane po vytvorení exportu pod tlačidlami odkaz **Stiahnuť pripravený súbor**. Použite ho, ak prehliadač zablokuje automatické sťahovanie. Stav „Súbor pripravený“ potvrdzuje vytvorenie súboru, nie jeho uloženie na disk. Pri vypnutých tlačidlách panel vysvetlí chýbajúce CRS, neplatný výrez alebo nedostupnú textúru. Odkaz platí do ďalšieho exportu, výmeny povrchu alebo zatvorenia aplikácie.
+
+V **Povrch & terén → Export povrchu** rozbaľte panel, vyberte načítaný povrch a výrez pomocou prvého stĺpca/riadku (od nuly) a počtu stĺpcov/riadkov. Výrez musí mať aspoň 2 × 2 a najviac 4 milióny vzoriek. Ide o samostatný exportný výrez, nie o aktuálny 3D rez.
+
+- **Orezaný GeoTIFF** uloží skutočné aktuálne výšky, súradnice a NoData do `.tif`. Zachová už aplikovanú Bpv korekciu a posun povrchu.
+- **Orezaný JPG** uloží tieňovaný reliéf alebo zvolenú aktuálnu textúru. Nejde o snímku 3D plátna; samotný JPG nemá vloženú georeferenciu.
+- **Therion: TH + TXT + JPG (ZIP)** obsahuje `surface.th`, `surface.txt`, `bitmap.jpg`, `bitmap.jgw` a slovenský/anglický README. Rozbaľte ho do priečinka `surface` vedľa hlavného `.th`, mimo blokov `survey`/`centerline` pridajte `input surface/surface.th` a v existujúcom `thconfig` použite `export model -fmt loch -o model.lox`. Balík neobsahuje zdrojové merania jaskyne.
+
+CRS musí byť potvrdené; výber EPSG súradnice neprepočítava. Pri LOX alebo neznámom CRS ho určte manuálne. Skontrolujte aj výškový systém, licenciu textúry a súlad s jaskyňou. Export používa načítanú mriežku, ktorá môže byť oproti vstupnému TIFF zriedená; pôvodné tlačidlo DMR `.tif + .tfw` naďalej ukladá pôvodné stiahnuté dáta. Posun jaskyne sa do exportu povrchu nezapisuje. Natočené mriežky sa bilineárne prevzorkujú do vnútorného severne orientovaného obdĺžnika, takže sa orežú rohy. Chýbajúce výšky zostanú NoData v GeoTIFF; pre Therion treba zvoliť úplný výrez. Streamovaný Mapbox terén bez načítanej DTM mriežky sa týmto nástrojom neexportuje.
+
 ---
+
+JPG a Therion používajú štvorcové pixely kvôli presnej dvojbodovej kalibrácii. Pri nerovnakom kroku osí sa výšky bilineárne prevzorkujú a okraj sa môže mierne orezať. Aktuálna vzdialená textúra je dostupná až po dokončení sťahovania pre zvolený povrch a zdroj mapy.
 
 ## 📑 Obsah
 1. [Podporované formáty a načítanie dát](#1-podporované-formáty-a-načítanie-dát)

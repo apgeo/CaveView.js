@@ -7,14 +7,17 @@ import { ColorPicker, isRemoteTextureSource, TextureDownloadInspectorPanel } fro
 import { Dmr5DownloadPanel } from './Dmr5DownloadPanel';
 import { isHosted } from '@shared/utils/hosted';
 import { tellReader } from '@shared/utils/pageDialogs';
+import { TerrainExportPanel } from './TerrainExportPanel';
 
-export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings, 't' | 'cave' | 'lang' | 'opts' | 'setOpts' | 'toggleOpt' | 'contourLevels' | 'trackObjectUrl' | 'clearSurfaceTextureUrl' | 'textureDownloadInfo' | 'handleClearTileCache' | 'textureFileInputRef' | 'shiftTexture' | 'calibFileInputRef' | 'handleCalibFile' | 'handleTextureFile' | 'shiftCave' | 'tiffFileInputRef' | 'handleTiffFile' | 'tfwFileInputRef' | 'handleDownloadDmr5' | 'isDmrDownloading' | 'lastDownloadedDmr' | 'handleSaveDmrFiles' | 'fullControls'> }) {
+export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings, 't' | 'cave' | 'lang' | 'opts' | 'setOpts' | 'toggleOpt' | 'contourLevels' | 'trackObjectUrl' | 'clearSurfaceTextureUrl' | 'textureDownloadInfo' | 'handleClearTileCache' | 'textureFileInputRef' | 'shiftTexture' | 'calibFileInputRef' | 'handleCalibFile' | 'handleTextureFile' | 'shiftCave' | 'tiffFileInputRef' | 'handleTiffFile' | 'tfwFileInputRef' | 'handleDownloadDmr5' | 'isDmrDownloading' | 'lastDownloadedDmr' | 'handleSaveDmrFiles' | 'fullControls' | 'downloadableTexture'> }) {
   // A hosted viewer requests nothing from map services: no downloaded textures, terrain or Mapbox.
   const hosted = __LV_LIBRARY__ || isHosted()
   const { t, cave, lang, opts, setOpts, toggleOpt, contourLevels, trackObjectUrl, clearSurfaceTextureUrl, textureDownloadInfo, handleClearTileCache, textureFileInputRef, shiftTexture, calibFileInputRef, handleCalibFile, handleTextureFile, shiftCave, tiffFileInputRef, handleTiffFile, tfwFileInputRef, handleDownloadDmr5, isDmrDownloading, lastDownloadedDmr, handleSaveDmrFiles, fullControls } = bindings
   // A host whose page hands a file chooser to no one leaves out every control that opens one.
   const chooseFiles = fullControls.surfaceImage
   return <>
+      {/* Writes the surface out georeferenced: a hosted viewer offers no terrain download. */}
+      {!hosted && cave.surfaces.length > 0 && <TerrainExportPanel t={t} surfaces={cave.surfaces} opts={opts} downloadableTexture={bindings.downloadableTexture} />}
       <SidebarAccordion navTarget="surface" infoTopic="surface" lang={lang} heading={<div className="cad-card-header">
                         <div className="cad-card-title">
                           <span className="material-symbols-outlined" aria-hidden="true">landscape</span>

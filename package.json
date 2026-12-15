@@ -1,7 +1,7 @@
 {
   "name": "caveview-react",
   "private": true,
-  "version": "2.5.15",
+  "version": "2.5.19",
   "type": "module",
   "scripts": {
     "dev": "vite",
