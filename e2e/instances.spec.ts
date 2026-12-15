@@ -62,13 +62,22 @@ test('two viewers on one page: keys, camera, a view preset and a window in one l
   await viewer(page, 'viewer-b').getByRole('button', { name: 'Controls', exact: true }).click()
   await expect(help('viewer-b')).toBeVisible()
   await expect(help('viewer-a')).toHaveCount(0)
+  // The guide is drawn inside the viewer, not as a dialog of the page, and it holds the focus.
+  await expect(viewer(page, 'viewer-b').getByRole('dialog', { name: 'LochViewer — User Guide' })).toBeVisible()
+  expect(await page.evaluate(() => document.querySelectorAll('dialog, [role="dialog"]').length)).toBe(0)
+  await expect(viewer(page, 'viewer-b').getByRole('button', { name: 'Close user guide' })).toBeFocused()
+  // Escape closes it and gives the focus back to the control that opened it.
+  await page.keyboard.press('Escape')
+  await expect(help('viewer-b')).toHaveCount(0)
+  await expect(viewer(page, 'viewer-b').getByRole('button', { name: 'Controls', exact: true })).toBeFocused()
+  await viewer(page, 'viewer-b').getByRole('button', { name: 'Controls', exact: true }).click()
+  await expect(help('viewer-b')).toBeVisible()
   await categories(page, 'viewer-a').getByRole('button', { name: 'Cave & Model' }).click()
   await expect(viewer(page, 'viewer-a').getByRole('region', { name: 'Cave & Model' })).toBeVisible()
-  await viewer(page, 'viewer-b').getByRole('button', { name: 'Close', exact: true }).click()
+  await viewer(page, 'viewer-b').getByRole('button', { name: 'Close user guide' }).click()
   await expect(help('viewer-b')).toHaveCount(0)
 
-  // Escape closes the measurement panel of the viewer it is pressed in, and not the other's. (The
-  // help window answers no Escape at all, in the standalone application either.)
+  // Escape closes the measurement panel of the viewer it is pressed in, and not the other's.
   const measurement = (id: ViewerId) => viewer(page, id).locator('.measurement-panel')
   for (const id of ['viewer-a', 'viewer-b'] as const) {
     await quickTools(page, id).getByRole('button', { name: 'Measurement: Off', exact: true }).click()
