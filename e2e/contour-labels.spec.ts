@@ -1,5 +1,13 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { writeArrayBuffer } from 'geotiff';
+
+// In this fork a model named in the address makes a hosted viewer, which offers no terrain download and
+// no surface export; a person using the standalone application opens the model from the welcome screen.
+async function openModel2(page: Page, address = '/?terrain=none') {
+  await page.goto(address);
+  await page.locator('.btn-demo').nth(1).click();
+  await expect(page.locator('#main-cave-canvas canvas')).toBeVisible({ timeout: 60_000 });
+}
 
 test('major contour altitudes remain readable on a full 500 m DMR', async ({ page, isMobile }, testInfo) => {
   test.skip(isMobile, 'Desktop terrain navigation.');
@@ -7,7 +15,7 @@ test('major contour altitudes remain readable on a full 500 m DMR', async ({ pag
   const bytes = writeArrayBuffer(data, { width: 500, height: 500, BitsPerSample: [64], SampleFormat: [3] });
   await page.route(/GetCoverage/i, route => route.fulfill({ contentType: 'image/tiff', body: Buffer.from(bytes) }));
   await page.addInitScript(() => localStorage.setItem('cv-language', 'en'));
-  await page.goto('/?model=test_model2.lox&terrain=none');
+  await openModel2(page);
   await page.locator('.nav-category[aria-controls$="-surface"]').click();
   await page.getByRole('button', { name: 'Download DMR 5.0 (GKÚ LiDAR) Details', exact: true }).click();
   await page.getByRole('button', { name: /Download.*(?:surface|terrain)/i }).click();

@@ -1,6 +1,14 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fromArrayBuffer, writeArrayBuffer } from 'geotiff';
+
+// In this fork a model named in the address makes a hosted viewer, which offers no terrain download and
+// no surface export; a person using the standalone application opens the model from the welcome screen.
+async function openModel2(page: Page, address = '/?terrain=none') {
+  await page.goto(address);
+  await page.locator('.btn-demo').nth(1).click();
+  await expect(page.locator('#main-cave-canvas canvas')).toBeVisible({ timeout: 60_000 });
+}
 
 test.use({ locale: 'en-US' });
 
@@ -20,7 +28,7 @@ for (const realDmr of [false, true]) test(`downloads full DMR GeoTIFF and Therio
       if (!this.download) click.call(this);
     };
   });
-  await page.goto('/?model=test_model2.lox&terrain=none');
+  await openModel2(page);
   await page.locator('.nav-category[aria-controls$="-surface"]').click();
   await page.getByText('Export surface', { exact: true }).click();
   const panel = page.getByRole('group', { name: 'Export surface' });
@@ -43,7 +51,7 @@ for (const realDmr of [false, true]) test(`downloads full DMR GeoTIFF and Therio
 test('downloads cropped GeoTIFF, JPEG and a complete Therion package through the export worker', async ({ page, isMobile }, testInfo) => {
   test.skip(isMobile, 'Desktop sidebar export flow; crop validation is also covered by component tests.');
   await page.addInitScript(() => localStorage.setItem('cv-language', 'en'));
-  await page.goto('/?model=test_model2.lox');
+  await openModel2(page, '/');
   await page.locator('.nav-category[aria-controls$="-surface"]').click();
   await page.getByText('Export surface', { exact: true }).click();
   const panel = page.getByRole('group', { name: 'Export surface' });

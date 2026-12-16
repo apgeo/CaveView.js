@@ -42,12 +42,12 @@ test('welcome upload, skip link and guide work with the keyboard', async ({ page
 test('guide over the model sidebar keeps focus and compass is a native button', async ({ page }, testInfo) => {
   await page.goto('/');
   await page.getByRole('button', { name: '🗺️ Scraps' }).click();
-  const compass = page.getByRole('button', { name: /Vyrovnať na sever|Reset North/ });
+  const compass = page.getByRole('button', { name: /Vyrovnať na sever|Reset north/i });
   await expect(compass).toBeVisible();
   if (testInfo.project.name === 'Mobile Chrome') {
     await page.getByRole('button', { name: /Otvoriť menu|Open menu/ }).click();
   }
-  await page.getByRole('button', { name: /Nastavenia & pomoc|Settings & Help/ }).click();
+  await page.getByRole('button', { name: /Nastavenia & pomoc|Settings & help/i }).click();
   const opener = page.getByRole('button', { name: /^(Ovládanie|Controls)$/ });
   await opener.click();
   const dialog = page.getByRole('dialog', { name: /LochViewer.*príručka|LochViewer.*User Guide/ });
@@ -77,12 +77,15 @@ test('guide over the model sidebar keeps focus and compass is a native button', 
 test('deferred profile analysis still calculates a measured segment', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Precise canvas picking is verified on desktop.');
   await page.addInitScript(() => localStorage.setItem('cv-language', 'en'));
-  await page.goto('/?model=test_model2.lox&terrain=none');
+  // Opened from the welcome screen, as in this fork a model named in the address makes a hosted viewer.
+  await page.goto('/?terrain=none');
+  await page.locator('.btn-demo').nth(1).click();
   await expect(page.locator('#main-cave-canvas canvas')).toBeVisible();
   await page.getByRole('button', { name: 'Splay rays and points', exact: true }).click();
   await page.getByRole('button', { name: 'Measurement: Off', exact: true }).click();
   const targets = await page.evaluate(async () => {
-    const modulePath = '/node_modules/.vite/deps/@react-three_fiber.js';
+    // The module the application itself loaded, wherever the dev server keeps its dependency cache.
+    const modulePath = performance.getEntriesByType('resource').map(e => e.name).find(name => name.includes('/.vite/deps/@react-three_fiber.js')) ?? '/node_modules/.vite/deps/@react-three_fiber.js';
     const { _roots } = await import(modulePath);
     const canvas = document.querySelector('#main-cave-canvas canvas');
     const root = _roots.get(canvas);
