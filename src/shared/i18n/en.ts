@@ -114,6 +114,17 @@ export const en = {
   terrain: {
     title: "Terrain (Surface)",
     shaded: "Shaded model",
+    shading: "Shading style",
+    shadingModes: {
+      slope: "Slope",
+      original3d: "Original 3D",
+      classic: "Classic",
+      multidirectional: "Multidirectional",
+      altitude: "Altitude",
+      sky: "Sky-view",
+      swiss: "Swiss",
+      composite: "Composite",
+    },
     wire: "Wireframe mesh",
     network: "Network model (heights)",
     texture: "Texture (JPG/PNG)",

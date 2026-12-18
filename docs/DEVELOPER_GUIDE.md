@@ -1,6 +1,16 @@
-# 🛠️ LochViewer - Developer & Mathematical Specification (v2.5.19)
+# 🛠️ LochViewer - Developer & Mathematical Specification (v2.5.21)
 
 *Comprehensive technical architecture, mathematical formulations, shader models, and Web Worker data flows for developers and contributors.*
+
+### Texture panel and export protocol (v2.5.21)
+
+`ViewerOptions.showContours` starts as `false`; the surface panel toggle can enable it.
+
+Texture controls and diagnostics do not change calibration or tile fetching. The worker's `therion-pair` format uses the same square grid, CRS validation and complete elevation requirement as ZIP. Success returns `{ files: [{ name, blob }, ...], width, height, resampled }`. The panel owns and revokes each result URL and provides two explicit download links for the pair.
+
+### GeoTIFF/DMR relief styles (v2.5.20)
+
+The shaded model style visualizes the GeoTIFF/DMR elevation grid in v1 without changing its geometry. Slope uses the gradient in metric coordinates after accounting for the grid's affine calibration. The angle is `atan(hypot(dz/dx, dz/dy))`; the greyscale runs from white at 0° to dark grey at 55°. The NoData mask distinguishes missing elevations from valid zeroes. A worker generates the image data off the main thread, and rendering reuses the terrain mesh. LOX without GeoTIFF, contours, orthophotos and export data are unchanged.
 
 ### Audit fixes: dialogs and chunk boundaries (v2.5.19)
 

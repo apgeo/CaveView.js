@@ -1,8 +1,18 @@
-# 📖 LochViewer - Complete User Guide (v2.5.19)
+# 📖 LochViewer - Complete User Guide (v2.5.21)
 
 *Web-based 3D platform for speleological visualization, survey measurement, and spatial analysis of cave systems & LiDAR point clouds.*  
 *Design System: Stitch CAD Precision Glassmorphism & Fieldwork High-Contrast (including gentle sand vertical gradient in light mode).*  
 *Official Portal: [loch.sss.sk](https://loch.sss.sk)*
+
+### Texture and separate Therion downloads (v2.5.21)
+
+Contours are off by default. Turn them on in **Surface & terrain**.
+
+Turn on **Texture** to expand its options. Choose an online source first, or upload a local JPG/PNG. The TXT upload in **Texture calibration** calibrates the image; it does not replace it. Open tile details with **+**. In **Export surface → Therion: separate JPG + TXT**, two download links provide `bitmap.jpg` and `surface.txt` elevations from the same crop. Use the complete ZIP if you also need the surface definition and georeference.
+
+### GeoTIFF/DMR appearance (v2.5.20)
+
+In **Surface & Terrain → Shaded model**, choose an appearance from the dropdown. The default **Slope** shows flat ground in light tones and steep slopes in dark tones, with shading capped at 55°. The dropdown also offers the original 3D shading, classic and multidirectional hillshade, elevation colours, sky-view factor, Swiss and composite styles. This display setting does not change terrain elevations, textures, contours or exports.
 
 ### Keyboard access and loading (v2.5.19)
 

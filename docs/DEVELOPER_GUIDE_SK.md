@@ -1,6 +1,16 @@
-# 🛠️ LochViewer - Vývojárska a matematická dokumentácia (v2.5.19)
+# 🛠️ LochViewer - Vývojárska a matematická dokumentácia (v2.5.21)
 
 *Kompletná technická špecifikácia, matematický aparát, architektúra a flow diagramy pre vývojárov.*
+
+### Panel textúry a protokol exportu (v2.5.21)
+
+Počiatočné `ViewerOptions.showContours` je `false`; prepínač v paneli povrchu ho môže zapnúť.
+
+Ovládanie a diagnostika textúry nemenia kalibráciu ani načítavanie dlaždíc. Formát workera `therion-pair` používa rovnakú štvorcovú mriežku, kontrolu CRS a úplnosti výšok ako ZIP. Úspech vracia `{ files: [{ name, blob }, ...], width, height, resampled }`. Panel vlastní a uvoľňuje URL všetkých výsledkov a pri dvojici ponecháva dva samostatné používateľské odkazy.
+
+### Štýly reliéfu GeoTIFF/DMR (v2.5.20)
+
+Vzhľad tieňovaného modelu je vizualizácia výškovej mriežky GeoTIFF/DMR vo v1, nie úprava geometrie. Výpočet sklonu používa gradient v metrických súradniciach po zohľadnení afinnej kalibrácie rastra. Uhol je `atan(hypot(dz/dx, dz/dy))`; škála sivej je od bielej pri 0° po tmavosivú pri 55°. Maska NoData odlišuje chýbajúce výšky od platnej nuly. Worker vytvára obrazové dáta mimo hlavného vlákna a vykresľovanie používa existujúcu sieť povrchu. LOX bez GeoTIFF, vrstevnice, ortofoto a exportné dáta sa nemenia.
 
 ### Opravy auditu: dialógy a hranice chunkov (v2.5.19)
 

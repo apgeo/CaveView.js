@@ -126,6 +126,7 @@ export async function parseGeoTiff(
   };
 
   return {
+    isGeoTiff: true,
     epsg,
     heightSystem: exportedHeightSystem as CaveSurface['heightSystem'],
     dtm: {

@@ -1,8 +1,18 @@
-# 📖 LochViewer - Kompletná používateľská príručka (v2.5.19)
+# 📖 LochViewer - Kompletná používateľská príručka (v2.5.21)
 
 *Webová 3D platforma pre vizualizáciu, speleologické meranie a analýzu jaskynných systémov a LiDAR dát.*  
 *Dizajnový systém: Stitch CAD Precision Glassmorphism & Fieldwork High-Contrast (vrátane jemného pieskového gradientu vo svetlom režime).*  
 *Oficiálny portál: [loch.sss.sk](https://loch.sss.sk)*
+
+### Textúra a samostatný export pre Therion (v2.5.21)
+
+Vrstevnice sú predvolene vypnuté. Zapnete ich v paneli **Povrch & terén**.
+
+Po zapnutí **Textúra** sa rozbalia možnosti. Najprv vyberte online zdroj alebo nahrajte vlastný JPG/PNG. TXT v časti **Kalibrácia textúry** slúži na kalibráciu, nie ako obrázok. Podrobnosti dlaždíc zobrazíte tlačidlom **+**. V **Export povrchu → Therion: samostatné JPG + TXT** získate dva odkazy pre rovnaký výrez: `bitmap.jpg` a `surface.txt` s výškami. Ak potrebujete aj definíciu a georeferenciu, zvoľte kompletný ZIP.
+
+### Vzhľad GeoTIFF/DMR (v2.5.20)
+
+V paneli **Povrch & terén → Tieňovaný model** vyberte vzhľad z rozbaľovacej ponuky. Predvolený **Sklon** zobrazuje roviny svetlo a strmé svahy tmavo; od 55° už neztmavuje. Ponuka obsahuje aj pôvodné 3D tieňovanie, klasický a viacsmerový reliéf, výškové farby, viditeľnosť oblohy, švajčiarsky a kombinovaný štýl. Voľba je iba vizuálna: nemení výšky, textúry, vrstevnice ani export.
 
 ### Klávesnica a načítanie (v2.5.19)
 

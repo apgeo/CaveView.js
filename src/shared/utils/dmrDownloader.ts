@@ -240,6 +240,7 @@ export async function createDmr5Surface(
 
   const { parseGeoTiff } = await import('@v1/parsers/tiffParser');
   const surface = await parseGeoTiff(tifBuffer, tfwText, centerOffset);
+  surface.isGeoTiff = true;
   surface.epsg = 3046;
 
   // 1. Zisťovanie stredu stiahnutého rastra vo WGS84 pre výpočet odľahlosti kvázigeoidu

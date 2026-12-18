@@ -72,6 +72,8 @@ export interface Calibration {
 
 /** Parsed terrain surface (LOX type 5 + type 6) */
 export interface CaveSurface {
+  /** True for surfaces built from a GeoTIFF/DMR raster (enables the terrain shading selector) */
+  isGeoTiff?: boolean
   /** Explicit projected CRS, when preserved from the source. Never infer it silently on export. */
   epsg?: number
   /** Width × Height elevation grid in metres (Float64, row-major) */
@@ -243,6 +245,8 @@ export interface ViewerOptions {
   contourColor10:      string
   surfaceOpacity:      number
   surfaceColor:        string
+  /** Shaded-model look for GeoTIFF/DMR surfaces ('original3d' keeps the lit solid mesh) */
+  terrainShading:      'slope' | 'original3d' | 'classic' | 'multidirectional' | 'altitude' | 'sky' | 'swiss' | 'composite'
   // LiDAR Layers
   showVegetation:      boolean
   showGround:          boolean

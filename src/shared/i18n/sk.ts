@@ -114,6 +114,17 @@ export const sk = {
   terrain: {
     title: "Terén (povrch)",
     shaded: "Tieňovaný model",
+    shading: "Vzhľad tieňovania",
+    shadingModes: {
+      slope: "Sklon",
+      original3d: "Pôvodný 3D",
+      classic: "Klasický",
+      multidirectional: "Multidirekčný",
+      altitude: "Nadmorská výška",
+      sky: "Obloha (Sky-view)",
+      swiss: "Swiss",
+      composite: "Kompozit",
+    },
     wire: "Drôtená sieť",
     network: "Sieťový model (výšky)",
     texture: "Textúra (JPG/PNG)",

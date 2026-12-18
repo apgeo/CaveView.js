@@ -114,6 +114,17 @@ export const fr = {
   terrain: {
     title: "Terrain (Surface)",
     shaded: "Modèle ombré",
+    shading: "Style d’ombrage",
+    shadingModes: {
+      slope: "Pente",
+      original3d: "3D original",
+      classic: "Classique",
+      multidirectional: "Multidirectionnel",
+      altitude: "Altitude",
+      sky: "Vue du ciel",
+      swiss: "Suisse",
+      composite: "Composite",
+    },
     wire: "Maillage filaire",
     network: "Modèle de réseau (altitudes)",
     texture: "Texture (JPG/PNG)",

@@ -27,6 +27,8 @@ import { SplayCaveWalls } from './SplayCaveWalls'
 import { EDLPass } from '../../v2/components/EDLPass'
 import { ProjectionController, calculateFitParams } from '@shared/components/ProjectionController'
 import { elevColor, normZ } from '@shared/utils/colorUtils'
+import type { TerrainShadingMode } from '@shared/utils/terrainShading'
+import type { TerrainShadingResponse } from '@shared/workers/terrainShading.worker'
 import type { ParsedCave, StationLabel, CaveSurface, Segment, ViewerCameraSnapshot, Vec3 } from '@shared/types'
 import type { SelStation } from '../../App'
 import type { ViewerOptions } from '@shared/types'
@@ -853,6 +855,7 @@ function buildTerrainTileData(
 
   const det = calib.xx * calib.yy - calib.xy * calib.yx;
   let vIdx = 0, uIdx = 0, cIdx = 0, buIdx = 0;
+  const valid = dtm.noDataMask ? new Uint8Array(samples * lines) : undefined;
 
   for (let r = 0; r < lines; r++) {
     const row = rowIndexes[r];
@@ -862,7 +865,9 @@ function buildTerrainTileData(
       const idx = row * origSamples + col;
       const wx = calib.xOrigin + col * calib.xx + row * calib.xy;
       const wy = calib.yOrigin + col * calib.yx + row * calib.yy;
-      const wz = data[idx];
+      const hasHeight = !dtm.noDataMask?.[idx] && Number.isFinite(data[idx]);
+      if (valid) valid[r * samples + c] = Number(hasHeight);
+      const wz = hasHeight ? data[idx] : cz;
 
       positions[vIdx++] = wx - cx;
       positions[vIdx++] = wz - cz;
@@ -891,10 +896,13 @@ function buildTerrainTileData(
   for (let r = 0; r < lines - 1; r++) {
     for (let c = 0; c < samples - 1; c++) {
       const i0 = r * samples + c, i1 = i0 + 1, i2 = i0 + samples, i3 = i2 + 1;
-      if (det > 0) {
-        indices.push(i0, i1, i2, i2, i1, i3);
-      } else {
-        indices.push(i0, i2, i1, i1, i2, i3);
+      if (!valid || (valid[i0] && valid[i1] && valid[i2])) {
+        if (det > 0) indices.push(i0, i1, i2);
+        else indices.push(i0, i2, i1);
+      }
+      if (!valid || (valid[i1] && valid[i2] && valid[i3])) {
+        if (det > 0) indices.push(i2, i1, i3);
+        else indices.push(i1, i2, i3);
       }
     }
   }
@@ -1028,13 +1036,54 @@ function getWmsImageSize(sjtskBbox: string, requestedSize: number): { width: num
   return { width: Math.max(256, Math.min(4096, Math.round(base * widthMeters / heightMeters))), height: base };
 }
 
+/**
+ * Shading image for a GeoTIFF/DMR surface, computed once per surface and style in a worker.
+ * One texel per DTM sample, sampled through the existing grid UV (col/(samples-1), row/(lines-1)).
+ */
+function useTerrainShadingTexture(surface: CaveSurface, mode: TerrainShadingMode | undefined, enabled: boolean, heightRange: { minZ: number; maxZ: number }) {
+  const [texture, setTexture] = useState<THREE.DataTexture | null>(null);
+  const active = enabled && !!surface.isGeoTiff && !!mode && mode !== 'original3d';
+
+  useEffect(() => {
+    if (!active) { setTexture(null); return; }
+    const { data, samples, lines, calib, noDataMask } = surface.dtm;
+    const worker = new Worker(new URL('../../shared/workers/terrainShading.worker.ts', import.meta.url), { type: 'module' });
+    let created: THREE.DataTexture | null = null;
+    let disposed = false;
+    worker.onmessage = (e: MessageEvent<TerrainShadingResponse>) => {
+      worker.terminate();
+      if (disposed || !e.data.ok) return;
+      const tex = new THREE.DataTexture(e.data.pixels as Uint8ClampedArray<ArrayBuffer>, e.data.width, e.data.height, THREE.RGBAFormat);
+      // Texel centres sit on the vertices: u = (col + 0.5) / samples.
+      tex.repeat.set((samples - 1) / samples, (lines - 1) / lines);
+      tex.offset.set(0.5 / samples, 0.5 / lines);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.flipY = false;
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.needsUpdate = true;
+      created = tex;
+      setTexture(tex);
+    };
+    worker.postMessage({ grid: { data, samples, lines, calib, noDataMask }, mode, heightRange });
+    return () => {
+      disposed = true;
+      worker.terminate();
+      created?.dispose();
+      setTexture(null);
+    };
+  }, [active, surface, mode, heightRange]);
+
+  return texture;
+}
+
 const TerrainTile = React.memo(({ surface, colStart, rowStart, colCount, rowCount, imgSize, imgSizeUniformRef, xyzCalib, heightRange, contourMat, ...props }: any) => {
   const [geo, setGeo] = useState<THREE.BufferGeometry | null>(null);
   const terrainSubsample = !props.terrainReadyForFullDetail
     ? getMovingTerrainSubsample(surface.dtm.samples, surface.dtm.lines)
     : 1;
   const buildPreciseBvh = terrainSubsample === 1 && props.terrainReadyForFullDetail;
-
   useEffect(() => {
     const data = buildTerrainTileData(surface, colStart, rowStart, colCount, rowCount, imgSize, terrainSubsample, heightRange);
     const g = buildTerrainGeo(data, buildPreciseBvh);
@@ -1101,12 +1150,20 @@ const TerrainTile = React.memo(({ surface, colStart, rowStart, colCount, rowCoun
     <group renderOrder={1}>
       {props.showMesh && (
         <mesh geometry={geo}>
-          <meshStandardMaterial color={props.surfaceColor} side={THREE.DoubleSide} 
-            transparent={props.opacity < 1} opacity={props.opacity}
-            roughness={0.9} metalness={0.1} flatShading={true} 
-            depthWrite={props.opacity === 1}
-            polygonOffset polygonOffsetFactor={4} polygonOffsetUnits={4}
-            clippingPlanes={props.clippingPlanes} />
+          {props.shadingTexture ? (
+            <meshBasicMaterial map={props.shadingTexture} alphaTest={0.5} side={THREE.DoubleSide}
+              transparent={props.opacity < 1} opacity={props.opacity}
+              depthWrite={props.opacity === 1}
+              polygonOffset polygonOffsetFactor={4} polygonOffsetUnits={4}
+              clippingPlanes={props.clippingPlanes} />
+          ) : (
+            <meshStandardMaterial color={props.surfaceColor} side={THREE.DoubleSide}
+              transparent={props.opacity < 1} opacity={props.opacity}
+              roughness={0.9} metalness={0.1} flatShading={true}
+              depthWrite={props.opacity === 1}
+              polygonOffset polygonOffsetFactor={4} polygonOffsetUnits={4}
+              clippingPlanes={props.clippingPlanes} />
+          )}
         </mesh>
       )}
       {props.showNetwork && (
@@ -1237,6 +1294,7 @@ const TerrainTile = React.memo(({ surface, colStart, rowStart, colCount, rowCoun
 const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTextureDownloadInfo, ...props }: any) => {
   const { samples, lines } = surface.dtm;
   const heightRange = useMemo(() => getTerrainHeightRange(surface), [surface]);
+  const shadingTexture = useTerrainShadingTexture(surface, props.options.terrainShading, !!props.showMesh && !props.showNetwork, heightRange);
   const initialTerrainSubsample = useMemo(() => getMovingTerrainSubsample(samples, lines), [samples, lines]);
   const [terrainReadyForFullDetail, setTerrainReadyForFullDetail] = useState(initialTerrainSubsample <= 1);
 
@@ -1626,6 +1684,7 @@ const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTe
           texture={texture} imgSize={imgSize} 
           xyzCalib={xyzCalib}
           heightRange={heightRange}
+          shadingTexture={shadingTexture}
           terrainReadyForFullDetail={terrainReadyForFullDetail}
           imgSizeUniformRef={imgSizeUniformRef}
           contourMat={contourMat}

@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.5.21] - 2026-12-18
+- Vrstevnice sú predvolene vypnuté. / Contours are off by default.
+- Textúra: najprv online zdroj, oddelené nahratie obrázka a kalibrácie, predvolene zbalený inšpektor. Z online podkladu sa dá vrátiť k lokálnemu obrázku alebo vloženej textúre LOX. / Texture: online source first, separate image and calibration uploads, inspector collapsed by default. Switch back to a local image or embedded LOX texture without uploading it again.
+- Therion: samostatné odkazy na JPG a výškovú mriežku TXT z jedného výrezu popri kompletnom ZIP. / Separate JPG and elevation TXT downloads for the same crop, alongside the full ZIP.
+
+## [2.5.20] - 2026-12-18
+- **Vzhľad GeoTIFF/DMR:** Predvolený Sklon a výber ďalších štýlov v rozbaľovacej ponuke Tieňovaného modelu. Nastavenie nemení výšky rastra ani export. / Default Slope and alternative shaded terrain styles in a dropdown. This display setting does not change elevations or exports.
+
 ## [2.5.19] - 2026-11-04
 ### Opravy webového auditu / Web audit fixes
 - Natívny pomenovaný modálny dialóg príručky, fokus, Tab/Shift+Tab, Escape a návrat fokusu; skratky neovládajú pozadie. / Native named guide dialog with focus containment, Escape, restored focus and guarded background shortcuts.

@@ -76,6 +76,16 @@ const WELCOME_CHANGELOG = [
   {
     version: APP_VERSION,
     badge: 'Aktuálne',
+    group: 'Textúry a export pre Therion',
+    items: ['Prehľadnejšie zdroje textúr a zbalený inšpektor dlaždíc', 'Samostatné súbory JPG a TXT z jedného výrezu'],
+  },
+  {
+    version: '2.5.20',
+    group: 'Vzhľad terénu GeoTIFF',
+    items: ['Sklon ako predvolený vzhľad a ďalšie štýly v ponuke Tieňovaného modelu'],
+  },
+  {
+    version: '2.5.19',
     group: 'Prístupnosť a rýchlejší štart',
     items: [
       'Prístupná príručka: fokus v dialógu, zatvorenie Escape a návrat fokusu',
@@ -1215,10 +1225,11 @@ export default function App() {
     traverseAltitude:    true,   // farebné podľa výšky
     // Terrain surface
     showSurfaceMesh:     true,
+    terrainShading:      'slope',
     showSurfaceMeshWire: false,
     showSurfaceTexture:  false,
     showSurfaceNetwork:  false,
-    showContours:        true,
+    showContours:        false,
     showContourLabels:  true,
     contourColor:        '#e1bba2',
     contourColor10:      '#f29d62',
@@ -2824,7 +2835,8 @@ export default function App() {
         });
         setOpts(prev => ({
           ...prev,
-          showSurfaceMesh: true
+          showSurfaceMesh: true,
+          showSurfaceNetwork: false,
         }));
         setAppState('viewer');
       }

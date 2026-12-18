@@ -6,8 +6,11 @@ import { SidebarAccordion } from './SidebarAccordion';
 import { ColorPicker, isRemoteTextureSource, TextureDownloadInspectorPanel } from './controls';
 import { Dmr5DownloadPanel } from './Dmr5DownloadPanel';
 import { TerrainExportPanel } from './TerrainExportPanel';
+import { TERRAIN_SHADING_MODES } from '@shared/utils/terrainShading';
 
-export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings, 't' | 'cave' | 'lang' | 'opts' | 'setOpts' | 'toggleOpt' | 'contourLevels' | 'trackObjectUrl' | 'clearSurfaceTextureUrl' | 'textureDownloadInfo' | 'handleClearTileCache' | 'textureFileInputRef' | 'shiftTexture' | 'calibFileInputRef' | 'handleCalibFile' | 'handleTextureFile' | 'shiftCave' | 'tiffFileInputRef' | 'handleTiffFile' | 'tfwFileInputRef' | 'handleDownloadDmr5' | 'isDmrDownloading' | 'lastDownloadedDmr' | 'handleSaveDmrFiles' | 'downloadableTexture'> }) {
+export type SurfaceSectionBindings = Pick<NavigationBindings, 't' | 'cave' | 'lang' | 'opts' | 'setOpts' | 'toggleOpt' | 'contourLevels' | 'trackObjectUrl' | 'clearSurfaceTextureUrl' | 'textureDownloadInfo' | 'handleClearTileCache' | 'textureFileInputRef' | 'shiftTexture' | 'calibFileInputRef' | 'handleCalibFile' | 'handleTextureFile' | 'shiftCave' | 'tiffFileInputRef' | 'handleTiffFile' | 'tfwFileInputRef' | 'handleDownloadDmr5' | 'isDmrDownloading' | 'lastDownloadedDmr' | 'handleSaveDmrFiles' | 'downloadableTexture'>
+
+export function SurfaceSection({ bindings }: { bindings: SurfaceSectionBindings }) {
   const { t, cave, lang, opts, setOpts, toggleOpt, contourLevels, trackObjectUrl, clearSurfaceTextureUrl, textureDownloadInfo, handleClearTileCache, textureFileInputRef, shiftTexture, calibFileInputRef, handleCalibFile, handleTextureFile, shiftCave, tiffFileInputRef, handleTiffFile, tfwFileInputRef, handleDownloadDmr5, isDmrDownloading, lastDownloadedDmr, handleSaveDmrFiles } = bindings
   return <>
       {cave.surfaces.length > 0 && <TerrainExportPanel surfaces={cave.surfaces} opts={opts} lang={lang} downloadableTexture={bindings.downloadableTexture} />}
@@ -36,6 +39,18 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                               }))} role="switch"
                               aria-checked={opts.showSurfaceMesh} aria-label={t('terrain.shaded')} />
                           </div>
+                          {opts.showSurfaceMesh && cave.surfaces.some(sf => sf.isGeoTiff) && (
+                            <div className="toggle-row">
+                              <label htmlFor="terrain-shading-select">{t('terrain.shading')}</label>
+                              <select id="terrain-shading-select" className="cad-select" style={{ maxWidth: '175px' }}
+                                value={opts.terrainShading}
+                                onChange={e => setOpts(p => ({ ...p, terrainShading: e.target.value as ViewerOptions['terrainShading'] }))}>
+                                {TERRAIN_SHADING_MODES.map(mode => (
+                                  <option key={mode} value={mode}>{t(`terrain.shadingModes.${mode}`)}</option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
 <div className="toggle-row">
                             <label className="toggle-label">
                               <div className="dot" style={{ background: opts.colorTerrainWire, border: '1px solid #4a7c3f' }} />
@@ -94,58 +109,21 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                                 aria-checked={opts.showContours} aria-label={t('terrain.contours')} />
                             </div>
                           </div>
-<div className="toggle-row" style={{ borderBottom: opts.showSurfaceTexture ? 'none' : '1px solid var(--cv-border)' }}>
+<div className="toggle-row">
                             <label className="toggle-label">
                               <div className="dot" style={{ background: '#8fbc8f', border: '1px solid #4a7c3f' }} />
                               {t('terrain.texture')}
                             </label>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              <button
-                                onClick={() => {
-                                  const inp = document.createElement('input');
-                                  inp.type = 'file';
-                                  inp.accept = 'image/jpeg,image/png';
-                                  inp.onchange = () => {
-                                    const file = inp.files?.[0];
-                                    if (file) {
-                                      const url = trackObjectUrl(URL.createObjectURL(file));
-                                      setOpts(p => {
-                                        clearSurfaceTextureUrl(p.surfaceTextureUrl)
-                                        return {
-                                          ...p,
-                                          surfaceTextureUrl: url,
-                                          showSurfaceTexture: true,
-                                          showSurfaceMesh: false,
-                                          showSurfaceNetwork: false
-                                        }
-                                      });
-                                    }
-                                  };
-                                  inp.click();
-                                }}
-                                className="btn-mini"
-                              >
-                                {lang === 'sk' ? 'Nahrať' : 'Upload'}
-                              </button>
-                              {opts.surfaceTextureUrl && (
-                                <button
-                                  onClick={() => setOpts(p => {
-                                    clearSurfaceTextureUrl(p.surfaceTextureUrl)
-                                    return { ...p, surfaceTextureUrl: null }
-                                  })}
-                                  style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer', fontSize: '10px', padding: '0 4px' }}
-                                >✕</button>
-                              )}
-                              <button type="button" className={`switch${opts.showSurfaceTexture ? ' on' : ''}`}
-                                onClick={() => setOpts(p => ({
-                                  ...p,
-                                  showSurfaceMesh: false,
-                                  showSurfaceNetwork: false,
-                                  showSurfaceTexture: !p.showSurfaceTexture
-                                }))} role="switch"
-                                aria-checked={opts.showSurfaceTexture} aria-label={t('terrain.texture')} />
-                            </div>
-                          </div></> : null}>
+                            <button type="button" className={`switch${opts.showSurfaceTexture ? ' on' : ''}`}
+                              onClick={() => setOpts(p => ({
+                                ...p,
+                                showSurfaceMesh: false,
+                                showSurfaceNetwork: false,
+                                showSurfaceTexture: !p.showSurfaceTexture
+                              }))} role="switch"
+                              aria-checked={opts.showSurfaceTexture} aria-label={t('terrain.texture')} />
+                          </div>
+                          {opts.showSurfaceTexture && <TexturePanel bindings={bindings} />}</> : null}>
 {opts.showSurfaceMesh && <div className="toggle-row"><span>{t('terrain.shaded')}</span><ColorPicker t={t} value={opts.surfaceColor} onChange={(c) => setOpts(p => ({ ...p, surfaceColor: c }))} /></div>}
 
 {opts.showSurfaceMeshWire && <div className="toggle-row"><span>{t('terrain.wire')}</span><ColorPicker t={t} value={opts.colorTerrainWire} onChange={(c) => setOpts(p => ({ ...p, colorTerrainWire: c }))} /></div>}
@@ -184,129 +162,6 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                             </div>
                           )}
 
-                          {opts.showSurfaceTexture && (
-                            <div className="cad-subcard" style={{ marginTop: '6px' }}>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '10px' }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                  <div className="cad-control-label">
-                                    <span className="material-symbols-outlined" style={{ fontSize: '14px', color: 'var(--cv-primary)' }} aria-hidden="true">map</span>
-                                    <span>{lang === 'sk' ? 'Zdroj textúry' : 'Texture source'}</span>
-                                  </div>
-                                  <select
-                                    value={opts.surfaceTextureSource}
-                                    onChange={(e) => setOpts(p => ({ ...p, surfaceTextureSource: e.target.value as ViewerOptions['surfaceTextureSource'] }))}
-                                    className="cad-select"
-                                    style={{ maxWidth: '175px' }}
-                                  >
-                                    <option value="custom">{lang === 'sk' ? 'Súbor (JPG/PNG/Lox)' : 'Custom File (JPG/PNG/Lox)'}</option>
-                                    <option value="wms-orto">WMS: Ortofotomapa (ZBGIS GKÚ)</option>
-                                    <option value="wms-orto-freemap">XYZ: Ortofotomapa (Freemap)</option>
-                                    <option value="wms-shadow">WMS: DMR5 Tieňovaný reliéf (ZBGIS GKÚ)</option>
-                                    <option value="wms-geology">WMS: Geologická mapa (ŠGÚDŠ)</option>
-                                    <option value="none">{lang === 'sk' ? 'Vypnutá' : 'None'}</option>
-                                  </select>
-                                </div>
-
-                                <div className="cad-control-row">
-                                  <span>{lang === 'sk' ? 'Priehľadnosť' : 'Opacity'}</span>
-                                  <span className="cad-control-value">{Math.round(opts.surfaceTextureOpacity * 100)}%</span>
-                                </div>
-                                <input
-                                  type="range" min="0" max="1" step="0.05"
-                                  value={opts.surfaceTextureOpacity}
-                                  onChange={(e) => setOpts(p => ({ ...p, surfaceTextureOpacity: parseFloat(e.target.value) }))}
-                                  className="cad-slider w-full"
-                                />
-
-                                {isRemoteTextureSource(opts.surfaceTextureSource) && (
-                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                    <span style={{ fontSize: '10px', color: 'var(--cv-text-muted)' }}>{lang === 'sk' ? 'Rozlíšenie / zoom' : 'Resolution / zoom'}</span>
-                                    <select
-                                      value={opts.surfaceWmsResolution}
-                                      onChange={(e) => setOpts(p => ({ ...p, surfaceWmsResolution: parseInt(e.target.value) }))}
-                                      className="cad-select"
-                                    >
-                                      <option value="512">{lang === 'sk' ? 'Auto nízka' : 'Auto low'}</option>
-                                      <option value="1024">{lang === 'sk' ? 'Auto stredná' : 'Auto medium'}</option>
-                                      <option value="2048">{lang === 'sk' ? 'Auto vysoká' : 'Auto high'}</option>
-                                      <option value="4096">{lang === 'sk' ? 'Auto maximum' : 'Auto maximum'}</option>
-                                    </select>
-                                  </div>
-                                )}
-
-                                {isRemoteTextureSource(opts.surfaceTextureSource) && (
-                                  <TextureDownloadInspectorPanel
-                                    info={textureDownloadInfo}
-                                    lang={lang}
-                                    onClearCache={handleClearTileCache}
-                                  />
-                                )}
-
-                                {opts.surfaceTextureSource === 'custom' && (
-                                  <div style={{ display: 'flex', gap: '4px' }}>
-                                    <button
-                                      onClick={() => textureFileInputRef.current?.click()}
-                                      className="btn-mini"
-                                      style={{ flex: 1 }}
-                                    >
-                                      <span className="material-symbols-outlined" style={{ fontSize: '12px' }} aria-hidden="true">upload</span>
-                                      <span>{lang === 'sk' ? 'Nahrať JPG/PNG' : 'Upload JPG/PNG'}</span>
-                                    </button>
-                                    {opts.surfaceTextureUrl && (
-                                      <button
-                                        onClick={() => setOpts(p => {
-                                          clearSurfaceTextureUrl(p.surfaceTextureUrl)
-                                          return { ...p, surfaceTextureUrl: null }
-                                        })}
-                                        className="btn-mini" style={{ color: '#f87171' }}
-                                      >✕</button>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-
-                              <div style={{ paddingTop: '8px', borderTop: '1px solid var(--cv-border)' }}>
-                                <div className="cad-control-label" style={{ marginBottom: '6px' }}>
-                                  <span className="material-symbols-outlined" style={{ fontSize: '14px', color: 'var(--cv-primary)' }} aria-hidden="true">tune</span>
-                                  <span>{lang === 'sk' ? 'Kalibrácia textúry' : 'Texture calibration'}</span>
-                                </div>
-
-                                <div style={{ display: 'flex', gap: '4px', marginBottom: '8px', alignItems: 'center' }}>
-                                  <button onClick={() => shiftTexture(-0.5, 0)} className="btn-mini" title="Vľavo">←</button>
-                                  <div style={{ flex: 1, textAlign: 'center', fontSize: '10.5px', color: 'var(--cv-primary)', fontFamily: 'var(--cv-font-mono)', fontWeight: 700 }}>
-                                    {opts.surfaceTextureOffset.x > 0 ? '+' : ''}{opts.surfaceTextureOffset.x.toFixed(1)} / {opts.surfaceTextureOffset.y > 0 ? '+' : ''}{opts.surfaceTextureOffset.y.toFixed(1)}m
-                                  </div>
-                                  <button onClick={() => shiftTexture(0.5, 0)} className="btn-mini" title="Vpravo">→</button>
-                                  <button onClick={() => shiftTexture(0, 0.5)} className="btn-mini" title="Hore">↑</button>
-                                  <button onClick={() => shiftTexture(0, -0.5)} className="btn-mini" title="Dole">↓</button>
-                                </div>
-
-                                <button
-                                  onClick={() => setOpts(p => ({ ...p, surfaceTextureOffset: { x: 0, y: 0 } }))}
-                                  className="btn-mini"
-                                  style={{ width: '100%', marginBottom: '8px' }}
-                                >
-                                  {lang === 'sk' ? 'Reset posunu textúry' : 'Reset texture offset'}
-                                </button>
-
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                  <span style={{ fontSize: '10px', color: 'var(--cv-text-muted)' }}>{lang === 'sk' ? 'Súbor .txt (Therion/S-JTSK)' : 'Therion/S-JTSK .txt calib'}</span>
-                                  <button onClick={() => calibFileInputRef.current?.click()} className="btn-mini" style={{ color: '#fbbf24', borderColor: 'rgba(251,191,36,0.3)' }}>
-                                    {lang === 'sk' ? 'Nahrať' : 'Load'}
-                                  </button>
-                                </div>
-                                {opts.surfaceTextureCalibration && (
-                                  <div style={{ fontSize: '9px', color: '#10b981', marginTop: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                    <span className="material-symbols-outlined" style={{ fontSize: '12px' }} aria-hidden="true">check_circle</span>
-                                    {lang === 'sk' ? 'Kalibrácia aktívna' : 'Calibration active'}
-                                    <button onClick={() => setOpts(p => ({ ...p, surfaceTextureCalibration: null }))} style={{ marginLeft: 'auto', background: 'none', border: 'none', color: '#f87171', padding: 0, cursor: 'pointer' }}>✕</button>
-                                  </div>
-                                )}
-                                <input type="file" ref={calibFileInputRef} onChange={handleCalibFile} accept=".txt" style={{ display: 'none' }} aria-label={lang === 'sk' ? 'Kalibračný súbor' : 'Calibration file'} />
-                                <input type="file" ref={textureFileInputRef} onChange={handleTextureFile} accept="image/*" style={{ display: 'none' }} aria-label={lang === 'sk' ? 'Textúra povrchu' : 'Surface texture image'} />
-                              </div>
-                            </div>
-                          )}
                         </>
                       ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -509,4 +364,104 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
         </SidebarAccordion>
       )}
   </>
+}
+
+const ONLINE_TEXTURE_SOURCES: { value: ViewerOptions['surfaceTextureSource']; label: string }[] = [
+  { value: 'wms-orto', label: 'WMS: Ortofotomapa (ZBGIS GKÚ)' },
+  { value: 'wms-orto-freemap', label: 'XYZ: Ortofotomapa (Freemap)' },
+  { value: 'wms-shadow', label: 'WMS: DMR5 Tieňovaný reliéf (ZBGIS GKÚ)' },
+  { value: 'wms-geology', label: 'WMS: Geologická mapa (ŠGÚDŠ)' },
+]
+
+function TexturePanel({ bindings }: { bindings: SurfaceSectionBindings }) {
+  const { cave, lang, opts, setOpts, clearSurfaceTextureUrl, textureDownloadInfo, handleClearTileCache, textureFileInputRef, calibFileInputRef, handleCalibFile, handleTextureFile, shiftTexture } = bindings
+  const sk = lang === 'sk'
+  const remote = isRemoteTextureSource(opts.surfaceTextureSource)
+  const isCustom = opts.surfaceTextureSource === 'custom'
+  const hasLocalImage = !!opts.surfaceTextureUrl
+  const hasEmbedded = !!cave?.surfaces?.some(sf => !!sf.bitmapUrl)
+  const localLoaded = isCustom && hasLocalImage
+  const canReturnToLocal = !isCustom && (hasLocalImage || hasEmbedded)
+  const calibActive = isCustom && !!opts.surfaceTextureCalibration
+  const useCustom = () => setOpts(p => ({ ...p, surfaceTextureSource: 'custom' }))
+
+  return <div className="texture-panel">
+    <label className="texture-row texture-online">
+      <span className="texture-label">{sk ? 'Online podklad' : 'Online source'}</span>
+      <select
+        value={remote ? opts.surfaceTextureSource : ''}
+        onChange={e => e.target.value && setOpts(p => ({ ...p, surfaceTextureSource: e.target.value as ViewerOptions['surfaceTextureSource'] }))}
+        className="cad-select texture-online-select"
+      >
+        {!remote && <option value="">{sk ? 'Vybrať online zdroj…' : 'Choose online source…'}</option>}
+        {ONLINE_TEXTURE_SOURCES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    </label>
+
+    {remote && <label className="texture-row">
+      <span className="texture-label">{sk ? 'Rozlíšenie / zoom' : 'Resolution / zoom'}</span>
+      <select value={opts.surfaceWmsResolution} onChange={e => setOpts(p => ({ ...p, surfaceWmsResolution: parseInt(e.target.value) }))} className="cad-select">
+        <option value="512">{sk ? 'Auto nízka' : 'Auto low'}</option>
+        <option value="1024">{sk ? 'Auto stredná' : 'Auto medium'}</option>
+        <option value="2048">{sk ? 'Auto vysoká' : 'Auto high'}</option>
+        <option value="4096">{sk ? 'Auto maximum' : 'Auto maximum'}</option>
+      </select>
+    </label>}
+
+    {canReturnToLocal && !hasLocalImage && <div className="texture-row">
+      <span className="texture-label">{sk ? 'Vložená textúra (LOX)' : 'Embedded texture (LOX)'}</span>
+      <span className="texture-actions">
+        <button type="button" className="btn-mini" onClick={useCustom}>{sk ? 'Použiť vloženú' : 'Use embedded'}</button>
+      </span>
+    </div>}
+
+    {remote && <TextureDownloadInspectorPanel info={textureDownloadInfo} lang={lang} onClearCache={handleClearTileCache} />}
+
+    <div className="texture-row">
+      <span className="texture-label">{sk ? 'Lokálny obrázok (JPG/PNG)' : 'Local image (JPG/PNG)'}</span>
+      <span className="texture-actions">
+        {localLoaded && <span className="texture-state" role="status">{sk ? 'Načítaný' : 'Loaded'}</span>}
+        {!isCustom && hasLocalImage && <button type="button" className="btn-mini" onClick={useCustom}>{sk ? 'Použiť obrázok' : 'Use image'}</button>}
+        <button type="button" className="btn-mini" onClick={() => textureFileInputRef.current?.click()}>
+          {sk ? 'Vybrať obrázok' : 'Choose image'}
+        </button>
+        {localLoaded && <button type="button" className="btn-mini texture-clear" aria-label={sk ? 'Odstrániť obrázok' : 'Remove image'}
+          onClick={() => setOpts(p => { clearSurfaceTextureUrl(p.surfaceTextureUrl); return { ...p, surfaceTextureUrl: null } })}>✕</button>}
+      </span>
+    </div>
+
+    <div className="texture-row">
+      <span className="texture-label">{sk ? 'Kalibrácia (.txt)' : 'Calibration (.txt)'}</span>
+      <span className="texture-actions">
+        {calibActive && <span className="texture-state" role="status">{sk ? 'Aktívna' : 'Active'}</span>}
+        {!calibActive && opts.surfaceTextureCalibration && <span className="texture-state" role="status">{sk ? 'Uložená (nepoužitá)' : 'Saved (unused)'}</span>}
+        <button type="button" className="btn-mini" onClick={() => calibFileInputRef.current?.click()}>
+          {sk ? 'Vybrať TXT' : 'Choose TXT'}
+        </button>
+        {opts.surfaceTextureCalibration && <button type="button" className="btn-mini texture-clear" aria-label={sk ? 'Zrušiť kalibráciu' : 'Clear calibration'}
+          onClick={() => setOpts(p => ({ ...p, surfaceTextureCalibration: null }))}>✕</button>}
+      </span>
+    </div>
+
+    <div className="texture-row">
+      <span className="texture-label">{sk ? 'Posun textúry' : 'Texture offset'}</span>
+      <span className="texture-actions">
+        <button type="button" onClick={() => shiftTexture(-0.5, 0)} className="btn-mini" aria-label={sk ? 'Vľavo' : 'Left'}>←</button>
+        <span className="texture-offset">{opts.surfaceTextureOffset.x > 0 ? '+' : ''}{opts.surfaceTextureOffset.x.toFixed(1)} / {opts.surfaceTextureOffset.y > 0 ? '+' : ''}{opts.surfaceTextureOffset.y.toFixed(1)}m</span>
+        <button type="button" onClick={() => shiftTexture(0.5, 0)} className="btn-mini" aria-label={sk ? 'Vpravo' : 'Right'}>→</button>
+        <button type="button" onClick={() => shiftTexture(0, 0.5)} className="btn-mini" aria-label={sk ? 'Hore' : 'Up'}>↑</button>
+        <button type="button" onClick={() => shiftTexture(0, -0.5)} className="btn-mini" aria-label={sk ? 'Dole' : 'Down'}>↓</button>
+        <button type="button" onClick={() => setOpts(p => ({ ...p, surfaceTextureOffset: { x: 0, y: 0 } }))} className="btn-mini" aria-label={sk ? 'Reset posunu textúry' : 'Reset texture offset'}>⟲</button>
+      </span>
+    </div>
+
+    <label className="texture-row">
+      <span className="texture-label">{sk ? 'Priehľadnosť' : 'Opacity'} <span className="cad-control-value">{Math.round(opts.surfaceTextureOpacity * 100)}%</span></span>
+      <input type="range" min="0" max="1" step="0.05" value={opts.surfaceTextureOpacity}
+        onChange={e => setOpts(p => ({ ...p, surfaceTextureOpacity: parseFloat(e.target.value) }))} className="cad-slider" />
+    </label>
+
+    <input type="file" ref={calibFileInputRef} onChange={handleCalibFile} accept=".txt" hidden aria-label={sk ? 'Kalibračný súbor' : 'Calibration file'} />
+    <input type="file" ref={textureFileInputRef} onChange={handleTextureFile} accept="image/jpeg,image/png" hidden aria-label={sk ? 'Textúra povrchu' : 'Surface texture image'} />
+  </div>
 }

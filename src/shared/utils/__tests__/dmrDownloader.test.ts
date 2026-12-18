@@ -130,6 +130,7 @@ describe('dmrDownloader', () => {
     it('reduces elevation by Slovak quasigeoid undulation in Bpv mode', async () => {
       const resBpv = await createDmr5Surface(new ArrayBuffer(10), 486279, 5390513, null, { heightSystem: 'bpv' });
       expect(resBpv.heightSystem).toBe('bpv');
+      expect(resBpv.surface.isGeoTiff).toBe(true);
       expect(resBpv.quasigeoidUndulation).toBeGreaterThan(41.5);
       expect(resBpv.quasigeoidUndulation).toBeLessThan(41.65);
       // Elevation should be ~812.60 m

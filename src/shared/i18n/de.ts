@@ -114,6 +114,17 @@ export const de = {
   terrain: {
     title: "Gelände (Oberfläche)",
     shaded: "Schattiertes Modell",
+    shading: "Schattierungsstil",
+    shadingModes: {
+      slope: "Neigung",
+      original3d: "Original 3D",
+      classic: "Klassisch",
+      multidirectional: "Multidirektional",
+      altitude: "Höhe",
+      sky: "Himmelssicht",
+      swiss: "Swiss",
+      composite: "Komposit",
+    },
     wire: "Drahtgittermodell",
     network: "Netzmodell (Höhen)",
     texture: "Textur (JPG/PNG)",

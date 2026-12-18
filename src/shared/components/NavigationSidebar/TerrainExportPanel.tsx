@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Download, FileArchive, Image, Map } from 'lucide-react';
 import type { Language } from '@shared/i18n';
 import type { CaveSurface, ViewerOptions } from '@shared/types';
-import type { DownloadedSurfaceTexture, TerrainCrop, TerrainExportFormat, TerrainExportRequest } from '@shared/utils/terrainExport';
+import type { DownloadedSurfaceTexture, TerrainCrop, TerrainExportFormat, TerrainExportRequest, TerrainExportResult } from '@shared/utils/terrainExport';
 
 const text = {
   sk: {
@@ -11,8 +11,9 @@ const text = {
     width: 'Počet stĺpcov', height: 'Počet riadkov', reset: 'Celý povrch',
     image: 'Obrázok', shade: 'Tieňovaný reliéf', texture: 'Aktuálna textúra',
     tiff: 'Orezaný GeoTIFF', jpg: 'Orezaný JPG', therion: 'Therion: TH + TXT + JPG (ZIP)',
+    'therion-pair': 'Therion: samostatné JPG + TXT',
     busy: 'Exportujem…', done: 'Súbor pripravený', cancel: 'Zrušiť export', save: 'Stiahnuť pripravený súbor',
-    missingCrs: 'GeoTIFF a Therion ZIP sú vypnuté: vyberte súradnicový systém vyššie. Pri LOX sa CRS nedá spoľahlivo určiť automaticky.',
+    missingCrs: 'GeoTIFF a exporty Therionu sú vypnuté: vyberte súradnicový systém vyššie. Pri LOX sa CRS nedá spoľahlivo určiť automaticky.',
     invalidCrop: 'Export je vypnutý: zvoľte platný výrez v mriežke, aspoň 2 × 2 a najviac 4 milióny vzoriek.',
     missingTexture: 'Obrazový export je vypnutý: textúra nie je dostupná. Vyberte tieňovaný reliéf alebo počkajte na načítanie textúry.',
     saveHint: 'Ak sa sťahovanie nespustilo automaticky, použite tento odkaz.',
@@ -26,8 +27,9 @@ const text = {
     width: 'Column count', height: 'Row count', reset: 'Whole surface',
     image: 'Image', shade: 'Hillshade', texture: 'Current texture',
     tiff: 'Cropped GeoTIFF', jpg: 'Cropped JPG', therion: 'Therion: TH + TXT + JPG (ZIP)',
+    'therion-pair': 'Therion: separate JPG + TXT',
     busy: 'Exporting…', done: 'File ready', cancel: 'Cancel export', save: 'Download prepared file',
-    missingCrs: 'GeoTIFF and Therion ZIP are disabled: select the coordinate system above. LOX does not reliably identify its CRS.',
+    missingCrs: 'GeoTIFF and Therion exports are disabled: select the coordinate system above. LOX does not reliably identify its CRS.',
     invalidCrop: 'Export disabled: select a valid crop inside the grid, at least 2 × 2 and at most 4 million samples.',
     missingTexture: 'Image export disabled: texture unavailable. Select hillshade or wait for the texture to load.',
     saveHint: 'If the download did not start automatically, use this link.',
@@ -41,6 +43,7 @@ const text = {
     width: 'Nombre de colonnes', height: 'Nombre de lignes', reset: 'Terrain entier',
     image: 'Image', shade: 'Relief ombré', texture: 'Texture actuelle',
     tiff: 'GeoTIFF recadré', jpg: 'JPG recadré', therion: 'Therion : TH + TXT + JPG (ZIP)',
+    'therion-pair': 'Therion : JPG + TXT séparés',
     busy: 'Exportation…', done: 'Fichier prêt', cancel: "Annuler l'exportation", save: 'Télécharger le fichier préparé',
     missingCrs: 'GeoTIFF et ZIP Therion désactivés : choisissez le SCR ci-dessus. LOX ne fournit pas de SCR fiable.',
     invalidCrop: 'Exportation désactivée : choisissez un recadrage valide de 2 × 2 à 4 millions de points.',
@@ -56,6 +59,7 @@ const text = {
     width: 'Spaltenanzahl', height: 'Zeilenanzahl', reset: 'Gesamtes Gelände',
     image: 'Bild', shade: 'Schummerung', texture: 'Aktuelle Textur',
     tiff: 'Zugeschnittenes GeoTIFF', jpg: 'Zugeschnittenes JPG', therion: 'Therion: TH + TXT + JPG (ZIP)',
+    'therion-pair': 'Therion: JPG + TXT einzeln',
     busy: 'Export läuft…', done: 'Datei bereit', cancel: 'Export abbrechen', save: 'Vorbereitete Datei herunterladen',
     missingCrs: 'GeoTIFF und Therion ZIP deaktiviert: Koordinatensystem oben wählen. LOX liefert kein zuverlässiges CRS.',
     invalidCrop: 'Export deaktiviert: gültigen Zuschnitt mit mindestens 2 × 2 und höchstens 4 Millionen Punkten wählen.',
@@ -84,18 +88,18 @@ export function TerrainExportPanel({ surfaces, opts, lang, downloadableTexture }
   const [image, setImage] = useState<'shade' | 'texture'>('shade');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
-  const [result, setResult] = useState<{ url: string; name: string } | null>(null);
+  const [result, setResult] = useState<{ url: string; name: string }[]>([]);
   const worker = useRef<Worker | null>(null);
   const generation = useRef(0);
   useEffect(() => {
     generation.current++;
     worker.current?.terminate();
     worker.current = null;
-    setBusy(false); setStatus(''); setResult(null);
+    setBusy(false); setStatus(''); setResult([]);
     setCrop(fullCrop()); setEpsg(surface?.epsg?.toString() ?? '');
     return () => { generation.current++; worker.current?.terminate(); };
   }, [surface]);
-  useEffect(() => () => { if (result) URL.revokeObjectURL(result.url); }, [result]);
+  useEffect(() => () => { for (const file of result) URL.revokeObjectURL(file.url); }, [result]);
 
   if (!surface) return null;
   const valid = [crop.x, crop.y, crop.width, crop.height].every(Number.isInteger)
@@ -116,7 +120,7 @@ export function TerrainExportPanel({ surfaces, opts, lang, downloadableTexture }
   };
   const download = async (format: TerrainExportFormat) => {
     if (!valid || busy || ((format !== 'jpg' || needsTextureCrs) && !epsg)) return;
-    setBusy(true); setStatus(''); setResult(null);
+    setBusy(true); setStatus(''); setResult([]);
     const serial = ++generation.current;
     try {
       const request: TerrainExportRequest = {
@@ -137,15 +141,16 @@ export function TerrainExportPanel({ surfaces, opts, lang, downloadableTexture }
       if (generation.current !== serial) return;
       const job = new Worker(new URL('../../workers/terrainExport.worker.ts', import.meta.url), { type: 'module' });
       worker.current = job;
-      job.onmessage = (event: MessageEvent<{ error?: string; blob: Blob; name: string; width: number; height: number }>) => {
+      job.onmessage = (event: MessageEvent<TerrainExportResult>) => {
         if (generation.current !== serial) return;
         job.terminate(); worker.current = null; setBusy(false);
-        if (event.data.error) { setStatus(`${t.error}: ${event.data.error}`); return; }
-        const url = URL.createObjectURL(event.data.blob);
-        setResult({ url, name: event.data.name });
+        if ('error' in event.data) { setStatus(`${t.error}: ${event.data.error}`); return; }
+        const files = event.data.files.map(({ blob, name }) => ({ url: URL.createObjectURL(blob), name }));
+        setResult(files);
         setStatus(`${t.done}: ${event.data.width} × ${event.data.height}`);
+        if (files.length !== 1) return;
         const link = document.createElement('a');
-        link.href = url; link.download = event.data.name;
+        link.href = files[0].url; link.download = files[0].name;
         document.body.appendChild(link); link.click(); link.remove();
       };
       job.onerror = event => {
@@ -195,19 +200,19 @@ export function TerrainExportPanel({ surfaces, opts, lang, downloadableTexture }
     {!valid && <p role="alert">{t.invalidCrop}</p>}
     {!epsg && <p role="note">{t.missingCrs}</p>}
     {image === 'texture' && !textureUrl && <p role="alert">{t.missingTexture}</p>}
-    {(['tiff', 'jpg', 'therion'] as const).map(format => {
-      const Icon = format === 'tiff' ? Map : format === 'jpg' ? Image : FileArchive;
-      return <button key={format} type="button" className={`btn-back terrain-export-action terrain-export-${format}`}
+    {(['tiff', 'jpg', 'therion', 'therion-pair'] as const).map(format => {
+      const Icon = format === 'tiff' ? Map : format === 'therion' ? FileArchive : Image;
+      return <button key={format} type="button" className={`btn-back terrain-export-action terrain-export-${format === 'therion-pair' ? 'therion' : format}`}
         disabled={!valid || ((format !== 'jpg' || needsTextureCrs) && !epsg) || (format !== 'tiff' && image === 'texture' && !textureUrl)}
         onClick={() => void download(format)}><Icon size={17} aria-hidden="true" /><span>{t[format]}</span></button>;
     })}
     <p role="status" aria-live="polite">{busy ? t.busy : status}</p>
     </fieldset>
-    {result && <div className="terrain-export-result">
-      <a className="btn-back terrain-export-action terrain-export-ready" href={result.url} download={result.name}>
-        <Download size={17} aria-hidden="true" /><span>{t.save}: {result.name}</span>
-      </a>
-      <p>{t.saveHint}</p>
+    {result.length > 0 && <div className="terrain-export-result">
+      {result.map(file => <a key={file.name} className="btn-back terrain-export-action terrain-export-ready" href={file.url} download={file.name}>
+        <Download size={17} aria-hidden="true" /><span>{t.save}: {file.name}</span>
+      </a>)}
+      {result.length === 1 && <p>{t.saveHint}</p>}
     </div>}
     {busy && <button type="button" className="btn-back" onClick={cancel}>{t.cancel}</button>}
   </details>;
