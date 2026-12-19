@@ -5,6 +5,21 @@ import { buildMapProxyUrlCandidates } from './mapProxyUrls';
 export const SJTSK_DEF = "+proj=krovak +lat_0=49.5 +lon_0=24.83333333333333 +alpha=30.28813972222222 +k=0.9999 +x_0=0 +y_0=0 +ellps=bessel +towgs84=570.8,85.7,462.8,4.998,1.587,5.261,3.56 +units=m +no_defs";
 
 /**
+ * Returns true when lat/lon are finite numbers within WGS84 bounds
+ * (lat in [-90, 90], lon in [-180, 180]).
+ */
+export function isValidWgs84(lat: number, lon: number): boolean {
+    return (
+        Number.isFinite(lat) &&
+        Number.isFinite(lon) &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lon >= -180 &&
+        lon <= 180
+    );
+}
+
+/**
  * Converts WGS84 [lat, lon] to S-JTSK [x, y]
  */
 export function wgs84ToJtsk(lat: number, lon: number): [number, number] | null {
