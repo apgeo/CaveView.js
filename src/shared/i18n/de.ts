@@ -228,6 +228,7 @@ export const de = {
     perspective: "Perspektive",
     orthographic: "Orthogonal",
     perspectiveDesc: "Natürliche 3D-Perspektive",
+    background: { title: "Hintergrundfarbe", mode: "Hintergrundtyp", solid: "Einfarbig", gradient: "Verlauf von oben nach unten", color: "Farbe", top: "Obere Farbe", bottom: "Untere Farbe" },
     orthographicDesc: "Technische Ansicht ohne Verzerrung (Axonometrie)",
     planView: "Grundriss (Oben)",
     profileView: "Profil (Vorne)",

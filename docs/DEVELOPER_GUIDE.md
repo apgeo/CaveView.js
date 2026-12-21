@@ -1,4 +1,31 @@
-# 🛠️ LochViewer - Developer & Mathematical Specification (v2.5.21)
+# 🛠️ LochViewer - Developer & Mathematical Specification (v2.5.27)
+
+### Label scaling & UI consistency fixes (v2.5.27)
+- `SurfaceDepthVisual.tsx` removes `distanceFactor={14}` from all four `<Html>` elements and localizes `m n.m.`/`m ASL` and `(kolmo)`/`(vert.)`.
+- `MeasurementPanel.tsx` renders the point-count badge as a single string with `whiteSpace: 'nowrap'`. `AnalysisSection.tsx` localizes `Segment length`, `Up`, `Down`, `Left`, `Right`. `handleExportScreenshot` in `App.tsx` displays a temporary `success` status toast with guarded auto-clear. `HelpModal.tsx` adds `flexWrap: 'wrap'` to the tab strip.
+
+### Binary-only LOX scrap transfer without raw `cave.scraps` objects (v2.5.26)
+- `PrebuiltScrapBuffers` now includes `minZ` and `maxZ`. After building them, `parser.worker.ts` preserves `cave.scrapCount` and clears `cave.scraps = []`, eliminating structured cloning of hundreds of thousands of `{x, y, z}` JS objects from the worker.
+- `buildScrapsGeo()` consumes `prebuiltScrapBuffers` for both unsmoothed and `smooth && !isHuge` paths (`mergeVertices` + Taubin smoothing + angle-weighted normals allocate new buffers without mutating the cached `TypedArray`s).
+- `speleoAnalysis.ts` adds `raycastPrebuiltScraps()`, mapping Three.js `(px, py, pz)` back to survey `(px, -pz, py)` and intersecting directly against `positions`/`indices`.
+- `legendCave` in `App.tsx` reads `minZ`/`maxZ` in `O(1)`. `isLargeModel` and `<Scraps>` mount guards in `CaveViewer3D` and `CaveViewerNextGen` check `scrapCount` and `prebuiltScrapBuffers.vertexCount`.
+
+### Smoothness optimization, zero-copy Worker geometry & `cameraStore` (v2.5.25)
+- `src/shared/utils/scrapGeometryBuilder.ts` (zero Three.js dependency) builds `PrebuiltScrapBuffers` (`positions`, `uvs`, `relHeights`, `colors`, `normals`, `indices`) inside `parser.worker.ts` and transfers them zero-copy via `Transferable`. Vertex normal accumulation (`(C - B) × (A - B)` + normalization) matches `THREE.BufferGeometry.computeVertexNormals()`.
+- `buildScrapsGeo()` wraps `prebuiltScrapBuffers` directly for `!smooth` rendering. `Scraps.tsx` guards eager `computeBoundsTree()` in `useEffect([scrapGeo])` with `vertexCount <= 1_000_000`; larger models build BVH lazily in `ClippingEdges`.
+- `src/shared/utils/cameraStore.ts` provides an external pub/sub store (`useSyncExternalStore`) for `ViewerCameraSnapshot` and referentially stable `ContourLevels` (`getContourLevelsForDist`). Both `CaveViewer3D` and `CaveViewerNextGen` publish directly to the store, eliminating `App` and `CaveViewer3D` re-renders during camera orbiting.
+- `loadFromUrl` streams response bodies via `resp.body.getReader()` with throttled `progress` updates (10 → 60%) when `content-length` is present.
+- Both engines set `preserveDrawingBuffer: false` and expose `window.__caveViewerRenderNow` to invoke `gl.render(scene, camera)` immediately before `toDataURL()`. `bg-canvas` unmounts outside `welcome`/`error`, `cave_limestone.webp` reduces payload from 1.2 MB to 334 KB, and `index.html` narrows Google Font weights and loads `Material Symbols` non-blockingly.
+
+### Fast LOX terrain loading & GPU lifecycle (v2.5.24)
+- `writeElevColor(t, out, offset)` in `src/shared/utils/colorUtils.ts` writes RGB directly into a `Float32Array` without allocating `THREE.Color`.
+- `buildTerrainTileData()` produces typed `Uint16Array`/`Uint32Array` indices and `buildTerrainGeo()` skips eager `computeBoundsTree()` by default (`ClippingEdges` builds it lazily only when clipping edges are active).
+- `TerrainMesh` progressively advances `fullDetailTileCount` by 2 tiles per `requestAnimationFrame` while paused during `isMoving`; tile React keys no longer depend on `imgSize`.
+- `Scraps` guards `useEffect([scrapGeo])` with `!(scrapGeo as any).boundsTree` and `ClippingEdges` disposes `lineGeo`.
+- `PointCloud` reuses a single `DynamicDrawUsage` index buffer (`applyPointCloudLod`) across all LOD levels. `SceneBackground` detaches and disposes gradient background textures inside the R3F root.
+- `processCaveData(..., fileExt)` applies minimal `.lox` defaults and turning off the surface texture switch in `SurfaceSection` restores `showSurfaceMesh: true`.
+
+`ViewSection` uses shared `ViewerOptions`: `colorBackground` is the solid or top color and optional `colorBackground2` is the bottom color. Both engines use a solid scene color without the second color, or a vertical sRGB texture that is disposed when replaced.
 
 *Comprehensive technical architecture, mathematical formulations, shader models, and Web Worker data flows for developers and contributors.*
 
@@ -8,9 +35,9 @@
 
 Texture controls and diagnostics do not change calibration or tile fetching. The worker's `therion-pair` format uses the same square grid, CRS validation and complete elevation requirement as ZIP. Success returns `{ files: [{ name, blob }, ...], width, height, resampled }`. The panel owns and revokes each result URL and provides two explicit download links for the pair.
 
-### GeoTIFF/DMR relief styles (v2.5.20)
+### LOX/GeoTIFF/DMR relief styles
 
-The shaded model style visualizes the GeoTIFF/DMR elevation grid in v1 without changing its geometry. Slope uses the gradient in metric coordinates after accounting for the grid's affine calibration. The angle is `atan(hypot(dz/dx, dz/dy))`; the greyscale runs from white at 0° to dark grey at 55°. The NoData mask distinguishes missing elevations from valid zeroes. A worker generates the image data off the main thread, and rendering reuses the terrain mesh. LOX without GeoTIFF, contours, orthophotos and export data are unchanged.
+The shaded model style visualizes `CaveSurface.dtm` in v1 regardless of grid source and without changing its geometry. Slope uses the gradient in metric coordinates after accounting for the grid's affine calibration. The angle is `atan(hypot(dz/dx, dz/dy))`; the greyscale runs from white at 0° to dark grey at 55°. The NoData mask distinguishes missing elevations from valid zeroes. A worker generates the image data off the main thread, and rendering reuses the terrain mesh. Original 3D does not use a worker. Contours, orthophotos and export data are unchanged.
 
 ### Audit fixes: dialogs and chunk boundaries (v2.5.19)
 

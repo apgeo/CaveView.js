@@ -22,11 +22,23 @@ test('GeoTIFF shaded model starts in slope and supports changing its appearance'
   await expect(appearance).toHaveValue('multidirectional');
   await appearance.selectOption('original3d');
   await expect(appearance).toHaveValue('original3d');
-  await page.goto('/?model=test_model2.lox');
+});
+
+test('LOX height grid offers every style and computes non-3D styles in the worker', async ({ page, isMobile }) => {
+  await page.addInitScript(() => localStorage.setItem('cv-language', 'en'));
+  await page.goto('/?model=test_model2.lox&terrain=none');
   await expect(page.locator('#main-cave-canvas canvas')).toBeVisible();
   if (isMobile) await page.getByRole('button', { name: 'Open menu' }).click();
   await page.locator('.nav-category[aria-controls$="-surface"]').click();
-  await expect(appearance).toHaveCount(0);
+  const appearance = page.locator('#terrain-shading-select');
+  await expect(appearance).toHaveValue('slope');
+  await expect(appearance.locator('option')).toHaveCount(8);
+  const pendingWorker = page.waitForEvent('worker', { predicate: worker => worker.url().includes('terrainShading.worker') });
+  await appearance.selectOption('swiss');
+  await pendingWorker;
+  await expect(page.getByRole('switch', { name: 'Shaded model' })).toHaveAttribute('aria-checked', 'true');
+  await appearance.selectOption('original3d');
+  await expect(appearance).toHaveValue('original3d');
 });
 
 for (const realDmr of [false, true]) test(`downloads full DMR GeoTIFF and Therion ZIP when automatic downloads are blocked (${realDmr ? 'real raster' : '500 m fixture'})`, async ({ page, isMobile }, testInfo) => {

@@ -352,7 +352,7 @@ export function AnalysisSection({ bindings }: { bindings: Pick<NavigationBinding
                           </div>
 
                           <div className="cad-subcard" style={{ marginBottom: '6px', fontSize: '9px', color: 'var(--cv-text-muted)', display: 'flex', justifyContent: 'space-between' }}>
-                            <span>Dĺžka úseku: <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.length ?? 0).toFixed(1)} m</strong></span>
+                            <span>{lang === 'sk' ? 'Dĺžka úseku:' : 'Segment length:'} <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.length ?? 0).toFixed(1)} m</strong></span>
                             <span>LRUD: <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.lrud?.l ?? 0).toFixed(1)}/{(selectedSegmentProfile.lrud?.r ?? 0).toFixed(1)}/{(selectedSegmentProfile.lrud?.u ?? 0).toFixed(1)}/{(selectedSegmentProfile.lrud?.d ?? 0).toFixed(1)}</strong></span>
                           </div>
 
@@ -362,10 +362,10 @@ export function AnalysisSection({ bindings }: { bindings: Pick<NavigationBinding
                               {lang === 'sk' ? 'Tvar profilu chodby' : 'Passage shape'}
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px', fontSize: '9px', color: 'var(--cv-text-muted)' }}>
-                              <div>Strop: <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.lrud?.u ?? 0).toFixed(1)}m</strong></div>
-                              <div>Dno: <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.lrud?.d ?? 0).toFixed(1)}m</strong></div>
-                              <div>Ľavá: <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.lrud?.l ?? 0).toFixed(1)}m</strong></div>
-                              <div>Pravá: <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.lrud?.r ?? 0).toFixed(1)}m</strong></div>
+                              <div>{lang === 'sk' ? 'Strop:' : 'Up:'} <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.lrud?.u ?? 0).toFixed(1)}m</strong></div>
+                              <div>{lang === 'sk' ? 'Dno:' : 'Down:'} <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.lrud?.d ?? 0).toFixed(1)}m</strong></div>
+                              <div>{lang === 'sk' ? 'Ľavá:' : 'Left:'} <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.lrud?.l ?? 0).toFixed(1)}m</strong></div>
+                              <div>{lang === 'sk' ? 'Pravá:' : 'Right:'} <strong style={{ color: 'var(--cv-text)' }}>{(selectedSegmentProfile.lrud?.r ?? 0).toFixed(1)}m</strong></div>
                             </div>
                           </div>
                         </div>

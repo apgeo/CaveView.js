@@ -1,5 +1,44 @@
 import { test, expect } from '@playwright/test';
 
+for (const [model, canvasId] of [['test_model2.lox', 'main-cave-canvas'], ['vetrna_dira.ply', 'nextgen-cave-canvas']]) {
+  test(`camera details render solid and vertical background colors for ${model}`, async ({ page, isMobile }) => {
+    await page.addInitScript(() => localStorage.setItem('cv-language', 'en'));
+    await page.goto(`/?model=${model}&terrain=none`);
+    const canvas = page.locator(`#${canvasId} canvas`).first();
+    await expect(canvas).toBeVisible({ timeout: 30_000 });
+    if (isMobile) await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.locator('.nav-category[aria-controls$="-view"]').click();
+    const details = page.locator('[data-nav-target="views"]');
+    await details.locator('.nav-details-toggle').click();
+    const background = details.getByRole('region', { name: 'Background color' });
+    const type = background.getByLabel('Background type');
+    const colors = () => canvas.evaluate((el: HTMLCanvasElement) => {
+      const gl = el.getContext('webgl2');
+      if (!gl) return null;
+      const read = (fraction: number) => {
+        const rgba = new Uint8Array(4);
+        gl.readPixels(Math.floor(gl.drawingBufferWidth * 0.06), Math.floor(gl.drawingBufferHeight * fraction),
+          1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+        return [rgba[0], rgba[2]];
+      };
+      return [read(0.94), read(0.06)];
+    });
+    await type.selectOption('solid');
+    await expect(background.getByLabel('Bottom color')).toHaveCount(0);
+    await background.getByLabel('Color', { exact: true }).fill('#ff0000');
+    await expect.poll(colors).toEqual([[255, 0], [255, 0]]);
+    await type.selectOption('gradient');
+    await expect(background.getByLabel('Top color')).toHaveValue('#ff0000');
+    await background.getByLabel('Bottom color').fill('#0000ff');
+    await expect.poll(async () => {
+      const pixels = await colors();
+      if (!pixels) return false;
+      const [[topR, topB], [bottomR, bottomB]] = pixels;
+      return topR > 220 && topB < 50 && bottomB > 220 && bottomR < 50;
+    }).toBe(true);
+  });
+}
+
 test.describe('LochViewer Robust E2E Test', () => {
   test('should load application and interact with all main features in Desktop and Mobile', async ({ page, isMobile }) => {
     // 1. Ošetrenie chýb v konzole

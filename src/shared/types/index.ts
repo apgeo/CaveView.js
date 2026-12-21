@@ -128,11 +128,25 @@ export interface SurfaceTextureCalibration {
   p2: SurfaceTextureCalibrationPoint
 }
 
+export interface PrebuiltScrapBuffers {
+  positions: Float32Array
+  uvs: Float32Array
+  relHeights: Float32Array
+  colors: Float32Array
+  normals: Float32Array
+  indices: Uint32Array
+  vertexCount: number
+  faceCount: number
+  minZ: number
+  maxZ: number
+}
+
 export interface ParsedCave {
   segments:      Segment[]
   stations:      Vec3[]
   stationLabels: StationLabel[]
   scraps:        Scrap[]
+  prebuiltScrapBuffers?: PrebuiltScrapBuffers
   surfaces:      CaveSurface[]
   bounds: { min: Vec3; max: Vec3; center: Vec3; size: Vec3 }
   centerOffset:  Vec3        // offset applied when centering the model

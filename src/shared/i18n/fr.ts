@@ -228,6 +228,7 @@ export const fr = {
     perspective: "Perspective",
     orthographic: "Orthographique",
     perspectiveDesc: "Perspective 3D naturelle avec points de fuite",
+    background: { title: "Couleur de fond", mode: "Type de fond", solid: "Uni", gradient: "Dégradé de haut en bas", color: "Couleur", top: "Couleur du haut", bottom: "Couleur du bas" },
     orthographicDesc: "Vue technique sans distorsion (axonométrique)",
     planView: "Plan (Haut)",
     profileView: "Profil (Face)",

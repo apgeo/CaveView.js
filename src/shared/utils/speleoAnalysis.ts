@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ParsedCave, Segment, Lrud, Vec3 } from '../types';
+import type { ParsedCave, PrebuiltScrapBuffers, Segment, Lrud, Vec3 } from '../types';
 
 export interface ProfileResult {
   lrud: Lrud;
@@ -102,8 +102,9 @@ function estimateLRUDFromGeometry(p1: THREE.Vector3, p2: THREE.Vector3, dir: THR
   // Default values
   let l = 1.5, r = 1.5, u = 2.0, d = 1.0;
 
-  // Fallback A: Use Scraps (triangulated mesh) if available
-  if (cave.scraps && cave.scrapCount > 0) {
+  // Fallback A: Use prebuilt binary scraps (zero-copy) or raw Scraps if available
+  const hasPrebuilt = Boolean(cave.prebuiltScrapBuffers && cave.prebuiltScrapBuffers.faceCount > 0);
+  if (hasPrebuilt || (cave.scraps?.length > 0 && cave.scrapCount > 0)) {
     const directions = {
       l: rightVec.clone().multiplyScalar(-1),
       r: rightVec.clone(),
@@ -111,10 +112,18 @@ function estimateLRUDFromGeometry(p1: THREE.Vector3, p2: THREE.Vector3, dir: THR
       d: upVec.clone().multiplyScalar(-1)
     };
 
-    l = raycastScraps(center, directions.l, cave.scraps) ?? l;
-    r = raycastScraps(center, directions.r, cave.scraps) ?? r;
-    u = raycastScraps(center, directions.u, cave.scraps) ?? u;
-    d = raycastScraps(center, directions.d, cave.scraps) ?? d;
+    if (hasPrebuilt) {
+      const prebuilt = cave.prebuiltScrapBuffers!;
+      l = raycastPrebuiltScraps(center, directions.l, prebuilt) ?? l;
+      r = raycastPrebuiltScraps(center, directions.r, prebuilt) ?? r;
+      u = raycastPrebuiltScraps(center, directions.u, prebuilt) ?? u;
+      d = raycastPrebuiltScraps(center, directions.d, prebuilt) ?? d;
+    } else {
+      l = raycastScraps(center, directions.l, cave.scraps) ?? l;
+      r = raycastScraps(center, directions.r, cave.scraps) ?? r;
+      u = raycastScraps(center, directions.u, cave.scraps) ?? u;
+      d = raycastScraps(center, directions.d, cave.scraps) ?? d;
+    }
   }
   // Fallback B: Use LiDAR points if available
   else if (cave.points && cave.pointCount > 0) {
@@ -132,6 +141,35 @@ function estimateLRUDFromGeometry(p1: THREE.Vector3, p2: THREE.Vector3, dir: THR
   }
 
   return { l, r, u, d };
+}
+
+/** Raycast prebuilt binary scraps (Three.js [x, z, -y]) in survey coordinates [x, y, z] */
+function raycastPrebuiltScraps(origin: THREE.Vector3, dir: THREE.Vector3, prebuilt: PrebuiltScrapBuffers): number | null {
+  let minDist = Infinity;
+  const ray = new THREE.Ray(origin, dir);
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const target = new THREE.Vector3();
+  const { positions, indices } = prebuilt;
+
+  for (let i = 0; i < indices.length; i += 3) {
+    const i0 = indices[i] * 3;
+    const i1 = indices[i + 1] * 3;
+    const i2 = indices[i + 2] * 3;
+
+    // Inverse of positions = [v.x, v.z, -v.y] -> survey (x, -pz, py)
+    a.set(positions[i0], -positions[i0 + 2], positions[i0 + 1]);
+    b.set(positions[i1], -positions[i1 + 2], positions[i1 + 1]);
+    c.set(positions[i2], -positions[i2 + 2], positions[i2 + 1]);
+
+    const hit = ray.intersectTriangle(a, b, c, true, target);
+    if (hit) {
+      const dist = origin.distanceTo(target);
+      if (dist < minDist) minDist = dist;
+    }
+  }
+  return minDist !== Infinity ? minDist : null;
 }
 
 /** Raycast mesh scraps in a specific direction */

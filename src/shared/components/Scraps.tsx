@@ -8,7 +8,7 @@ if (!(THREE.BufferGeometry.prototype as any).computeBoundsTree) {
   (THREE.BufferGeometry.prototype as any).disposeBoundsTree = disposeBoundsTree;
   THREE.Mesh.prototype.raycast = acceleratedRaycast;
 }
-import { elevColor, normZ } from '@shared/utils/colorUtils'
+import { normZ, writeElevColor } from '@shared/utils/colorUtils'
 import { buildSplayWallGeometry } from '@shared/utils/surfaceReconstruction'
 import type { ParsedCave, ViewerOptions, Vec3 } from '@shared/types'
 import { createStationLabelMap } from '@shared/utils/stationLabelMap'
@@ -31,7 +31,7 @@ interface CaveMaterialPreset {
 
 const CAVE_MATERIAL_PRESETS: Record<CaveTexturePreset, CaveMaterialPreset> = {
   limestone: {
-    texturePath: '/assets/cave_limestone.png',
+    texturePath: '/assets/cave_limestone.webp',
     color: '#ffffff',
     roughness: 0.65,
     metalness: 0.0,
@@ -403,11 +403,37 @@ function applyScrapCombinedShader(
 }
 
 export function buildScrapsGeo(cave: ParsedCave, withColors: boolean, smooth: boolean, organicLevel: number): THREE.BufferGeometry | null {
-  if (!cave.scraps?.length) {
+  const hasPrebuilt = Boolean(cave.prebuiltScrapBuffers && cave.prebuiltScrapBuffers.vertexCount > 0)
+  if (!hasPrebuilt && !cave.scraps?.length) {
     if (cave.segments && cave.segments.some((s: any) => s.type === 'splay')) {
       return buildSplayWallGeometry(cave, { withColors, organicLevel: Math.round(organicLevel * 2) })
     }
     return null
+  }
+
+  if (hasPrebuilt) {
+    const prebuilt = cave.prebuiltScrapBuffers!
+    const isHuge = prebuilt.vertexCount > 1_000_000
+    let g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(prebuilt.positions, 3))
+    g.setAttribute('uv', new THREE.BufferAttribute(prebuilt.uvs, 2))
+    g.setAttribute('relHeight', new THREE.BufferAttribute(prebuilt.relHeights, 1))
+    if (withColors) g.setAttribute('color', new THREE.BufferAttribute(prebuilt.colors, 3))
+    g.setIndex(new THREE.BufferAttribute(prebuilt.indices, 1))
+
+    if (smooth && !isHuge) {
+      g = mergeVertices(g, 1e-3)
+      g = applyTaubinSmoothing(g, Math.max(1, Math.min(20, Math.round(organicLevel))))
+      g = computeAngleWeightedNormals(g)
+    } else {
+      g.setAttribute('normal', new THREE.BufferAttribute(prebuilt.normals, 3))
+    }
+
+    if (!isHuge) {
+      // @ts-ignore
+      g.computeBoundsTree?.()
+    }
+    return g
   }
 
   let minZ = Infinity, maxZ = -Infinity
@@ -454,10 +480,8 @@ export function buildScrapsGeo(cave: ParsedCave, withColors: boolean, smooth: bo
       relHeights[rIdx++] = v.relHeight || 0.0
 
       if (withColors && colors) {
-        const c = elevColor(normZ(v.z, minZ, maxZ))
-        colors[cIdx++] = c.r
-        colors[cIdx++] = c.g
-        colors[cIdx++] = c.b
+        writeElevColor(normZ(v.z, minZ, maxZ), colors, cIdx)
+        cIdx += 3
       }
     }
 
@@ -512,6 +536,8 @@ export const ClippingEdges = React.memo(({ geo, planes, active, color = "#ff4444
   useEffect(() => {
     lineGeo.setAttribute('position', posAttr);
   }, [lineGeo, posAttr]);
+
+  useEffect(() => () => { lineGeo.dispose(); }, [lineGeo]);
 
   useEffect(() => {
     if (!geo) {
@@ -601,9 +627,19 @@ export const Scraps = React.memo(({ cave, opacity, showSolid, showWire, showAlti
   const [scrapGeo, setScrapGeo] = useState<THREE.BufferGeometry | null>(null)
   const [floorTex, setFloorTex] = useState<THREE.Texture | null>(null)
   const [floorAffine, setFloorAffine] = useState<{a:number,b:number,c:number,d:number,e:number,f:number} | null>(null)
+  const hasMarkedFirstRender = useRef(false)
+
+  const markFirstRenderedModel = () => {
+    if (hasMarkedFirstRender.current) return
+    hasMarkedFirstRender.current = true
+    // The current engine builds and renders one complete scrap mesh, so these milestones coincide.
+    performance.mark('caveview:first-render')
+    performance.mark('caveview:cave-walls-full-detail')
+  }
 
   useEffect(() => {
-    if (scrapGeo) {
+    const vertexCount = scrapGeo?.getAttribute('position')?.count ?? 0
+    if (scrapGeo && vertexCount <= 1_000_000 && !(scrapGeo as any).boundsTree) {
       // @ts-ignore
       scrapGeo.computeBoundsTree?.();
     }
@@ -782,7 +818,7 @@ export const Scraps = React.memo(({ cave, opacity, showSolid, showWire, showAlti
     <>
       {/* ── Tieňovaný solid mesh ── */}
       {showSolid && !showRender && solidGeo && (
-        <mesh geometry={solidGeo} renderOrder={5} onClick={onSurfaceClick ? handleSurfacePick : undefined}>
+        <mesh geometry={solidGeo} renderOrder={5} onAfterRender={markFirstRenderedModel} onClick={onSurfaceClick ? handleSurfacePick : undefined}>
           <meshStandardMaterial
             key={`solid-${scrapFilterKey}-${scrapVisualKey}`}
             color={options.colorScraps}
@@ -805,7 +841,7 @@ export const Scraps = React.memo(({ cave, opacity, showSolid, showWire, showAlti
 
       {/* ── Realistický render mode s textúrou ── */}
       {showRender && solidGeo && (
-        <mesh geometry={solidGeo} renderOrder={4} onClick={onSurfaceClick ? handleSurfacePick : undefined}>
+        <mesh geometry={solidGeo} renderOrder={4} onAfterRender={markFirstRenderedModel} onClick={onSurfaceClick ? handleSurfacePick : undefined}>
           <meshStandardMaterial
             key={`render-${scrapFilterKey}-${scrapVisualKey}`}
             map={rockTex || null}

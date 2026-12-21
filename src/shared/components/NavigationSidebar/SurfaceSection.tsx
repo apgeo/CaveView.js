@@ -39,12 +39,18 @@ export function SurfaceSection({ bindings }: { bindings: SurfaceSectionBindings 
                               }))} role="switch"
                               aria-checked={opts.showSurfaceMesh} aria-label={t('terrain.shaded')} />
                           </div>
-                          {opts.showSurfaceMesh && cave.surfaces.some(sf => sf.isGeoTiff) && (
+                          {cave.surfaces.length > 0 && (
                             <div className="toggle-row">
                               <label htmlFor="terrain-shading-select">{t('terrain.shading')}</label>
                               <select id="terrain-shading-select" className="cad-select" style={{ maxWidth: '175px' }}
                                 value={opts.terrainShading}
-                                onChange={e => setOpts(p => ({ ...p, terrainShading: e.target.value as ViewerOptions['terrainShading'] }))}>
+                                onChange={e => setOpts(p => ({
+                                  ...p,
+                                  terrainShading: e.target.value as ViewerOptions['terrainShading'],
+                                  showSurfaceMesh: true,
+                                  showSurfaceNetwork: false,
+                                  showSurfaceTexture: false,
+                                }))}>
                                 {TERRAIN_SHADING_MODES.map(mode => (
                                   <option key={mode} value={mode}>{t(`terrain.shadingModes.${mode}`)}</option>
                                 ))}
@@ -115,12 +121,15 @@ export function SurfaceSection({ bindings }: { bindings: SurfaceSectionBindings 
                               {t('terrain.texture')}
                             </label>
                             <button type="button" className={`switch${opts.showSurfaceTexture ? ' on' : ''}`}
-                              onClick={() => setOpts(p => ({
-                                ...p,
-                                showSurfaceMesh: false,
-                                showSurfaceNetwork: false,
-                                showSurfaceTexture: !p.showSurfaceTexture
-                              }))} role="switch"
+                              onClick={() => setOpts(p => {
+                                const next = !p.showSurfaceTexture;
+                                return {
+                                  ...p,
+                                  showSurfaceMesh: !next,
+                                  showSurfaceNetwork: false,
+                                  showSurfaceTexture: next,
+                                };
+                              })} role="switch"
                               aria-checked={opts.showSurfaceTexture} aria-label={t('terrain.texture')} />
                           </div>
                           {opts.showSurfaceTexture && <TexturePanel bindings={bindings} />}</> : null}>

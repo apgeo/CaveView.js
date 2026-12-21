@@ -30,6 +30,7 @@ import type { LiDARAnomaly } from '@shared/utils/speleoAnalysis';
 import { DEFAULT_POINT_CLOUD_SHAPE } from '@v2/components/pointCloudShape';
 import { hasRenderablePointColors } from '@shared/utils/pointCloudColors';
 import { CompassRose } from '@shared/components/CompassRose';
+import { getCameraSnapshot, publishCameraSnapshot, useCameraSnapshot, useContourLevels } from '@shared/utils/cameraStore';
 import { FloatingClippingSlider } from '@shared/components/FloatingClippingSlider';
 import { MeasurementPanel } from '@shared/components/MeasurementPanel';
 import { resolveStationPosition } from '@shared/utils/stationInteraction'
@@ -76,6 +77,51 @@ const WELCOME_CHANGELOG = [
   {
     version: APP_VERSION,
     badge: 'Aktuálne',
+    group: 'Opravy z UI auditu (štítky, preklady, export)',
+    items: [
+      'Štítky najbližšieho povrchu a kolmej hĺbky majú stálu veľkosť aj pri blízkom priblížení',
+      'Doplnené anglické preklady profilu chodby a opravená medzera v odznaku merania',
+      'Potvrdenie po exporte PNG a zalamovanie záložiek príručky bez pretekania',
+    ],
+  },
+  {
+    version: '2.5.26',
+    group: 'Plne binárny prenos stien LOX (bez duplicitných dát)',
+    items: [
+      'Odstránené duplicitné kopírovanie surových objektov stien z Web Workera — výrazne rýchlejšie otvorenie a nižšia RAM',
+      'Vyhladený model, profilová analýza aj výšková legenda pracujú priamo s binárnymi dátami',
+    ],
+  },
+  {
+    version: '2.5.25',
+    group: 'Plynulejšie načítanie a otáčanie veľkých modelov',
+    items: [
+      'Geometria stien LOX sa zostavuje vo Web Workeri s okamžitým prenosom bez blokovania prehliadača',
+      'Otáčanie kamery aktualizuje iba mierku a kompas bez prepočtu celého rozhrania',
+      'Plynulý priebeh sťahovania demo modelov a nižšia záťaž GPU/pamäte',
+    ],
+  },
+  {
+    version: '2.5.24',
+    group: 'Rýchle načítanie LOX a stabilita GPU',
+    items: [
+      'Okamžitá interakcia po načítaní veľkých LOX modelov (postupné dobudovanie terénu a oprava únikov GPU pamäte)',
+      'Predvolene zapnuté iba steny, polygónový ťah a povrch (textúra alebo tieňovaný model)',
+      'Vypnutie textúry JPG ponechá zobrazený tieňovaný model povrchu',
+    ],
+  },
+  {
+    version: '2.5.23',
+    group: 'Farba pozadia',
+    items: ['V pohľade a kamere nastavíš jednu farbu alebo prechod zhora dole'],
+  },
+  {
+    version: '2.5.22',
+    group: 'Vzhľad povrchu LOX',
+    items: ['Sklon a všetky ďalšie vzhľady sú dostupné aj pre výškovú mriežku LOX'],
+  },
+  {
+    version: '2.5.21',
     group: 'Textúry a export pre Therion',
     items: ['Prehľadnejšie zdroje textúr a zbalený inšpektor dlaždíc', 'Samostatné súbory JPG a TXT z jedného výrezu'],
   },
@@ -878,7 +924,8 @@ const MemoizedStatusBadge = React.memo(({ isMoving }: { isMoving: boolean }) => 
 
 
 // ─── Scale Bar UI Component (Stabilná — mimo Canvasu) ─────────────────────────
-const ScaleBar = ({ cameraData }: { cameraData: { dist: number, fov: number, height: number } | null }) => {
+const ScaleBar = React.memo(() => {
+  const cameraData = useCameraSnapshot()
   if (!cameraData) return null
   const { dist, fov, height } = cameraData
   const fovRad = fov * Math.PI / 180
@@ -897,7 +944,12 @@ const ScaleBar = ({ cameraData }: { cameraData: { dist: number, fov: number, hei
       <div style={{ width: `${width}px`, height: 3, border: '1px solid white', borderTop: 'none', background: 'rgba(255,255,255,0.2)' }} />
     </div>
   )
-}
+})
+
+const CompassRoseConnected = React.memo(({ lang, size, onResetNorth }: { lang: 'sk' | 'en' | 'fr' | 'de', size: number, onResetNorth: () => void }) => {
+  const cameraData = useCameraSnapshot()
+  return <CompassRose cameraData={cameraData} lang={lang} size={size} onResetNorth={onResetNorth} />
+})
 
 // ─── Color Scale Legend (Zobrazenie výšok pre farby) ─────────────────────────
 const ColorScaleLegend = ({ caveLegend, surfLegend, lang, baseAltitude, altitudeMode }: { 
@@ -1087,7 +1139,6 @@ export default function App() {
       document.exitFullscreen().catch(() => {})
     }
   }, [])
-  const [cameraData, setCameraData] = useState<ViewerCameraSnapshot | null>(null)
   const [processingInfo, setProcessingInfo] = useState<string | null>(null)
   const [appStatus, setAppStatus] = useState<{ msg: string; type: 'info' | 'error' | 'success' | 'progress'; progress?: number } | null>(null)
   const [downloadableTexture, setDownloadableTexture] = useState<DownloadedSurfaceTexture | null>(null)
@@ -1161,18 +1212,7 @@ export default function App() {
     }
   }, [])
 
-  const contourLevels = useMemo(() => {
-    if (!cameraData) return { major: 10, minor: 2.5 };
-    const dist = cameraData.dist;
-    if (dist < 25)   return { major: 0.5, minor: 0.1 };
-    if (dist < 60)   return { major: 1,   minor: 0.25 };
-    if (dist < 120)  return { major: 2.5, minor: 0.5 };
-    if (dist < 300)  return { major: 5,   minor: 1 };
-    if (dist < 600)  return { major: 10,  minor: 2.5 };
-    if (dist < 1200) return { major: 25,  minor: 5 };
-    if (dist < 3000) return { major: 50,  minor: 10 };
-    return { major: 100, minor: 25 };
-  }, [cameraData])
+  const contourLevels = useContourLevels()
   const [opts, setOpts] = useState<ViewerOptions>({
     engine:              'v1',
     enableScrapsBatching: true,
@@ -1625,6 +1665,7 @@ export default function App() {
     const canvas = getActiveViewerCanvas();
     if (!canvas) return;
     try {
+      ;(window as any).__caveViewerRenderNow?.();
       const dataUrl = canvas.toDataURL('image/png');
       const a = document.createElement('a');
       const safeName = 'cave_view';
@@ -1633,10 +1674,13 @@ export default function App() {
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
+      const msg = lang === 'sk' ? 'PNG snímka bola uložená' : 'PNG screenshot saved';
+      setAppStatus({ msg, type: 'success' });
+      window.setTimeout(() => setAppStatus(prev => (prev?.msg === msg ? null : prev)), 2500);
     } catch (err) {
       console.error('Screenshot export failed:', err);
     }
-  }, [getActiveViewerCanvas]);
+  }, [getActiveViewerCanvas, lang]);
 
   const getLidarPointerPoint = useCallback((event: React.PointerEvent<HTMLElement>): LidarScreenPoint | null => {
     const canvas = getActiveViewerCanvas();
@@ -1687,6 +1731,7 @@ export default function App() {
   }, [cave, commitEditedLidarCave, lang, pushLidarUndoSnapshot]);
 
   const selectLidarStrokePoints = useCallback(async (stroke: LidarScreenPoint[], existingMask?: Uint8Array | null) => {
+    const cameraData = getCameraSnapshot();
     if (!cave?.points || cave.pointCount === 0 || !cameraData) return null;
     const canvas = getActiveViewerCanvas();
     if (!canvas) return null;
@@ -1701,11 +1746,11 @@ export default function App() {
       existingMask,
       opts.caveCalibrationOffset
     );
-  }, [cameraData, cave, getActiveViewerCanvas, lidarBrushSize, opts.caveCalibrationOffset]);
+  }, [cave, getActiveViewerCanvas, lidarBrushSize, opts.caveCalibrationOffset]);
 
   const applyLidarEditStroke = useCallback((stroke: LidarScreenPoint[], mode: LidarEditMode) => {
     if (mode === 'off' || stroke.length === 0 || lidarEditBusy) return;
-    if (!cameraData) {
+    if (!getCameraSnapshot()) {
       setAppStatus({
         msg: lang === 'sk' ? 'Kamera ešte nie je pripravená na LiDAR editáciu' : 'Camera is not ready for LiDAR editing yet',
         type: 'error',
@@ -1757,7 +1802,7 @@ export default function App() {
         setLidarEditBusy(false);
       }
     });
-  }, [applyLidarMaskEdit, cameraData, cave, lang, lidarEditBusy, selectLidarStrokePoints]);
+  }, [applyLidarMaskEdit, cave, lang, lidarEditBusy, selectLidarStrokePoints]);
 
   const applyLidarKeepSelection = useCallback(() => {
     const mask = lidarKeepMaskRef.current;
@@ -2461,7 +2506,7 @@ export default function App() {
     });
   }, []);
 
-  const processCaveData = useCallback((parsed: ParsedCave, buffer?: ArrayBuffer) => {
+  const processCaveData = useCallback((parsed: ParsedCave, buffer?: ArrayBuffer, fileExt?: string) => {
     let hasBitmap = false
     if (parsed.surfaces) {
       parsed.surfaces.forEach((s: CaveSurface) => {
@@ -2474,12 +2519,15 @@ export default function App() {
     }
 
     revokeCaveObjectUrls(lidarOriginalCaveRef.current)
-    const isPLY = isPlyLidarData(loadedFile?.ext, parsed)
+    const effectiveExt = (fileExt || loadedFile?.ext || '').toLowerCase()
+    const isLox = effectiveExt === '.lox'
+    const isPLY = isPlyLidarData(effectiveExt || undefined, parsed)
     lidarUndoCaveRef.current = null
     lidarKeepMaskRef.current = null
     setLidarKeepSelectionCount(0)
     setLidarEditRemovedCount(0)
     setLidarEditMode('off')
+    publishCameraSnapshot(null)
 
     // NextGen support: Create Blob URL for point cloud data for PLY files
     if (isPLY && buffer) {
@@ -2494,7 +2542,55 @@ export default function App() {
     })
     setOpts(prev => {
       const hasBit = !!(hasBitmap)
+      const hasSurface = !!(parsed.hasSurface || (parsed.surfaces && parsed.surfaces.length > 0))
       clearSurfaceTextureUrl(prev.surfaceTextureUrl)
+      if (isLox) {
+        return {
+          ...prev,
+          engine: 'v1',
+          clippingHeight: parsed.bounds.max.z + (parsed.centerOffset?.z || 0),
+          // LOX fast-load defaults: only cave walls + polygon traverse + surface (texture if embedded, else shaded)
+          showScraps: true,
+          scrapsSolid: true,
+          showCenterline: true,
+          showTraverse: true,
+          showSurfaceMesh: hasSurface && !hasBit,
+          showSurfaceTexture: hasBit,
+          ...(hasBit ? { surfaceTextureSource: 'custom' as const } : {}),
+          // Disable all secondary overlays by default
+          showSurfaceNetwork: false,
+          showSurfaceMeshWire: false,
+          showContours: false,
+          showContourLabels: false,
+          showSurfaceClippingEdges: false,
+          showStations: false,
+          showFixedStations: false,
+          showStationNames: false,
+          showStationAlt: false,
+          showSplay: false,
+          showEntrances: false,
+          showEntranceLabels: false,
+          showGrid: false,
+          showGizmo: false,
+          showBoundingBox: false,
+          scrapsWireframe: false,
+          scrapsAltitude: false,
+          smoothScraps: false,
+          accurateScraps: false,
+          showRenderCave: false,
+          enableSplayWalls: false,
+          enableEDL: false,
+          showClipping: false,
+          showProfileClipping: false,
+          showClippingEdges: false,
+          showMapboxTerrain: false,
+          useSurfaceNet: false,
+          autoRotate: false,
+          surfaceTextureUrl: null,
+          surfaceTextureCalibration: null,
+          surfaceTextureOffset: { x: 0, y: 0 },
+        }
+      }
       return { 
         ...prev, 
         engine: isPLY ? prev.engine : 'v1',
@@ -2516,7 +2612,7 @@ export default function App() {
         surfaceTextureOffset: { x: 0, y: 0 }
       }
     })
-  }, [clearSurfaceTextureUrl, revokeCaveObjectUrls, trackObjectUrl])
+  }, [clearSurfaceTextureUrl, revokeCaveObjectUrls, trackObjectUrl, loadedFile?.ext])
 
   const handleFile = useCallback(async (file: File) => {
     const ext = getExt(file.name)
@@ -2524,6 +2620,10 @@ export default function App() {
       setErrorMsg(`Nepodporovaný formát: ${ext}. Použite .lox, .3d, .plt, .ply, .stl alebo .tif`)
       return
     }
+
+    const loadMilestones = ['file-selected', 'file-read-start', 'file-read-end', 'buffer-copy-start', 'buffer-copy-end', 'parse-start', 'parse-end', 'first-render', 'cave-walls-full-detail']
+    loadMilestones.forEach(name => performance.clearMarks(`caveview:${name}`))
+    performance.mark('caveview:file-selected')
 
     if (ext === '.tif' || ext === '.tiff') {
       handleTiffFile(file);
@@ -2571,13 +2671,19 @@ export default function App() {
     try {
       setLoadingStatus('loading_file')
 
+      performance.mark('caveview:file-read-start')
       const buf = await file.arrayBuffer()
+      performance.mark('caveview:file-read-end')
       setLastLoadedBuffer(buf)
       setProgress(50)
 
       // We use a clone for the worker because it will be transferred
+      performance.mark('caveview:buffer-copy-start')
       const workerBuf = buf.slice(0)
+      performance.mark('caveview:buffer-copy-end')
+      performance.mark('caveview:parse-start')
       const parsed = await runParserWorker(workerBuf, ext, setLoadingStatus)
+      performance.mark('caveview:parse-end')
 
       setLoadingStatus('finalizing')
       setProgress(95)
@@ -2586,7 +2692,7 @@ export default function App() {
         throw new Error('Súbor neobsahuje žiadne merania, stanice ani mračno bodov.')
       }
 
-      processCaveData(parsed, buf)
+      processCaveData(parsed, buf, ext)
       setTimeout(() => { setProgress(100); setTimeout(() => setAppState('viewer'), 200) }, 100)
     } catch (e: any) {
       console.error(e)
@@ -2619,9 +2725,51 @@ export default function App() {
     try {
       const resp = await fetch(url)
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-      setProgress(40)
       const contentLength = Number(resp.headers.get('content-length') || 0)
-      const buf = await resp.arrayBuffer()
+      let buf: ArrayBuffer
+      if (resp.body && contentLength > 0) {
+        const reader = resp.body.getReader()
+        const combined = new Uint8Array(contentLength)
+        const overflowChunks: Uint8Array[] = []
+        let received = 0
+        let overflowed = false
+        let lastProgressUpdate = 0
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          if (!value) continue
+          if (!overflowed && received + value.byteLength <= combined.byteLength) {
+            combined.set(value, received)
+          } else {
+            if (!overflowed) {
+              overflowed = true
+              if (received > 0) overflowChunks.push(combined.slice(0, received))
+            }
+            overflowChunks.push(value)
+          }
+          received += value.byteLength
+          const now = performance.now()
+          if (now - lastProgressUpdate >= 80) {
+            lastProgressUpdate = now
+            const pct = Math.min(59, 10 + Math.round((received / contentLength) * 50))
+            setProgress(pct)
+          }
+        }
+        if (overflowed) {
+          const merged = new Uint8Array(received)
+          let offset = 0
+          for (const chunk of overflowChunks) {
+            merged.set(chunk, offset)
+            offset += chunk.byteLength
+          }
+          buf = merged.buffer
+        } else {
+          buf = received === combined.byteLength ? combined.buffer : combined.slice(0, received).buffer
+        }
+      } else {
+        setProgress(40)
+        buf = await resp.arrayBuffer()
+      }
       setLastLoadedBuffer(buf) 
       setProgress(60)
       setLoadedFile({ name: label, size: buf.byteLength, ext })
@@ -2707,7 +2855,7 @@ export default function App() {
       if (parsed.segments.length === 0 && parsed.stations.length === 0 && parsed.pointCount === 0)
         throw new Error('Súbor neobsahuje žiadne dáta.')
       
-      processCaveData(parsed, buf)
+      processCaveData(parsed, buf, ext)
       setLoadingStatus('done')
       setProgress(100)
       setTimeout(() => setAppState('viewer'), 150)
@@ -2926,6 +3074,7 @@ export default function App() {
   }, [handleFile, cave])
 
   const handleReset = () => {
+    publishCameraSnapshot(null)
     setAppState('welcome'); setLoadedFile(null)
     revokeCaveObjectUrls(lidarOriginalCaveRef.current)
     lidarOriginalCaveRef.current = null
@@ -3284,7 +3433,10 @@ export default function App() {
   const legendCave = useMemo(() => {
     if (!cave || (!opts.scrapsAltitude && !opts.traverseAltitude && !(opts.splayAltitude && opts.enableSplayWalls))) return null
     let minZ = Infinity, maxZ = -Infinity
-    if (cave.scraps?.length) {
+    if (cave.prebuiltScrapBuffers && cave.prebuiltScrapBuffers.vertexCount > 0) {
+      minZ = cave.prebuiltScrapBuffers.minZ
+      maxZ = cave.prebuiltScrapBuffers.maxZ
+    } else if (cave.scraps?.length) {
       for (const sc of cave.scraps) {
         for (const v of sc.vertices) {
           if (v.z < minZ) minZ = v.z
@@ -3868,7 +4020,9 @@ export default function App() {
         .mobile-drawer-header { display: none; }
       `}</style>
 
-      <canvas ref={canvasRef} className="bg-canvas" style={{ background: opts.colorBackground2 ? `linear-gradient(to bottom, ${opts.colorBackground}, ${opts.colorBackground2})` : opts.colorBackground }} />
+      {(appState === 'welcome' || appState === 'error') && (
+        <canvas ref={canvasRef} className="bg-canvas" style={{ background: opts.colorBackground2 ? `linear-gradient(to bottom, ${opts.colorBackground}, ${opts.colorBackground2})` : opts.colorBackground }} />
+      )}
 
       <div className="app">
 
@@ -4121,7 +4275,6 @@ export default function App() {
                         onStationClick={handleStationClick}
                         onSurfaceClick={handleSurfaceClick}
                         onMoveStateChange={setIsModelMoving}
-                        onCameraUpdate={setCameraData}
                         contourInterval={contourLevels.major}
                         minorInterval={contourLevels.minor}
                         onProcessingStart={setProcessingInfo}
@@ -4141,7 +4294,6 @@ export default function App() {
                         cave={cave}
                         options={opts}
                         onStationClick={handleStationClick}
-                        onCameraUpdate={setCameraData}
                         onStatusChange={setAppStatus}
                         fitTrigger={fitTrigger}
                         selectedStations={selectedStations}
@@ -4239,8 +4391,7 @@ export default function App() {
 
                 {/* ─── Speleo Compass Rose (Severka & Azimuth) ─── */}
                 <div style={{ position: 'absolute', top: isEmbedMode ? '50px' : '18px', left: '18px', zIndex: 30, transition: 'top 0.25s ease, left 0.25s ease' }}>
-                  <CompassRose
-                    cameraData={cameraData}
+                  <CompassRoseConnected
                     lang={lang}
                     size={54}
                     onResetNorth={() => window.dispatchEvent(new CustomEvent('cave-set-view', { detail: { view: 'top' } }))}
@@ -4268,7 +4419,7 @@ export default function App() {
       system: <SystemSection bindings={navigationBindings} />,
     }} />
   )}
-            <ScaleBar cameraData={cameraData} />
+            <ScaleBar />
             <ColorScaleLegend 
               caveLegend={legendCave} 
               surfLegend={legendSurf} 

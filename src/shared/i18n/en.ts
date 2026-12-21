@@ -228,6 +228,7 @@ export const en = {
     perspective: "Perspective",
     orthographic: "Orthographic",
     perspectiveDesc: "Natural 3D perspective with vanishing points",
+    background: { title: "Background color", mode: "Background type", solid: "Solid", gradient: "Top-to-bottom gradient", color: "Color", top: "Top color", bottom: "Bottom color" },
     orthographicDesc: "Technical view without distance distortion (axonometric)",
     planView: "Plan (Top)",
     profileView: "Profile (Front)",

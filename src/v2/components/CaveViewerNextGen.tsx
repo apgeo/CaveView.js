@@ -19,6 +19,7 @@ import { TectonicPlaneVisual } from '@shared/components/TectonicPlaneVisual'
 import { SurveyPointPicker } from '@shared/components/SurveyPointPicker'
 import { MeasurementOverlay } from '@shared/components/MeasurementOverlay'
 import { sceneToSurvey } from '@shared/utils/stationInteraction'
+import { publishCameraSnapshot } from '@shared/utils/cameraStore'
 import { Scraps } from '@shared/components/Scraps'
 import { SplayCaveWalls } from '../../v1/components/SplayCaveWalls'
 import { ProjectionController, calculateFitParams } from '@shared/components/ProjectionController'
@@ -51,8 +52,6 @@ const CameraMonitor = ({ controlsRef, onUpdate }: {
   const lastDistBucket = useRef(-1)
 
   useEffect(() => {
-    if (!onUpdate) return
-
     const checkUpdate = () => {
       const now = performance.now()
       if (now - lastTime.current < 60) return
@@ -84,7 +83,7 @@ const CameraMonitor = ({ controlsRef, onUpdate }: {
       lastDistBucket.current = distBucket
 
       const perspective = camera as THREE.PerspectiveCamera
-      onUpdate({
+      const snapshot: ViewerCameraSnapshot = {
         dist,
         fov: perspective.fov || 55,
         width: size.width,
@@ -95,7 +94,9 @@ const CameraMonitor = ({ controlsRef, onUpdate }: {
         position: camera.position.toArray() as [number, number, number],
         quaternion: camera.quaternion.toArray() as [number, number, number, number],
         target: target.toArray() as [number, number, number],
-      })
+      }
+      publishCameraSnapshot(snapshot)
+      onUpdate?.(snapshot)
     }
 
     const timer = setInterval(checkUpdate, 100)
@@ -344,12 +345,22 @@ const CaveViewerNextGen = ({
   const controlsRef = useRef<any>(null);
   const movingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const renderNowRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (renderNowRef.current && (window as any).__caveViewerRenderNow === renderNowRef.current) {
+        delete (window as any).__caveViewerRenderNow
+      }
+      renderNowRef.current = null
+    }
+  }, [])
 
   const isLargeModel = useMemo(() => {
     const legCount = cave.segments?.length || 0;
     const stationCount = cave.stations?.length || 0;
     const pointCount = cave.pointCount || 0;
-    const scrapCount = cave.scraps?.length || 0;
+    const scrapCount = cave.scrapCount || cave.scraps?.length || 0;
     return legCount > 800 || stationCount > 800 || pointCount > 100000 || scrapCount > 80;
   }, [cave]);
   
@@ -488,11 +499,18 @@ const CaveViewerNextGen = ({
       gl={{ 
         antialias: !isLargeModel, 
         alpha: false, 
-        preserveDrawingBuffer: true, 
+        preserveDrawingBuffer: false, 
         powerPreference: 'high-performance',
         localClippingEnabled: true 
       }}
       camera={{ fov: 55, near: 0.1, far: Math.max(diag * 20, 10000) }}
+      onCreated={({ gl, scene, camera }) => {
+        const renderNow = () => {
+          gl.render(scene, camera)
+        }
+        renderNowRef.current = renderNow
+        ;(window as any).__caveViewerRenderNow = renderNow
+      }}
     >
       <SceneBackground texture={bgTexture} color={o.colorBackground} />
       <ProjectionController projection={o.cameraProjection ?? 'perspective'} cave={cave} controlsRef={controlsRef} />
@@ -544,7 +562,7 @@ const CaveViewerNextGen = ({
           />
         )}
 
-        {(o.showScraps || o.accurateScraps || o.scrapsWireframe) && cave.scraps?.length > 0 && (
+        {(o.showScraps || o.accurateScraps || o.scrapsWireframe) && ((cave.scraps?.length ?? 0) > 0 || (cave.prebuiltScrapBuffers?.vertexCount ?? 0) > 0) && (
           <Scraps 
             cave={cave} 
             options={o}

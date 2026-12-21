@@ -228,6 +228,7 @@ export const sk = {
     perspective: "Perspektíva",
     orthographic: "Ortogonálne",
     perspectiveDesc: "Prirodzená 3D perspektíva s úbežníkmi",
+    background: { title: "Farba pozadia", mode: "Typ pozadia", solid: "Jednofarebné", gradient: "Prechod zhora dole", color: "Farba", top: "Horná farba", bottom: "Dolná farba" },
     orthographicDesc: "Technické zobrazenie bez skreslenia vzdialeností (axonometria)",
     planView: "Pôdorys (Zhora)",
     profileView: "Pozdĺžny profil (Spredu)",

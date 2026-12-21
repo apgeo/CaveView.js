@@ -28,7 +28,18 @@ function Harness({ info = null, init = {}, embedded = false }: { info?: unknown;
   return <SurfaceSection bindings={bindings} />;
 }
 
-describe('SurfaceSection texture controls', () => {
+describe('SurfaceSection', () => {
+  it('lets a LOX surface switch from the height network to shaded styles', () => {
+    render(<Harness init={{ showSurfaceMesh: false, showSurfaceNetwork: true }} />);
+    const appearance = screen.getByRole('combobox', { name: 'terrain.shading' });
+    expect(appearance).toHaveValue('slope');
+    expect(appearance.querySelectorAll('option')).toHaveLength(8);
+    fireEvent.change(appearance, { target: { value: 'swiss' } });
+    expect(appearance).toHaveValue('swiss');
+    expect(screen.getByRole('switch', { name: 'terrain.network' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('switch', { name: 'terrain.shaded' })).toHaveAttribute('aria-checked', 'true');
+  });
+
   it('shows no upload controls while texture is off and expands when switched on', () => {
     render(<Harness />);
     expect(screen.queryByText('Choose image')).toBeNull();
@@ -76,5 +87,17 @@ describe('SurfaceSection texture controls', () => {
     render(<Harness init={{ showSurfaceTexture: true, surfaceTextureCalibration: { source: 'x' } }} />);
     expect(screen.queryByText('Active')).toBeNull();
     expect(screen.getByText('Saved (unused)')).toBeInTheDocument();
+  });
+
+  it('restores shaded mesh when turning off surface texture', () => {
+    render(<Harness embedded init={{ showSurfaceMesh: false, showSurfaceTexture: true }} />);
+    const textureSwitch = screen.getByRole('switch', { name: 'terrain.texture' });
+    const shadedSwitch = screen.getByRole('switch', { name: 'terrain.shaded' });
+    expect(textureSwitch).toHaveAttribute('aria-checked', 'true');
+    expect(shadedSwitch).toHaveAttribute('aria-checked', 'false');
+
+    fireEvent.click(textureSwitch);
+    expect(textureSwitch).toHaveAttribute('aria-checked', 'false');
+    expect(shadedSwitch).toHaveAttribute('aria-checked', 'true');
   });
 });

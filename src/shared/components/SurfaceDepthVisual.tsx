@@ -57,6 +57,8 @@ export const SurfaceDepthVisual: React.FC<SurfaceDepthVisualProps> = React.memo(
   const subClosest = lang === 'sk' ? 'najbližší povrch (3D)' : lang === 'de' ? 'nächste Oberfläche (3D)' : lang === 'fr' ? 'surface la plus proche (3D)' : 'closest surface (3D)'
   const subCombined = lang === 'sk' ? 'kolmo / min. k povrchu' : lang === 'de' ? 'senkrecht / nächste Oberfläche' : lang === 'fr' ? 'à l\'aplomb / plus proche' : 'vertical / closest surface'
   const surfLabel = lang === 'sk' ? 'Povrch' : lang === 'de' ? 'Oberfläche' : lang === 'fr' ? 'Surface' : 'Surface'
+  const altUnit = lang === 'sk' ? 'm n.m.' : 'm ASL'
+  const vertTag = lang === 'sk' ? 'kolmo' : lang === 'de' ? 'senkrecht' : lang === 'fr' ? 'vertical' : 'vert.'
 
   return (
     <group>
@@ -98,7 +100,7 @@ export const SurfaceDepthVisual: React.FC<SurfaceDepthVisualProps> = React.memo(
       </group>
 
       {/* Kóta na polceste najbližšej 3D vzdialenosti */}
-      <Html position={midClosest} center distanceFactor={14}>
+      <Html position={midClosest} center>
         <div style={{
           background: 'rgba(15, 23, 42, 0.92)',
           backdropFilter: 'blur(6px)',
@@ -125,7 +127,7 @@ export const SurfaceDepthVisual: React.FC<SurfaceDepthVisualProps> = React.memo(
 
       {/* Nadmorská výška v najbližšom bode povrchu */}
       {closestSurfAltitude !== null && closestSurfAltitude !== undefined && (
-        <Html position={[pClosest.x, pClosest.y + 0.45, pClosest.z]} center distanceFactor={14}>
+        <Html position={[pClosest.x, pClosest.y + 0.45, pClosest.z]} center>
           <div style={{
             background: 'rgba(15, 23, 42, 0.90)',
             backdropFilter: 'blur(4px)',
@@ -139,7 +141,7 @@ export const SurfaceDepthVisual: React.FC<SurfaceDepthVisualProps> = React.memo(
             pointerEvents: 'none',
             userSelect: 'none'
           }}>
-            {surfLabel}: <span style={{ color: '#fbbf24', fontWeight: 600 }}>{closestSurfAltitude.toFixed(1)} m n.m.</span>
+            {surfLabel}: <span style={{ color: '#fbbf24', fontWeight: 600 }}>{closestSurfAltitude.toFixed(1)} {altUnit}</span>
             {station.closestSurfGps && (
               <span style={{ color: '#94a3b8', marginLeft: 6, fontSize: '9px' }}>
                 ({station.closestSurfGps.lat.toFixed(5)}°, {station.closestSurfGps.lon.toFixed(5)}°)
@@ -179,7 +181,7 @@ export const SurfaceDepthVisual: React.FC<SurfaceDepthVisualProps> = React.memo(
           </group>
 
           {/* Kóta na polceste kolmej hĺbky */}
-          <Html position={midVert} center distanceFactor={14}>
+          <Html position={midVert} center>
             <div style={{
               background: 'rgba(15, 23, 42, 0.85)',
               backdropFilter: 'blur(4px)',
@@ -206,7 +208,7 @@ export const SurfaceDepthVisual: React.FC<SurfaceDepthVisualProps> = React.memo(
 
           {/* Nadmorská výška kolmo hore na povrchu */}
           {surfaceZ !== null && surfaceZ !== undefined && (
-            <Html position={[pVert.x, pVert.y + 0.4, pVert.z]} center distanceFactor={14}>
+            <Html position={[pVert.x, pVert.y + 0.4, pVert.z]} center>
               <div style={{
                 background: 'rgba(15, 23, 42, 0.85)',
                 backdropFilter: 'blur(4px)',
@@ -220,7 +222,7 @@ export const SurfaceDepthVisual: React.FC<SurfaceDepthVisualProps> = React.memo(
                 pointerEvents: 'none',
                 userSelect: 'none'
               }}>
-                {surfLabel} (kolmo): <span style={{ color: '#38bdf8', fontWeight: 600 }}>{surfaceZ.toFixed(1)} m n.m.</span>
+                {surfLabel} ({vertTag}): <span style={{ color: '#38bdf8', fontWeight: 600 }}>{surfaceZ.toFixed(1)} {altUnit}</span>
               </div>
             </Html>
           )}

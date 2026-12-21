@@ -1,8 +1,17 @@
-# LochViewer - Speleological Viewer (v2.4.15)
+# LochViewer - Speleological Viewer (v2.5.27)
 
 [🇸🇰 Slovenská verzia nižšie / Slovak version below](#slovenská-verzia)
 
 A modern web application for 3D visualization and analysis of cave systems, built with React, Three.js, and React-Three-Fiber.
+
+## 🚀 Version 2.5: High-Speed Binary LOX, Smooth Orbit, Relief Styles & UI Polish
+Version 2.5 focuses on responsiveness for massive `.lox` cave models, zero-rerender orbiting, expanded terrain visualization, and accessibility/UI polish.
+
+- **Binary-Only LOX Scrap Transfer (`PrebuiltScrapBuffers`)**: Web Worker builds and transfers wall geometry zero-copy via `Transferable` buffers (supporting smoothing, profile raycasting, and O(1) elevation legends without structured-cloning raw JS objects — ~71% faster post-fetch readiness on 50 MB `zlomiskovo.lox`).
+- **Zero-Rerender Camera Orbit (`cameraStore`)**: External `useSyncExternalStore` pub/sub updates only `ScaleBar`, `CompassRose`, and `DynamicGrid` during camera movement; contour levels only update when crossing a distance bucket.
+- **Progressive LOX Terrain & GPU Stability**: Tile-by-tile terrain refinement (paused while moving), lazy BVH construction (guarded at 1M vertices), `preserveDrawingBuffer: false` with on-demand `gl.render()` before PNG export, streaming download progress, unmounted background canvas during viewing, and WebP rock texture (`1.2 MB → 334 KB`).
+- **Terrain Relief Styles & Gradient Background**: Slope + 7 relief styles for LOX, GeoTIFF, and DMR surfaces, solid or vertical gradient backgrounds, separate JPG + TXT Therion exports, and WCAG 2.2 modal/keyboard accessibility.
+- **UI Audit Polish**: Constant-size 3D surface-depth labels (removed `distanceFactor`), complete English passage-profile translations, fixed measurement badge spacing, PNG export confirmation toast, and wrapping guide tabs.
 
 ## 🚀 Version 2.4: Splay SDF 3D Walls, Streamlined UI, Unified Measuring & HUD Optimization
 Version 2.4 delivers real-time Splay SDF 3D mesh generation via Marching Cubes & Web Workers, an ultra-clean pictogram-based top bar, an integrated 3-state measurement workflow with floating dockable panels, interactive splay/station snapping, non-overlapping HUD layout with top-left Compass Rose, and on-demand idle rendering optimizations.
@@ -188,9 +197,18 @@ LochViewer prioritizes user security and data protection. An independent securit
 
 ---
 <a name="slovenská-verzia"></a>
-# LochViewer - Speleologický Prehliadač (v2.4.15)
+# LochViewer - Speleologický Prehliadač (v2.5.27)
 
 Moderná webová aplikácia pre 3D vizualizáciu a analýzu jaskynných systémov, postavená na technológiách React, Three.js a React-Three-Fiber.
+
+## 🚀 Verzia 2.5: Rýchly binárny LOX, plynulý orbit, vzhľady reliéfu a opravy UI
+Verzia 2.5 sa zameriava na plynulosť pri veľkých `.lox` modeloch, nulové re-rendery počas otáčania kamery, rozšírenú vizualizáciu terénu a opravy prístupnosti aj UI.
+
+- **Plne binárny prenos stien LOX (`PrebuiltScrapBuffers`)**: Web Worker zostavuje a prenáša geometriu stien zero-copy cez `Transferable` buffery (vyhladený model, profilová analýza aj O(1) výšková legenda bez structured clone surových JS objektov — o ~71 % rýchlejšie zobrazenie po stiahnutí 50 MB `zlomiskovo.lox`).
+- **Plynulý orbit bez re-renderov (`cameraStore`)**: Externý pub/sub (`useSyncExternalStore`) aktualizuje počas pohybu kamery iba `ScaleBar`, `CompassRose` a `DynamicGrid`; úrovne vrstevníc sa prepočítavajú iba pri prechode cez vzdialenostnú hranicu.
+- **Progresívny terén LOX a stabilita GPU**: Postupné dobudovanie dlaždíc terénu (s pauzou počas pohybu), lenivé budovanie BVH (guard nad 1M vrcholov), `preserveDrawingBuffer: false` s vynúteným `gl.render()` pred PNG exportom, plynulý streaming priebeh sťahovania, odpojené pozadie `bg-canvas` vo viewri a WebP textúra skaly (`1.2 MB → 334 KB`).
+- **Vzhľady reliéfu a prechod pozadia**: Sklon + 7 štýlov reliéfu pre LOX, GeoTIFF a DMR povrchy, plná farba alebo zvislý prechod pozadia, samostatný export JPG + TXT pre Therion a WCAG 2.2 prístupnosť dialógov a klávesnice.
+- **Opravy z UI auditu**: Stála veľkosť 3D štítkov hĺbky povrchu (odstránený `distanceFactor`), doplnené anglické preklady profilu chodby, opravená medzera v odznaku merania, potvrdenie uloženia PNG snímky a zalamovanie záložiek príručky.
 
 ## 🚀 Verzia 2.4: Splay SDF 3D Steny, Zjednodušená lišta, 3-Stavové meranie & Optimalizácia HUD
 Verzia 2.4 prináša výpočet 3D stien z laserových lúčov (Splays) pomocou Marching Cubes & Web Workerov, kompletne prečistenú hornú lištu s modernými piktogramami, 3-stavový cyklický prepínač merania, dokovateľný plávajúci panel meraní, snappovanie splayov a neprekrývajúce sa rozloženie HUD prvkov s ružicou vľavo hore.

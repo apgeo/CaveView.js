@@ -1,4 +1,14 @@
-# 📖 LochViewer - Complete User Guide (v2.5.21)
+# 📖 LochViewer - Complete User Guide (v2.5.27)
+
+Surface-depth and closest-surface labels now keep a constant readable size at any zoom level. PNG export displays a brief confirmation toast, and guide tabs wrap cleanly on narrower viewports.
+
+Large `.lox` files transfer solely as binary arrays without duplicate JS objects, improving load speed and lowering memory usage. Smoothed walls, profile analysis, and the elevation legend remain fully functional.
+
+Large `.lox` models prepare wall geometry in the background (Web Worker) and demo downloads display continuous progress. Orbiting updates only the scale bar and compass for smoother responsiveness, while screenshot export remains fully supported.
+
+When opening a `.lox` file, only **walls**, **polygon traverse**, and **surface** (with the embedded texture if present, otherwise the shaded mesh) are enabled by default for instant interactivity. Secondary overlays (stations, labels, splay, entrances, contours, wireframe, grid, gizmo, clipping) start disabled. Turning off **Texture (JPG/PNG)** keeps the shaded terrain model visible.
+
+Under **View & camera → Projection and Views → Details → Background color**, choose a solid color or a top-to-bottom gradient. Set the top and bottom colors separately; the 3D view updates immediately.
 
 *Web-based 3D platform for speleological visualization, survey measurement, and spatial analysis of cave systems & LiDAR point clouds.*  
 *Design System: Stitch CAD Precision Glassmorphism & Fieldwork High-Contrast (including gentle sand vertical gradient in light mode).*  
@@ -10,7 +20,9 @@ Contours are off by default. Turn them on in **Surface & terrain**.
 
 Turn on **Texture** to expand its options. Choose an online source first, or upload a local JPG/PNG. The TXT upload in **Texture calibration** calibrates the image; it does not replace it. Open tile details with **+**. In **Export surface → Therion: separate JPG + TXT**, two download links provide `bitmap.jpg` and `surface.txt` elevations from the same crop. Use the complete ZIP if you also need the surface definition and georeference.
 
-### GeoTIFF/DMR appearance (v2.5.20)
+### Terrain appearance (LOX, GeoTIFF, DMR)
+
+From 2.5.22, the **Shading style** dropdown beneath **Shaded model** is also available for LOX with an elevation grid. Changing styles enables shaded terrain in place of the height network or texture.
 
 In **Surface & Terrain → Shaded model**, choose an appearance from the dropdown. The default **Slope** shows flat ground in light tones and steep slopes in dark tones, with shading capped at 55°. The dropdown also offers the original 3D shading, classic and multidirectional hillshade, elevation colours, sky-view factor, Swiss and composite styles. This display setting does not change terrain elevations, textures, contours or exports.
 
