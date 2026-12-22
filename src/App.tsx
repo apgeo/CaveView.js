@@ -79,6 +79,15 @@ const WELCOME_CHANGELOG = [
   {
     version: APP_VERSION,
     badge: 'Aktuálne',
+    group: 'Príspevky komunity (@apgeo): .3d parser, embed & rýchlejší štart',
+    items: [
+      'Opravené čítanie Survex .3d (v3–v8), vrátane názvov staníc, vchodov a anonymných bodov',
+      'Embedovanie cez postMessage bez ukladania tokenov do URL adresy',
+      'Google Sign-In sa načítava až pri otvorení zdieľania a assety rešpektujú BASE_URL',
+    ],
+  },
+  {
+    version: '2.5.27',
     group: 'Opravy z UI auditu (štítky, preklady, export)',
     items: [
       'Štítky najbližšieho povrchu a kolmej hĺbky majú stálu veľkosť aj pri blízkom priblížení',

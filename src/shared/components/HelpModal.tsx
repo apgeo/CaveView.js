@@ -244,7 +244,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px', marginTop: '14px' }}>
                 {[
                   { ext: '.lox', name: 'Therion / Loch', descSk: '3D polygóny, scraps, splays, DTM a textúry', descEn: '3D centerlines, scraps, splays, DTM and textures' },
-                  { ext: '.3d', name: 'Survex', descSk: 'Polygónové ťahy a podzemné stanice', descEn: 'Underground cave traverse surveys' },
+                  { ext: '.3d', name: 'Survex', descSk: 'Polygónové ťahy, vchody a stanice (v3–v8)', descEn: 'Underground cave traverse surveys, entrances & stations (v3–v8)' },
                   { ext: '.plt', name: 'Compass', descSk: 'Zamerané traverzy a shoty', descEn: 'Compass cave survey files' },
                   { ext: '.ply', name: 'LiDAR Point Cloud', descSk: 'Milióny bodov, RGB farby, intenzita', descEn: 'Dense point clouds, RGB colors, intensity' },
                   { ext: '.stl', name: '3D Mesh', descSk: 'Triangulované siete z fotogrametrie a skenovania', descEn: 'Triangulated mesh models from 3D scans' },

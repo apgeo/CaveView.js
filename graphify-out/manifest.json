@@ -60,8 +60,8 @@
     "hash": "e54fc599f48e365e708597ed9cdc2ae2"
   },
   "/home/dankez/AI-projekty/CaveView-modernized/src/App.tsx": {
-    "mtime": 1797881151.518755,
-    "hash": "d2fdf8d4f9abdd13c1956153125f9225"
+    "mtime": 1797954178.9072778,
+    "hash": "9e9c03eb925a19fd89aeef165f6ce317"
   },
   "/home/dankez/AI-projekty/CaveView-modernized/src/main.tsx": {
     "mtime": 1776409952.8888268,
@@ -143,6 +143,14 @@
     "mtime": 1797879166.5029876,
     "hash": "20f56db746d5061ffc6a0bd8ee7e19bc"
   },
+  "/home/dankez/AI-projekty/CaveView-modernized/src/shared/embed/embedMessages.ts": {
+    "mtime": 1797954074.371356,
+    "hash": "0cd3e6c7c976fc4e87b2c2c4c6ded161"
+  },
+  "/home/dankez/AI-projekty/CaveView-modernized/src/shared/embed/__tests__/embedMessages.test.ts": {
+    "mtime": 1797954074.371356,
+    "hash": "5b60d8b8433e0ada555c3cbc338a6533"
+  },
   "/home/dankez/AI-projekty/CaveView-modernized/src/shared/utils/scrapGeometryBuilder.ts": {
     "mtime": 1797879166.6429863,
     "hash": "a0244c31da595c851d82fc874815c260"
@@ -186,6 +194,10 @@
   "/home/dankez/AI-projekty/CaveView-modernized/src/shared/utils/terrainShading.ts": {
     "mtime": 1797619744.0755103,
     "hash": "0a79b2cefc04b948198fc1ba722ae88d"
+  },
+  "/home/dankez/AI-projekty/CaveView-modernized/src/shared/utils/googleIdentity.ts": {
+    "mtime": 1797954079.4063041,
+    "hash": "87de542894abf26872149fd4bc2a4ce1"
   },
   "/home/dankez/AI-projekty/CaveView-modernized/src/shared/utils/pointCloudColors.ts": {
     "mtime": 1787233721.340519,
@@ -372,12 +384,12 @@
     "hash": "979e97b286ef530eae61d96591b1757b"
   },
   "/home/dankez/AI-projekty/CaveView-modernized/src/shared/components/Scraps.tsx": {
-    "mtime": 1797879166.9449835,
-    "hash": "9b19e6be525f064fc517ee5122b307d5"
+    "mtime": 1797953986.4252632,
+    "hash": "b6a30d6f908599d34eca0b491767ba3d"
   },
   "/home/dankez/AI-projekty/CaveView-modernized/src/shared/components/HelpModal.tsx": {
-    "mtime": 1797881151.330757,
-    "hash": "731290fe27ab85fa0c498bf40e09c7fb"
+    "mtime": 1797954180.1232653,
+    "hash": "52a3b67bcec3d1c4e7d276fdd6ed4ba4"
   },
   "/home/dankez/AI-projekty/CaveView-modernized/src/shared/components/MeasurementPanel.tsx": {
     "mtime": 1797881165.5296073,
@@ -408,8 +420,8 @@
     "hash": "2be3fd9b0ea770c3745d3a212ef7983c"
   },
   "/home/dankez/AI-projekty/CaveView-modernized/src/shared/components/NavigationSidebar/ProjectSection.tsx": {
-    "mtime": 1793107562.6963463,
-    "hash": "5cc15e7638bd4ffc7234cc734c9dce15"
+    "mtime": 1797953977.8373518,
+    "hash": "723aeb119b7840093a306b8bc3d5f32e"
   },
   "/home/dankez/AI-projekty/CaveView-modernized/src/shared/components/NavigationSidebar/types.ts": {
     "mtime": 1793628933.8481064,
@@ -504,8 +516,8 @@
     "hash": "09e551df7ea09ce53d9de5e809dab525"
   },
   "/home/dankez/AI-projekty/CaveView-modernized/src/v1/parsers/caveParser.ts": {
-    "mtime": 1792689338.2341657,
-    "hash": "5496fca99449e16f310515d32cb6b4bb"
+    "mtime": 1797953973.5893955,
+    "hash": "a0204d873e231797cdfecd54786b7efc"
   },
   "/home/dankez/AI-projekty/CaveView-modernized/src/v1/parsers/__tests__/caveParser.test.ts": {
     "mtime": 1787435689.972548,
@@ -514,6 +526,10 @@
   "/home/dankez/AI-projekty/CaveView-modernized/src/v1/parsers/__tests__/stlParser.test.ts": {
     "mtime": 1787233713.8915746,
     "hash": "42a6454e1f1ab492fcff2aefc6ccfd34"
+  },
+  "/home/dankez/AI-projekty/CaveView-modernized/src/v1/parsers/__tests__/svxParser.test.ts": {
+    "mtime": 1797953973.5603957,
+    "hash": "d10a507f9f7fb6a52d73d61c5031114b"
   },
   "/home/dankez/AI-projekty/CaveView-modernized/src/v1/types/splayTypes.ts": {
     "mtime": 1787433465.8332925,
@@ -1300,12 +1316,12 @@
     "hash": "2337ac8258929389992774962c2a9d70"
   },
   "/home/dankez/AI-projekty/CaveView-modernized/index.html": {
-    "mtime": 1797878405.18768,
-    "hash": "60b7438d7068876174cb77823ea65f30"
+    "mtime": 1797954089.6591983,
+    "hash": "38facca2b621ea85a067fab3acd906ef"
   },
   "/home/dankez/AI-projekty/CaveView-modernized/README.md": {
-    "mtime": 1787479062.4966016,
-    "hash": "195fd8c60a98b5db8c0a86777b374ed2"
+    "mtime": 1797954178.7392795,
+    "hash": "a0ae3f556eabb062887307bbe2ba6169"
   },
   "/home/dankez/AI-projekty/CaveView-modernized/ALGORITHMS.md": {
     "mtime": 1787233713.863575,
@@ -1316,8 +1332,8 @@
     "hash": "c1870c04c463048a48a5e9923c4381b5"
   },
   "/home/dankez/AI-projekty/CaveView-modernized/CHANGELOG.md": {
-    "mtime": 1797881151.9257507,
-    "hash": "97ffdd1574b292039394827724f3646f"
+    "mtime": 1797954179.1232755,
+    "hash": "e3e10fe4eb3b0b0f32ccbec63c2bf466"
   },
   "/home/dankez/AI-projekty/CaveView-modernized/agents.md": {
     "mtime": 1777201521.1427379,

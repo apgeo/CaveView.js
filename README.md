@@ -1,4 +1,4 @@
-# LochViewer - Speleological Viewer (v2.5.27)
+# LochViewer - Speleological Viewer (v2.5.28)
 
 [🇸🇰 Slovenská verzia nižšie / Slovak version below](#slovenská-verzia)
 
@@ -213,7 +213,7 @@ The same works for a window opened with `window.open` (without `noopener`). The 
 
 ---
 <a name="slovenská-verzia"></a>
-# LochViewer - Speleologický Prehliadač (v2.5.27)
+# LochViewer - Speleologický Prehliadač (v2.5.28)
 
 Moderná webová aplikácia pre 3D vizualizáciu a analýzu jaskynných systémov, postavená na technológiách React, Three.js a React-Three-Fiber.
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.28] - 2026-12-22
+Vďaka príspevkom od `@apgeo` (PR #4, #5, #6, #7, zachované pôvodné autorstvo): / Thanks to contributions from `@apgeo` (PRs #4, #5, #6, #7, original authorship preserved):
+- **Oprava Survex `.3d` parsera (#4):** `parseSvx` teraz číta záznamy v3–v8 presne podľa špecifikácie (error info, LRUD štítky, anonymné stanice `0x20`, opačné kódovanie v3–v7, vchody, byte-count patche názvov) + 7 unit testov (`svxParser.test.ts`). / `parseSvx` now parses v3–v8 records per Survex spec (error info, LRUD labels, anonymous stations, reversed v3–v7 codes, entrance flags, byte-counted label patches) + 7 unit tests.
+- **Podpora podadresára `BASE_URL` (#5):** Demo modely, `dmr5.tif`, `privacy.html` a textúra `cave_limestone.webp` sa načítavajú relatívne voči `import.meta.env.BASE_URL`. / Demo models, `dmr5.tif`, `privacy.html`, and `cave_limestone.webp` now resolve against `import.meta.env.BASE_URL`.
+- **Embed cez `postMessage` (#6):** Hostiteľská stránka môže odovzdať obsah modelu ako `ArrayBuffer` cez `lochviewer:open` (bez tokenov v URL/logo/Referer) a prijíma udalosti `ready`/`loaded`/`error`/`station` + 4 unit testy (`embedMessages.test.ts`). / Host pages can pass model bytes via `postMessage` (`lochviewer:open`) without URL tokens and receive `ready`/`loaded`/`error`/`station` events + 4 unit tests.
+- **Lazy Google Sign-In (#7):** `https://accounts.google.com/gsi/client` sa už nesťahuje na každej návšteve, ale až pri otvorení dialógu zdieľania (ak je nastavený client id). / `https://accounts.google.com/gsi/client` now loads lazily when opening the share dialog (only when a client id is configured).
+
 ## [2.5.27] - 2026-12-21
 - **Opravy z UI auditu:** Odstránený `distanceFactor={14}` zo všetkých 3D štítkov v `SurfaceDepthVisual.tsx` (zabraňuje obrovským popisom pri blízkom priblížení) a preložené jednotky/štítok `(kolmo)`. Opravená medzera v odznaku merania (`MeasurementPanel.tsx`), doplnené anglické preklady profilu chodby (`AnalysisSection.tsx`), pridané potvrdenie uloženia PNG snímky (`App.tsx`) a `flexWrap: 'wrap'` na záložkách príručky (`HelpModal.tsx`). / Removed `distanceFactor={14}` from all 3D labels in `SurfaceDepthVisual.tsx` (prevents oversized labels when zoomed in) and localized units/`(vert.)` tag. Fixed missing space in the measurement badge (`MeasurementPanel.tsx`), localized passage profile labels (`AnalysisSection.tsx`), added PNG export confirmation toast (`App.tsx`), and enabled tab wrapping in `HelpModal.tsx`.
 

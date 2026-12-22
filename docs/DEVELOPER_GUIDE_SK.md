@@ -1,4 +1,10 @@
-# 🛠️ LochViewer - Vývojárska a matematická dokumentácia (v2.5.27)
+# 🛠️ LochViewer - Vývojárska a matematická dokumentácia (v2.5.28)
+
+### Príspevky `@apgeo`: Survex `.3d`, `postMessage` embed, `BASE_URL` a lazy GSI (v2.5.28)
+- `parseSvx()` v `src/v1/parsers/caveParser.ts` implementuje byte-accurate čítanie formátov Survex v3–v8 podľa `doc/3dformat.htm` a `doc/3dformat-old.htm` (vrátane správnych veľkostí `0x1f`, LRUD záznamov `0x30–0x33`, anonymných staníc a flagov vchodov).
+- `src/shared/embed/embedMessages.ts` definuje protokol `lochviewer:*` (`ready`, `open`, `loaded`, `error`, `station`, `EMBED_PROTOCOL = 1`). Prijíma správy iba z `window.parent`/`window.opener` a odpovedá iba na pôvodný origin odosielateľa.
+- `src/shared/utils/googleIdentity.ts` dynamicky načíta `https://accounts.google.com/gsi/client` pri `openShareDialog()` (ak je nastavený `GOOGLE_CLIENT_ID`), aby klik na upload nestratil user gesture pre popup.
+- Asset URL v `App.tsx`, `ProjectSection.tsx` a `Scraps.tsx` (`cave_limestone.webp`) používajú `import.meta.env.BASE_URL`.
 
 ### Opravy štítkov a UI konzistencie (v2.5.27)
 - `SurfaceDepthVisual.tsx` odstraňuje `distanceFactor={14}` zo všetkých štyroch `<Html>` elementov a lokalizuje `m n.m.`/`m ASL` aj `(kolmo)`/`(vert.)`.

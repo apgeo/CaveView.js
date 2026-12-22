@@ -1,4 +1,6 @@
-# 📖 LochViewer - Kompletná používateľská príručka (v2.5.27)
+# 📖 LochViewer - Kompletná používateľská príručka (v2.5.28)
+
+Rozšírená podpora súborov Survex `.3d` (vrátane starších verzií v3–v7, názvov staníc a vchodov). Vložené (`<iframe>`) stránky môžu bezpečne odovzdať dáta modelu priamo cez `postMessage` bez ukladania tokenov do URL a knižnica Google Sign-In sa načíta až pri otvorení zdieľania.
 
 Štítky najbližšieho povrchu a kolmej hĺbky si teraz zachovávajú stálu čitateľnú veľkosť pri ľubovoľnom priblížení. Export PNG zobrazí krátke potvrdenie a záložky príručky sa na užších obrazovkách prehľadne zalamujú.
 

@@ -1,4 +1,10 @@
-# 🛠️ LochViewer - Developer & Mathematical Specification (v2.5.27)
+# 🛠️ LochViewer - Developer & Mathematical Specification (v2.5.28)
+
+### `@apgeo` contributions: Survex `.3d`, `postMessage` embed, `BASE_URL` & lazy GSI (v2.5.28)
+- `parseSvx()` in `src/v1/parsers/caveParser.ts` implements byte-accurate Survex v3–v8 parsing per `doc/3dformat.htm` and `doc/3dformat-old.htm` (correct `0x1f` sizes, `0x30–0x33` LRUD labels, anonymous station filtering, and entrance flags).
+- `src/shared/embed/embedMessages.ts` defines the `lochviewer:*` protocol (`ready`, `open`, `loaded`, `error`, `station`, `EMBED_PROTOCOL = 1`), listening only to `window.parent`/`window.opener` and replying only to the sender's origin.
+- `src/shared/utils/googleIdentity.ts` lazily injects `https://accounts.google.com/gsi/client` on `openShareDialog()` (when `GOOGLE_CLIENT_ID` is configured) so upload clicks keep their user gesture for the sign-in popup.
+- Bundled asset URLs in `App.tsx`, `ProjectSection.tsx`, and `Scraps.tsx` (`cave_limestone.webp`) resolve against `import.meta.env.BASE_URL`.
 
 ### Label scaling & UI consistency fixes (v2.5.27)
 - `SurfaceDepthVisual.tsx` removes `distanceFactor={14}` from all four `<Html>` elements and localizes `m n.m.`/`m ASL` and `(kolmo)`/`(vert.)`.

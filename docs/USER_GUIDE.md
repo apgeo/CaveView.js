@@ -1,4 +1,6 @@
-# 📖 LochViewer - Complete User Guide (v2.5.27)
+# 📖 LochViewer - Complete User Guide (v2.5.28)
+
+Improved Survex `.3d` support (including v3–v7 files, station names, and entrance flags). Embedding host pages can pass model bytes securely via `postMessage` without URL tokens, and Google Sign-In loads lazily only when opening the share dialog.
 
 Surface-depth and closest-surface labels now keep a constant readable size at any zoom level. PNG export displays a brief confirmation toast, and guide tabs wrap cleanly on narrower viewports.
 
