@@ -82,7 +82,11 @@ test('a viewer made from the built files shows a model, fetching its worker and 
   expect(await page.evaluate(() => Array.from(document.fonts).map(face => `${face.family.replace(/"/g, '')}:${face.status}`).sort()))
     .toEqual(['LochViewer Inter:loaded', 'LochViewer JetBrains Mono:loaded', 'LochViewer Material Symbols:loaded'])
   const requested = watch.requested()
-  expect(requested.filter(path => /worker/.test(path))).toEqual([expect.stringMatching(/^\/lib\/assets\/parser\.worker-[\w-]+\.js$/)])
+  // The model is read in one worker and its terrain surface shaded in another.
+  expect(requested.filter(path => /worker/.test(path)).sort()).toEqual([
+    expect.stringMatching(/^\/lib\/assets\/parser\.worker-[\w-]+\.js$/),
+    expect.stringMatching(/^\/lib\/assets\/terrainShading\.worker-[\w-]+\.js$/),
+  ])
   expect(requested.filter(path => /\.woff2$/.test(path)).sort()).toEqual([
     expect.stringMatching(/^\/lib\/assets\/InterVariable-[\w-]+\.woff2$/),
     expect.stringMatching(/^\/lib\/assets\/JetBrainsMono-[\w-]+\.woff2$/),
