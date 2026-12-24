@@ -26,6 +26,15 @@
 .lv-strip-check { visibility:hidden; color:var(--cv-primary); }
 .lv-strip-choice[aria-checked="true"] .lv-strip-check { visibility:visible; }
 @media (pointer: coarse) { .lv-strip-choice { min-height:44px; font-size:15px; } }
+/* The slim toolbar (draft): groups divided by a thin line, and the "More" panel. */
+.lv-strip-sep { width:1px; align-self:stretch; margin:4px 3px; flex-shrink:0; background:var(--cv-border); }
+.lv-strip-more { flex-direction:column; gap:6px; min-width:230px; padding:10px 12px; font:13px var(--cv-font-sans); }
+.lv-more-row { display:flex; align-items:center; gap:8px; cursor:pointer; }
+.lv-more-range { flex-direction:column; align-items:stretch; gap:2px; }
+.lv-more-range input { width:100%; accent-color:var(--cv-primary); }
+.lv-more-row input[type="checkbox"] { accent-color:var(--cv-primary); }
+.lv-more-group { display:flex; flex-direction:column; border-top:1px solid var(--cv-border); border-bottom:1px solid var(--cv-border); padding:4px 0; }
+.lv-more-caption { font-size:11px; color:var(--cv-text-muted); text-transform:uppercase; letter-spacing:.04em; padding:2px 0; }
 /* The mark a host puts on one station. */
 .lv-station-mark { width:22px; height:22px; border-radius:50%; border:3px solid #f43f5e; box-shadow:0 0 0 2px #fff, 0 0 10px #f43f5e; box-sizing:border-box; }
 .lv-entrance-marker { cursor:pointer; }

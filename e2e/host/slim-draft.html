@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LochViewer — small strip and slim toolbar (draft)</title>
+    <link rel="stylesheet" href="./slim-draft.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Small strip → slim toolbar (draft)</h1>
+      <p>Each viewer opens with the small strip. The last button on it (<b>Slim toolbar (draft)</b>) switches to the
+        slim toolbar; the last button there goes back. Same model, three widths.</p>
+      <label>Model <select id="model">
+        <option value="/test_model2.lox">test_model2.lox (walls, scraps)</option>
+        <option value="/test_simple.lox">test_simple.lox</option>
+        <option value="/zadiel.lox">zadiel.lox</option>
+      </select></label>
+      <label>Language <select id="lang"><option>en</option><option>ro</option></select></label>
+      <label>Theme <select id="theme"><option>dark</option><option>light</option></select></label>
+      <button id="reload" type="button">Apply</button>
+    </header>
+    <main>
+      <section class="wide"><h2>Desktop pane (100 %)</h2><div id="v-wide" class="viewer"></div></section>
+      <div class="pair">
+        <section class="pane"><h2>Side pane (600 px)</h2><div id="v-pane" class="viewer"></div></section>
+        <section class="phone"><h2>Phone (360 px)</h2><div id="v-phone" class="viewer"></div></section>
+      </div>
+    </main>
+    <script type="module" src="./slim-draft.js"></script>
+  </body>
+</html>

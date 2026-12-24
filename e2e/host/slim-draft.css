@@ -1,0 +1,11 @@
+body { margin:0; font:14px system-ui, sans-serif; background:#11151c; color:#e5e7eb; }
+header { padding:12px 18px; display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; border-bottom:1px solid #2a3240; }
+header h1 { font-size:17px; margin:0; width:100%; }
+header p { margin:0; width:100%; color:#9ca3af; }
+main { padding:14px 18px; display:flex; flex-direction:column; gap:18px; }
+h2 { font-size:13px; font-weight:600; color:#9ca3af; margin:0 0 6px; }
+.viewer { position:relative; border:1px solid #2a3240; border-radius:8px; overflow:hidden; }
+.wide .viewer { height:520px; }
+.pair { display:flex; gap:18px; flex-wrap:wrap; align-items:flex-start; }
+.pane .viewer { width:600px; height:460px; }
+.phone .viewer { width:360px; height:640px; }

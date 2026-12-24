@@ -25,6 +25,26 @@ export const de = {
     shading_survey: "Nach Vermessungsabschnitt",
     shading_length: "Nach Messzuglänge",
     shading_inclination: "Nach Neigung",
+    slimOn: "Slim toolbar (draft)", // untranslated
+    slimOff: "Back to the small strip", // untranslated
+    viewIso: "3D view", // untranslated
+    fit: "Fit the model", // untranslated
+    box: "Bounding box", // untranslated
+    grid: "Grid", // untranslated
+    centreline: "Centreline", // untranslated
+    fixedStations: "Fixed stations", // untranslated
+    measure: "Measure between stations", // untranslated
+    depthSlice: "Depth slice", // untranslated
+    more: "More", // untranslated
+    autoRotate: "Rotate by itself", // untranslated
+    rotateSpeed: "Rotation speed", // untranslated
+    labelSize: "Label size", // untranslated
+    labelMode: "Labels show", // untranslated
+    labelMode_short: "Short names", // untranslated
+    labelMode_full: "Full names", // untranslated
+    labelMode_altitude: "Altitudes", // untranslated
+    gizmo: "Rotation gizmo", // untranslated
+    tools: "Tools", // untranslated
   },
   about: {
     title: "Über diesen Viewer",
