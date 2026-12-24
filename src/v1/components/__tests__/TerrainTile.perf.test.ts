@@ -14,7 +14,7 @@ vi.mock('@react-three/drei', () => ({
   GizmoViewport: () => null,
 }));
 
-import { buildTerrainGeo, buildTerrainTileData } from '../CaveViewer3D';
+import { buildTerrainGeo, buildTerrainTileData, terrainTilesPerStep } from '../CaveViewer3D';
 import type { CaveSurface } from '@shared/types';
 
 function makeSurface(samples: number, lines: number, noDataMask?: Uint8Array): CaveSurface {
@@ -34,6 +34,11 @@ function makeSurface(samples: number, lines: number, noDataMask?: Uint8Array): C
 }
 
 describe('terrain tile geometry building', () => {
+  it('brings a surface of any size into full detail in at most eight redraws', () => {
+    for (const tiles of [1, 2, 24, 25, 169, 5000]) expect(Math.ceil(tiles / terrainTilesPerStep(tiles))).toBeLessThanOrEqual(8);
+    expect(terrainTilesPerStep(4)).toBe(2);
+  });
+
   it('returns typed Uint16Array indices for standard tiles and skips eager boundsTree', () => {
     const surface = makeSurface(128, 128);
     const tile = buildTerrainTileData(surface, 0, 0, 128, 128, 1, { minZ: 100, maxZ: 200 });

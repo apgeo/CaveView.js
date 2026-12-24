@@ -12,7 +12,9 @@ for (const [model, canvasId] of [['test_model2.lox', 'main-cave-canvas'], ['vetr
     await details.locator('.nav-details-toggle').click();
     const background = details.getByRole('region', { name: 'Background color' });
     const type = background.getByLabel('Background type');
-    const colors = () => canvas.evaluate((el: HTMLCanvasElement) => {
+    // Read in the frame the viewer drew: afterwards a drawing surface no longer holds its picture.
+    const colors = () => canvas.evaluate(async (el: HTMLCanvasElement) => {
+      await new Promise(resolve => requestAnimationFrame(resolve));
       const gl = el.getContext('webgl2');
       if (!gl) return null;
       const read = (fraction: number) => {

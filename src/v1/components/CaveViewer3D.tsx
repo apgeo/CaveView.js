@@ -958,6 +958,12 @@ export function buildTerrainTileData(
 }
 
 // ─── Terrain surface mesh (všetky módy) ──────────────────────────────────────
+// The terrain comes into full detail a few tiles at a time, so that the page answers meanwhile. Every
+// step draws the whole scene again: with a fixed few tiles for each, a large surface is drawn a hundred
+// times over before it rests, which takes a minute without a graphics card. So the steps are counted.
+const TERRAIN_DETAIL_STEPS = 8;
+export const terrainTilesPerStep = (tiles: number) => Math.max(2, Math.ceil(tiles / TERRAIN_DETAIL_STEPS));
+
 const TILE_SIZE = 128; // Počet vrcholov na hranu dlaždice
 
 type RemoteTextureSourceType = 'xyz' | 'wms';
@@ -1376,12 +1382,12 @@ const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTe
     let cancelled = false;
     let rafId: number | null = null;
     let upgraded = 0;
-    const TILES_PER_FRAME = 2;
+    const tilesPerStep = terrainTilesPerStep(tiles.length);
 
     const step = () => {
       if (cancelled) return;
       if (!isMovingRef.current) {
-        upgraded = Math.min(tiles.length, upgraded + TILES_PER_FRAME);
+        upgraded = Math.min(tiles.length, upgraded + tilesPerStep);
         setFullDetailTileCount(upgraded);
         if (upgraded >= tiles.length) return;
       }

@@ -468,14 +468,10 @@ test('mounted on a page with a bare address, a viewer is hosted: no map source, 
 
   await categories(page, 'viewer-a').getByRole('button', { name: 'Surface & Terrain' }).click()
   await mounted.getByRole('button', { name: 'Terrain (Surface) Details' }).click()
-  const sourceSelect = mounted.locator('select').filter({ has: page.locator('option[value="custom"]') })
-  await expect(sourceSelect.first(), 'the texture source is offered').toBeVisible()
-  const offered = await sourceSelect.first().evaluate(el => Array.from((el as HTMLSelectElement).options).map(o => o.value))
-  expect(offered, 'texture sources offered').toEqual(['custom', 'none'])
-  for (const value of offered) {
-    await sourceSelect.first().selectOption(value)
-    await page.waitForTimeout(1500)
-  }
+  const texture = mounted.locator('.texture-panel')
+  await expect(texture, 'the texture controls are offered').toBeVisible()
+  // A list in the texture panel is one of map services or of their resolutions; there is none here.
+  await expect(texture.locator('select')).toHaveCount(0)
 
   await mounted.getByRole('button', { name: 'SK', exact: true }).click()
   await expect(mounted.getByRole('button', { name: 'SK', exact: true })).toHaveAttribute('aria-pressed', 'true')
