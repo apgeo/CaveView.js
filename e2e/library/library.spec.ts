@@ -329,5 +329,7 @@ test('mounted, shown a model and destroyed five times from the built files, the 
     })
     expect(live, `drawing contexts right after destroy ${round + 1}`).toBe(0)
   }
-  expect(leftBehind(before, await kept(page))).toEqual(NOTHING_LEFT)
+  // The worker that shades a terrain surface is stopped by an effect's clean-up, which React runs just after
+  // the viewer has left the page.
+  await expect.poll(async () => leftBehind(before, await kept(page)), { timeout: 5_000 }).toEqual(NOTHING_LEFT)
 })
