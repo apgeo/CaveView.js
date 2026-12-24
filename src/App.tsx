@@ -47,6 +47,7 @@ import { hasRenderablePointColors } from '@shared/utils/pointCloudColors';
 import { CompassRose } from '@shared/components/CompassRose';
 import { createCameraStore, useCameraSnapshot, useContourLevels, type CameraStore } from '@shared/utils/cameraStore';
 import { clearLoadMarks, markLoad } from '@shared/utils/loadMarks';
+import { useLatestState } from '@shared/utils/useLatestState';
 import { FloatingClippingSlider } from '@shared/components/FloatingClippingSlider';
 import { MeasurementPanel } from '@shared/components/MeasurementPanel';
 import { isStationPoint, resolveStationPosition } from '@shared/utils/stationInteraction'
@@ -1320,8 +1321,7 @@ export default function App({ mounted }: AppProps = {}) {
   }))
   // The options as they are now, a change just asked for included, for code that reads them back
   // before the application has drawn again.
-  const optsRef = useRef(opts)
-  optsRef.current = opts
+  const optsRef = useLatestState(opts)
 
   useEffect(() => {
     setDownloadableTexture(null);
