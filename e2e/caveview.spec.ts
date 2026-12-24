@@ -12,19 +12,21 @@ for (const [model, canvasId] of [['test_model2.lox', 'main-cave-canvas'], ['vetr
     await details.locator('.nav-details-toggle').click();
     const background = details.getByRole('region', { name: 'Background color' });
     const type = background.getByLabel('Background type');
-    // Read in the frame the viewer drew: afterwards a drawing surface no longer holds its picture.
-    const colors = () => canvas.evaluate(async (el: HTMLCanvasElement) => {
-      await new Promise(resolve => requestAnimationFrame(resolve));
-      const gl = el.getContext('webgl2');
-      if (!gl) return null;
-      const read = (fraction: number) => {
-        const rgba = new Uint8Array(4);
-        gl.readPixels(Math.floor(gl.drawingBufferWidth * 0.06), Math.floor(gl.drawingBufferHeight * fraction),
-          1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
-        return [rgba[0], rgba[2]];
-      };
-      return [read(0.94), read(0.06)];
-    });
+    // Read from a picture of the page: the drawing surface itself is emptied once it has been shown.
+    // The column is beside the overlays, which all keep a distance from the edge.
+    const colors = async () => {
+      const picture = (await canvas.screenshot()).toString('base64');
+      return page.evaluate(async data => {
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+        const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+        context.drawImage(image, 0, 0);
+        const read = (fraction: number) => {
+          const rgba = context.getImageData(4, Math.floor(image.height * fraction), 1, 1).data;
+          return [rgba[0], rgba[2]];
+        };
+        return [read(0.06), read(0.94)];
+      }, picture);
+    };
     await type.selectOption('solid');
     await expect(background.getByLabel('Bottom color')).toHaveCount(0);
     await background.getByLabel('Color', { exact: true }).fill('#ff0000');
@@ -33,9 +35,7 @@ for (const [model, canvasId] of [['test_model2.lox', 'main-cave-canvas'], ['vetr
     await expect(background.getByLabel('Top color')).toHaveValue('#ff0000');
     await background.getByLabel('Bottom color').fill('#0000ff');
     await expect.poll(async () => {
-      const pixels = await colors();
-      if (!pixels) return false;
-      const [[topR, topB], [bottomR, bottomB]] = pixels;
+      const [[topR, topB], [bottomR, bottomB]] = await colors();
       return topR > 220 && topB < 50 && bottomB > 220 && bottomR < 50;
     }).toBe(true);
   });
