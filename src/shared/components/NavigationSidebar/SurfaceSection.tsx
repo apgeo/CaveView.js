@@ -10,12 +10,12 @@ import { tellReader } from '@shared/utils/pageDialogs';
 import { TerrainExportPanel } from './TerrainExportPanel';
 import { TERRAIN_SHADING_MODES } from '@shared/utils/terrainShading';
 
-export type SurfaceSectionBindings = Pick<NavigationBindings, 't' | 'cave' | 'lang' | 'opts' | 'setOpts' | 'toggleOpt' | 'contourLevels' | 'trackObjectUrl' | 'clearSurfaceTextureUrl' | 'textureDownloadInfo' | 'handleClearTileCache' | 'textureFileInputRef' | 'shiftTexture' | 'calibFileInputRef' | 'handleCalibFile' | 'handleTextureFile' | 'shiftCave' | 'tiffFileInputRef' | 'handleTiffFile' | 'tfwFileInputRef' | 'handleDownloadDmr5' | 'isDmrDownloading' | 'lastDownloadedDmr' | 'handleSaveDmrFiles' | 'fullControls' | 'downloadableTexture'>
+export type SurfaceSectionBindings = Pick<NavigationBindings, 't' | 'cave' | 'lang' | 'opts' | 'setOpts' | 'toggleOpt' | 'contourLevels' | 'trackObjectUrl' | 'clearSurfaceTextureUrl' | 'textureDownloadInfo' | 'handleClearTileCache' | 'textureFileInputRef' | 'shiftTexture' | 'calibFileInputRef' | 'shiftCave' | 'tiffFileInputRef' | 'handleTiffFile' | 'tfwFileInputRef' | 'handleDownloadDmr5' | 'isDmrDownloading' | 'lastDownloadedDmr' | 'handleSaveDmrFiles' | 'fullControls' | 'downloadableTexture'>
 
 export function SurfaceSection({ bindings }: { bindings: SurfaceSectionBindings }) {
   // A hosted viewer requests nothing from map services: no downloaded textures, terrain or Mapbox.
   const hosted = __LV_LIBRARY__ || isHosted()
-  const { t, cave, lang, opts, setOpts, toggleOpt, contourLevels, trackObjectUrl, clearSurfaceTextureUrl, textureDownloadInfo, handleClearTileCache, textureFileInputRef, shiftTexture, calibFileInputRef, handleCalibFile, handleTextureFile, shiftCave, tiffFileInputRef, handleTiffFile, tfwFileInputRef, handleDownloadDmr5, isDmrDownloading, lastDownloadedDmr, handleSaveDmrFiles, fullControls } = bindings
+  const { t, cave, lang, opts, setOpts, toggleOpt, contourLevels, trackObjectUrl, clearSurfaceTextureUrl, textureDownloadInfo, handleClearTileCache, textureFileInputRef, shiftTexture, calibFileInputRef, shiftCave, tiffFileInputRef, handleTiffFile, tfwFileInputRef, handleDownloadDmr5, isDmrDownloading, lastDownloadedDmr, handleSaveDmrFiles, fullControls } = bindings
   // A host whose page hands a file chooser to no one leaves out every control that opens one.
   const chooseFiles = fullControls.surfaceImage
   return <>
@@ -386,7 +386,7 @@ const ONLINE_TEXTURE_SOURCES: { value: ViewerOptions['surfaceTextureSource']; la
 ]
 
 function TexturePanel({ bindings }: { bindings: SurfaceSectionBindings }) {
-  const { t, cave, lang, opts, setOpts, clearSurfaceTextureUrl, textureDownloadInfo, handleClearTileCache, textureFileInputRef, calibFileInputRef, handleCalibFile, handleTextureFile, shiftTexture, fullControls } = bindings
+  const { t, cave, lang, opts, setOpts, clearSurfaceTextureUrl, textureDownloadInfo, handleClearTileCache, textureFileInputRef, calibFileInputRef, shiftTexture, fullControls } = bindings
   // A hosted viewer requests nothing from map services, so it lists none.
   const hosted = __LV_LIBRARY__ || isHosted()
   // A host whose page hands a file chooser to no one leaves out every control that opens one.
@@ -475,10 +475,5 @@ function TexturePanel({ bindings }: { bindings: SurfaceSectionBindings }) {
       <input type="range" min="0" max="1" step="0.05" value={opts.surfaceTextureOpacity}
         onChange={e => { const opacity = parseFloat(e.target.value); setOpts(p => ({ ...p, surfaceTextureOpacity: opacity })) }} className="cad-slider" />
     </label>
-
-    {chooseFiles && <>
-      <input type="file" ref={calibFileInputRef} onChange={handleCalibFile} accept=".txt" hidden aria-label={t('surfacePanel.calibrationFile')} />
-      <input type="file" ref={textureFileInputRef} onChange={handleTextureFile} accept="image/jpeg,image/png" hidden aria-label={t('surfacePanel.surfaceTexture')} />
-    </>}
   </div>
 }

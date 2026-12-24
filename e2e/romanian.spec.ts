@@ -1,4 +1,5 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { writeArrayBuffer } from 'geotiff'
 import { sk } from '../src/shared/i18n/sk'
 import { en } from '../src/shared/i18n/en'
 import { fr } from '../src/shared/i18n/fr'
@@ -189,6 +190,11 @@ test.describe('the interface in Romanian', () => {
     // Nothing leaves the page's origin: the walk presses map and terrain downloads too.
     const origin = new URL(baseURL!).origin
     await context.route(url => url.origin !== origin && /^https?:/.test(url.protocol), route => route.abort('blockedbyclient'))
+    // The terrain comes from a map service through the server's own address: a made one is answered here, so
+    // that what the walk reaches with a surface shown does not depend on that service being up.
+    const ground = Buffer.from(writeArrayBuffer(Float64Array.from({ length: 100 * 100 }, (_, i) => 810 + (i % 100) * 0.5),
+      { width: 100, height: 100, BitsPerSample: [64], SampleFormat: [3] }))
+    await context.route(/GetCoverage/i, route => route.fulfill({ contentType: 'image/tiff', body: ground }))
     await context.addInitScript(() => { try { localStorage.setItem('cv-language', 'ro') } catch { /* no storage */ } })
 
     await page.goto('/')

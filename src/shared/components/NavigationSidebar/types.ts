@@ -53,8 +53,6 @@ export interface NavigationBindings {
   textureFileInputRef: React.RefObject<HTMLInputElement>
   shiftTexture: (dx: number, dy: number) => void
   calibFileInputRef: React.RefObject<HTMLInputElement>
-  handleCalibFile: (e: React.ChangeEvent<HTMLInputElement>) => void
-  handleTextureFile: (e: React.ChangeEvent<HTMLInputElement>) => void
   shiftCave: (dx: number, dy: number, dz: number) => void
   tiffFileInputRef: React.RefObject<HTMLInputElement>
   handleTiffFile: (tifFile: File, tfwFile?: File) => Promise<void>

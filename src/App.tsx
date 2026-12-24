@@ -3815,8 +3815,6 @@ export default function App({ mounted }: AppProps = {}) {
     textureFileInputRef,
     shiftTexture,
     calibFileInputRef,
-    handleCalibFile,
-    handleTextureFile,
     shiftCave,
     tiffFileInputRef,
     handleTiffFile,
@@ -4293,6 +4291,16 @@ export default function App({ mounted }: AppProps = {}) {
               </div>
 
               {/* Floating reopen button on right edge when sidebar is closed */}
+              {/* The surface picture and its calibration are chosen both from the quick tools' menu and
+                  from the sidebar's texture panel, which is there only while the texture is shown: their
+                  choosers stay here, so that the menu opens them whatever the sidebar shows. */}
+              {showChrome && fullControls.surfaceImage && <>
+                <input hidden ref={textureFileInputRef} type="file" accept="image/jpeg,image/png" aria-label={t('surfacePanel.surfaceTexture')}
+                  onChange={e => { handleTextureFile(e); e.target.value = '' }} />
+                <input hidden ref={calibFileInputRef} type="file" accept=".txt" aria-label={t('surfacePanel.calibrationFile')}
+                  onChange={e => { handleCalibFile(e); e.target.value = '' }} />
+              </>}
+
               {(!isEmbedMode || embedAllowSidebar) && showChrome && navigationBindings && (
     <NavigationSidebar lang={lang} sections={{
       project: <ProjectSection bindings={navigationBindings} />,

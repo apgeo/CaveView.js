@@ -29,7 +29,7 @@ function Harness({ info = null, init = {}, embedded = false, chooseFiles = true 
     lang: 'en', opts, setOpts, toggleOpt: vi.fn(), contourLevels: { major: 10, minor: 2 },
     trackObjectUrl: (u: string) => u, clearSurfaceTextureUrl: vi.fn(), textureDownloadInfo: info,
     handleClearTileCache: vi.fn(), textureFileInputRef: { current: null }, calibFileInputRef: { current: null },
-    handleCalibFile: vi.fn(), handleTextureFile: vi.fn(), shiftTexture: vi.fn(),
+    shiftTexture: vi.fn(),
   } as unknown as SurfaceSectionBindings;
   return <SurfaceSection bindings={bindings} />;
 }
