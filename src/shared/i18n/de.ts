@@ -157,6 +157,17 @@ export const de = {
   terrain: {
     title: "Gelände (Oberfläche)",
     shaded: "Schattiertes Modell",
+    shading: "Schattierungsstil",
+    shadingModes: {
+      slope: "Neigung",
+      original3d: "Original 3D",
+      classic: "Klassisch",
+      multidirectional: "Multidirektional",
+      altitude: "Höhe",
+      sky: "Himmelssicht",
+      swiss: "Swiss",
+      composite: "Komposit",
+    },
     wire: "Drahtgittermodell",
     network: "Netzmodell (Höhen)",
     texture: "Textur (JPG/PNG)",
@@ -260,6 +271,7 @@ export const de = {
     perspective: "Perspektive",
     orthographic: "Orthogonal",
     perspectiveDesc: "Natürliche 3D-Perspektive",
+    background: { title: "Hintergrundfarbe", mode: "Hintergrundtyp", solid: "Einfarbig", gradient: "Verlauf von oben nach unten", color: "Farbe", top: "Obere Farbe", bottom: "Untere Farbe" },
     orthographicDesc: "Technische Ansicht ohne Verzerrung (Axonometrie)",
     planView: "Grundriss (Oben)",
     profileView: "Profil (Vorne)",
@@ -308,6 +320,7 @@ export const de = {
     lidarKeptRemoved: "Kept marked points, removed {0} points", // untranslated
     lidarEditUndone: "LiDAR edit undone", // untranslated
     lidarRestored: "LiDAR points restored from original model", // untranslated
+    pngSaved: "PNG screenshot saved", // untranslated
   },
   share: {
     serverStatus: "Error: the server answered with status {0}", // untranslated
@@ -460,7 +473,7 @@ export const de = {
     formatsTitle: "Supported Formats & Loading", // untranslated
     formatsIntro: "LochViewer parses and renders 3D cave data directly in your browser via WebGL and Web Workers (100% client-side, zero cloud telemetry).", // untranslated
     fmtLox: "3D centerlines, scraps, splays, DTM and textures", // untranslated
-    fmt3d: "Underground cave traverse surveys", // untranslated
+    fmt3d: "Underground cave surveys, entrances and stations (v3–v8)", // untranslated
     fmtPlt: "Compass cave survey files", // untranslated
     fmtPly: "Dense point clouds, RGB colors, intensity", // untranslated
     fmtStl: "Triangulated mesh models from 3D scans", // untranslated
@@ -573,6 +586,16 @@ export const de = {
     shareTitle: "Sharing & Iframe Embedding", // untranslated
     shareDesc: "All visual states, slice heights, camera positions, and layer settings are preserved in shareable URLs and iframe embed codes.", // untranslated
     close: "Close", // untranslated
+    tBackground: "Background colour", // untranslated
+    tBackgroundDesc: "Under View & camera → Projection and Views → Details, choose one colour or a gradient from top to bottom.", // untranslated
+    tFastLox: "Fast LOX loading", // untranslated
+    tFastLoxDesc: "Opening a .lox file turns on only the walls, the survey line and the surface (its texture, or the shaded model). Turning the JPG texture off leaves the shaded terrain in view.", // untranslated
+    tContoursOff: "Contours", // untranslated
+    tContoursOffDesc: "Off by default; turn them on under Surface & terrain.", // untranslated
+    tTexture: "Texture and Therion", // untranslated
+    tTextureDesc: "Turn Texture on and choose an online source or a JPG/PNG of your own. The calibration TXT has a button of its own, and + opens the tile details. The separate Therion JPG + TXT export gives two links for the same crop; the full ZIP adds the definition and the georeference.", // untranslated
+    tShading: "Terrain appearance", // untranslated
+    tShadingDesc: "Choose a style for LOX, GeoTIFF or DMR terrain under Shaded model; choosing one turns the shaded model on. The default, Slope, shows flat ground light and steep slopes dark. It changes neither elevations nor exports.", // untranslated
   },
   measurePanel: {
     distanceTitle: "Distance Measurement", // untranslated
@@ -702,33 +725,25 @@ export const de = {
     thickLines: "thick lines", // untranslated
     thick: "Thick", // untranslated
     thickShort: "thick", // untranslated
-    upload: "Upload", // untranslated
     opacity: "Surface opacity", // untranslated
     opacityTitle: "Surface opacity (0.05 – 1.0)", // untranslated
     showAltitudes: "Show altitudes", // untranslated
-    textureSource: "Texture source", // untranslated
-    customFile: "Custom File (JPG/PNG/Lox)", // untranslated
     srcZbgisOrtho: "WMS: Orthophoto (ZBGIS GKÚ)", // untranslated
     srcFreemapOrtho: "XYZ: Orthophoto (Freemap)", // untranslated
     srcZbgisShade: "WMS: DMR5 shaded relief (ZBGIS GKÚ)", // untranslated
     srcGeology: "WMS: Geological map (ŠGÚDŠ)", // untranslated
-    sourceOff: "None", // untranslated
     textureOpacity: "Opacity", // untranslated
     resolution: "Resolution / zoom", // untranslated
     autoLow: "Auto low", // untranslated
     autoMedium: "Auto medium", // untranslated
     autoHigh: "Auto high", // untranslated
     autoMax: "Auto maximum", // untranslated
-    uploadImage: "Upload JPG/PNG", // untranslated
-    textureCalibration: "Texture calibration", // untranslated
     left: "Left", // untranslated
     right: "Right", // untranslated
     up: "Up", // untranslated
     down: "Down", // untranslated
     resetTextureOffset: "Reset texture offset", // untranslated
-    calibTxt: "Therion/S-JTSK .txt calib", // untranslated
     load: "Load", // untranslated
-    calibrationActive: "Calibration active", // untranslated
     calibrationFile: "Calibration file", // untranslated
     surfaceTexture: "Surface texture image", // untranslated
     caveCalibration: "Cave calibration (X, Y, Z)", // untranslated
@@ -745,6 +760,21 @@ export const de = {
     dropBoth: "Best results: drag and drop both tif and tfw together.", // untranslated
     downloadDmr5: "Download DMR 5.0 (GKÚ LiDAR)", // untranslated
     mapboxHint: "Dynamic 3D surface mesh and satellite imagery streamed from Mapbox for Engine v2.", // untranslated
+    onlineSource: "Online source", // untranslated
+    chooseOnline: "Choose online source…", // untranslated
+    embeddedTexture: "Embedded texture (LOX)", // untranslated
+    useEmbedded: "Use embedded", // untranslated
+    localImage: "Local image (JPG/PNG)", // untranslated
+    loaded: "Loaded", // untranslated
+    useImage: "Use image", // untranslated
+    chooseImage: "Choose image", // untranslated
+    removeImage: "Remove image", // untranslated
+    calibration: "Calibration (.txt)", // untranslated
+    calibrationOn: "Active", // untranslated
+    calibrationSaved: "Saved (unused)", // untranslated
+    chooseTxt: "Choose TXT", // untranslated
+    clearCalibration: "Clear calibration", // untranslated
+    textureOffset: "Texture offset", // untranslated
   },
   viewPanel: {
     autoRotate: "Auto-rotate", // untranslated
@@ -754,7 +784,7 @@ export const de = {
     done: "Done", // untranslated
     error: "Error", // untranslated
     downloading: "Downloading", // untranslated
-    inspector: "TILE INSPECTOR", // untranslated
+    inspector: "Tile inspector", // untranslated
     clearCache: "Clear cache", // untranslated
     status: "Status", // untranslated
     source: "Source", // untranslated
@@ -764,6 +794,7 @@ export const de = {
     fallback: "Fallback", // untranslated
     output: "Output", // untranslated
     noDownload: "No active download", // untranslated
+    idle: "Idle", // untranslated
   },
   depthVisual: {
     vertical: "senkrecht",
@@ -868,12 +899,41 @@ export const de = {
     rotated: "Angepasstes Raster: inneres nordorientiertes Rechteck. JPG/Therion verwenden quadratische Pixel; Ränder können beschnitten werden.",
     error: "Export fehlgeschlagen",
     choose: "Gelände-CRS bestätigen und unbekannten Höhenbezug vor Nutzung prüfen.",
+    therionPair: "Therion: JPG + TXT einzeln",
   },
   changelog: {
-    current: "Accessibility and a faster start", // untranslated
-    current_1: "An accessible guide: focus stays in the dialog, Escape closes it and focus returns", // untranslated
-    current_2: "A compass operable from the keyboard, the TIFF file choice fixed and a link that skips the navigation", // untranslated
-    current_3: "The 3D analysis and the GeoTIFF decoder load only when needed, not on the start page", // untranslated
+    current: "Survex .3d reader, embedding and a faster start", // untranslated
+    current_1: "Survex .3d files (v3–v8) read correctly, with station names, entrances and anonymous points", // untranslated
+    current_2: "Embedding by postMessage, with no token kept in the address", // untranslated
+    current_3: "Google sign-in loads only when the share window opens, and the files follow the base address", // untranslated
+    v2_5_27: "Fixes from an interface audit", // untranslated
+    v2_5_27_1: "Labels of the closest surface and the vertical depth keep their size close up", // untranslated
+    v2_5_27_2: "Passage profile texts translated and the measurement badge spaced", // untranslated
+    v2_5_27_3: "A PNG export is confirmed and the guide's tabs wrap", // untranslated
+    v2_5_26: "LOX walls passed as binary data only", // untranslated
+    v2_5_26_1: "Walls are no longer copied twice from the background worker: faster opening and less memory", // untranslated
+    v2_5_26_2: "The smoothed model, the profile analysis and the height legend read the binary data directly", // untranslated
+    v2_5_25: "Smoother loading and turning of large models", // untranslated
+    v2_5_25_1: "LOX walls are built in the background, without blocking the browser", // untranslated
+    v2_5_25_2: "Turning the camera updates only the scale and the compass, not the whole interface", // untranslated
+    v2_5_25_3: "Smooth download progress of the demo models and a lighter load on the graphics card", // untranslated
+    v2_5_24: "Fast LOX loading and steadier graphics memory", // untranslated
+    v2_5_24_1: "Large LOX models answer at once: the terrain fills in gradually and graphics memory leaks are fixed", // untranslated
+    v2_5_24_2: "Only the walls, the survey line and the surface are on by default", // untranslated
+    v2_5_24_3: "Turning the JPG texture off leaves the shaded terrain in view", // untranslated
+    v2_5_23: "Background colour", // untranslated
+    v2_5_23_1: "One colour or a gradient from top to bottom, under View & camera", // untranslated
+    v2_5_22: "Appearance of LOX terrain", // untranslated
+    v2_5_22_1: "Slope and every other style also work on a LOX height grid", // untranslated
+    v2_5_21: "Textures and export for Therion", // untranslated
+    v2_5_21_1: "Clearer texture sources and a tile inspector folded by default", // untranslated
+    v2_5_21_2: "Separate JPG and TXT files from one crop", // untranslated
+    v2_5_20: "Appearance of GeoTIFF terrain", // untranslated
+    v2_5_20_1: "Slope as the default style, with more styles under Shaded model", // untranslated
+    v2_5_19: "Accessibility and a faster start", // untranslated
+    v2_5_19_1: "An accessible guide: focus stays in the dialog, Escape closes it and focus returns", // untranslated
+    v2_5_19_2: "A compass operable from the keyboard, the TIFF file choice fixed and a link that skips the navigation", // untranslated
+    v2_5_19_3: "The 3D analysis and the GeoTIFF decoder load only when needed, not on the start page", // untranslated
     badgeCurrent: "Current", // untranslated
     v2_5_18: "Readable contour altitudes and surface export", // untranslated
     v2_5_18_1: "Contour altitudes keep a constant size and are chosen from the current view", // untranslated

@@ -25,7 +25,7 @@ function run(command, args) {
 run(process.execPath, [path.join(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--config', 'vite.library.config.ts', '--outDir', out, '--emptyOutDir'])
 
 // 2. The one published file the viewer draws with, and the licences of what the folder holds.
-fs.copyFileSync(path.join(root, 'public', 'assets', 'cave_limestone.png'), path.join(out, 'assets', 'cave_limestone.png'))
+fs.copyFileSync(path.join(root, 'public', 'assets', 'cave_limestone.webp'), path.join(out, 'assets', 'cave_limestone.webp'))
 fs.mkdirSync(path.join(out, 'licenses'), { recursive: true })
 fs.copyFileSync(path.join(root, 'LICENSE'), path.join(out, 'licenses', 'LICENSE-LochViewer.txt'))
 for (const name of fs.readdirSync(path.join(root, 'src', 'shared', 'fonts'))) {

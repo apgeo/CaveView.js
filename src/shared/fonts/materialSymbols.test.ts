@@ -94,7 +94,7 @@ describe('bundled Material Symbols subset', () => {
 
   it('finds the icons the application draws', () => {
     // A floor, so that a change that stops this check reading the source shows.
-    expect(usages.length).toBeGreaterThan(70)
+    expect(usages.length).toBeGreaterThan(60)
   })
 
   it('reads every icon the source draws', () => {

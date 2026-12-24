@@ -1,3 +1,4 @@
+import type { CameraStore } from '@shared/utils/cameraStore'
 import { Vector3 } from 'three';
 
 export type ViewPreset = 'top' | 'bottom' | 'front' | 'east' | 'back' | 'side' | 'iso'
@@ -117,6 +118,8 @@ export interface Calibration {
 
 /** Parsed terrain surface (LOX type 5 + type 6) */
 export interface CaveSurface {
+  /** True for surfaces built from a GeoTIFF/DMR raster (enables the terrain shading selector) */
+  isGeoTiff?: boolean
   /** Explicit projected CRS, when preserved from the source. Never infer it silently on export. */
   epsg?: number
   /** Width × Height elevation grid in metres (Float64, row-major) */
@@ -171,6 +174,22 @@ export interface SurfaceTextureCalibration {
   p2: SurfaceTextureCalibrationPoint
 }
 
+export interface PrebuiltScrapBuffers {
+  positions: Float32Array
+  uvs: Float32Array
+  relHeights: Float32Array
+  colors: Float32Array
+  normals: Float32Array
+  indices: Uint32Array
+  vertexCount: number
+  faceCount: number
+  /** For each scrap, in the file's order: where its triangles end in `indices`, and the survey it lies in. */
+  scrapEnds: Uint32Array
+  scrapSurveys: Int32Array
+  minZ: number
+  maxZ: number
+}
+
 export interface ParsedCave {
   segments:      Segment[]
   stations:      Vec3[]
@@ -178,6 +197,7 @@ export interface ParsedCave {
   /** The file's surveys, where the format keeps them: the first is the root. */
   surveys?:      SurveyRecord[]
   scraps:        Scrap[]
+  prebuiltScrapBuffers?: PrebuiltScrapBuffers
   surfaces:      CaveSurface[]
   bounds: { min: Vec3; max: Vec3; center: Vec3; size: Vec3 }
   centerOffset:  Vec3        // offset applied when centering the model
@@ -308,6 +328,8 @@ export interface ViewerOptions {
   contourColor10:      string
   surfaceOpacity:      number
   surfaceColor:        string
+  /** Shaded-model look for GeoTIFF/DMR surfaces ('original3d' keeps the lit solid mesh) */
+  terrainShading:      'slope' | 'original3d' | 'classic' | 'multidirectional' | 'altitude' | 'sky' | 'swiss' | 'composite'
   // LiDAR Layers
   showVegetation:      boolean
   showGround:          boolean
@@ -401,7 +423,8 @@ export interface CaveViewerNextGenProps {
   cave: ParsedCave;
   options: ViewerOptions;
   onStationClick?: (idx: number, screenX: number, screenY: number, ctrlKey: boolean, point?: Vec3, pointer?: string) => void;
-  onCameraUpdate?: (data: ViewerCameraSnapshot) => void;
+  /** Told where the camera is. */
+  cameraStore: CameraStore;
   onStatusChange?: (status: { msg: string, type: 'info' | 'error' | 'success' | 'progress', progress?: number } | null) => void;
   fitTrigger?: number;
   selectedStations?: any[];

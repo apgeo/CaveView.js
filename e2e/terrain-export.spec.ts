@@ -12,6 +12,42 @@ async function openModel2(page: Page, address = '/?terrain=none') {
 
 test.use({ locale: 'en-US' });
 
+test('GeoTIFF shaded model starts in slope and supports changing its appearance', async ({ page, isMobile }) => {
+  await page.addInitScript(() => localStorage.setItem('cv-language', 'en'));
+  await page.goto('/');
+  await page.getByRole('button', { name: /TIFF/ }).click();
+  await expect(page.locator('#main-cave-canvas canvas')).toBeVisible();
+  if (isMobile) await page.getByRole('button', { name: 'Open menu' }).click();
+  await page.locator('.nav-category[aria-controls$="-surface"]').click();
+  await expect(page.getByRole('switch', { name: 'Contours' })).toHaveAttribute('aria-checked', 'false');
+  await page.getByRole('switch', { name: 'Contours' }).click();
+  await expect(page.getByRole('switch', { name: 'Contours' })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('switch', { name: 'Contours' }).click();
+  const appearance = page.locator('#terrain-shading-select');
+  await expect(appearance).toHaveValue('slope');
+  await expect(appearance.locator('option')).toHaveCount(8);
+  await appearance.selectOption('multidirectional');
+  await expect(appearance).toHaveValue('multidirectional');
+  await appearance.selectOption('original3d');
+  await expect(appearance).toHaveValue('original3d');
+});
+
+test('LOX height grid offers every style and computes non-3D styles in the worker', async ({ page, isMobile }) => {
+  await page.addInitScript(() => localStorage.setItem('cv-language', 'en'));
+  await openModel2(page);
+  if (isMobile) await page.getByRole('button', { name: 'Open menu' }).click();
+  await page.locator('.nav-category[aria-controls$="-surface"]').click();
+  const appearance = page.locator('#terrain-shading-select');
+  await expect(appearance).toHaveValue('slope');
+  await expect(appearance.locator('option')).toHaveCount(8);
+  const pendingWorker = page.waitForEvent('worker', { predicate: worker => worker.url().includes('terrainShading.worker') });
+  await appearance.selectOption('swiss');
+  await pendingWorker;
+  await expect(page.getByRole('switch', { name: 'Shaded model' })).toHaveAttribute('aria-checked', 'true');
+  await appearance.selectOption('original3d');
+  await expect(appearance).toHaveValue('original3d');
+});
+
 for (const realDmr of [false, true]) test(`downloads full DMR GeoTIFF and Therion ZIP when automatic downloads are blocked (${realDmr ? 'real raster' : '500 m fixture'})`, async ({ page, isMobile }, testInfo) => {
   test.skip(isMobile, 'Desktop DMR workflow.');
   const raster = realDmr ? await readFile('public/dmr5.tif') : Buffer.from(writeArrayBuffer(new Float64Array(500 * 500).fill(950), {
@@ -89,6 +125,26 @@ test('downloads cropped GeoTIFF, JPEG and a complete Therion package through the
   for (const name of ['surface.th', 'surface.txt', 'bitmap.jpg', 'bitmap.jgw', 'README_SK.md', 'README_EN.md']) {
     expect(zip.includes(Buffer.from(name))).toBe(true);
   }
+  await panel.getByRole('button', { name: 'Therion: separate JPG + TXT' }).click();
+  for (const filename of ['bitmap.jpg', 'surface.txt']) {
+    const pending = page.waitForEvent('download');
+    await page.getByRole('link', { name: `Download prepared file: ${filename}` }).click();
+    const download = await pending;
+    expect(download.suggestedFilename()).toBe(filename);
+    await download.saveAs(testInfo.outputPath(filename));
+  }
+  const bitmap = await readFile(testInfo.outputPath('bitmap.jpg'));
+  expect(bitmap).toEqual(jpg);
+  const [width, height] = await page.evaluate(async (bytes) => {
+    const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/jpeg' }));
+    const dimensions = [image.width, image.height];
+    image.close();
+    return dimensions;
+  }, [...bitmap]);
+  const heights = (await readFile(testInfo.outputPath('surface.txt'), 'utf8')).trim().split('\n');
+  expect(heights).toHaveLength(height);
+  expect(heights.every(row => row.trim().split(/\s+/).length === width)).toBe(true);
+  expect(zip.includes(Buffer.from(heights.join('\n') + '\n'))).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('terrain-export.png') });
 });
 
@@ -117,7 +173,7 @@ test('crops calibrated textures without vertical flipping and includes the surfa
       try {
         const jpg = await new Promise<Blob>((resolve, reject) => {
           worker.onerror = event => reject(new Error(event.message));
-          worker.onmessage = event => event.data.error ? reject(new Error(event.data.error)) : resolve(event.data.blob);
+          worker.onmessage = event => event.data.error ? reject(new Error(event.data.error)) : resolve(event.data.files[0].blob);
           worker.postMessage({
             format: 'jpg', surface, crop: { x: 4, y: 2, width: 24, height: 20 }, epsg: 5514,
             offset: { x: 10, y: 20, z: 5 }, texture: { blob, ...mapping, offset: { x: 0, y: 0 } },

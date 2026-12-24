@@ -101,7 +101,7 @@ export const SurfaceDepthVisual: React.FC<SurfaceDepthVisualProps> = React.memo(
       </group>
 
       {/* Kóta na polceste najbližšej 3D vzdialenosti */}
-      <Html position={midClosest} center distanceFactor={14}>
+      <Html position={midClosest} center>
         <div style={{
           background: 'rgba(15, 23, 42, 0.92)',
           backdropFilter: 'blur(6px)',
@@ -128,7 +128,7 @@ export const SurfaceDepthVisual: React.FC<SurfaceDepthVisualProps> = React.memo(
 
       {/* Nadmorská výška v najbližšom bode povrchu */}
       {closestSurfAltitude !== null && closestSurfAltitude !== undefined && (
-        <Html position={[pClosest.x, pClosest.y + 0.45, pClosest.z]} center distanceFactor={14}>
+        <Html position={[pClosest.x, pClosest.y + 0.45, pClosest.z]} center>
           <div style={{
             background: 'rgba(15, 23, 42, 0.90)',
             backdropFilter: 'blur(4px)',
@@ -182,7 +182,7 @@ export const SurfaceDepthVisual: React.FC<SurfaceDepthVisualProps> = React.memo(
           </group>
 
           {/* Kóta na polceste kolmej hĺbky */}
-          <Html position={midVert} center distanceFactor={14}>
+          <Html position={midVert} center>
             <div style={{
               background: 'rgba(15, 23, 42, 0.85)',
               backdropFilter: 'blur(4px)',
@@ -209,7 +209,7 @@ export const SurfaceDepthVisual: React.FC<SurfaceDepthVisualProps> = React.memo(
 
           {/* Nadmorská výška kolmo hore na povrchu */}
           {surfaceZ !== null && surfaceZ !== undefined && (
-            <Html position={[pVert.x, pVert.y + 0.4, pVert.z]} center distanceFactor={14}>
+            <Html position={[pVert.x, pVert.y + 0.4, pVert.z]} center>
               <div style={{
                 background: 'rgba(15, 23, 42, 0.85)',
                 backdropFilter: 'blur(4px)',

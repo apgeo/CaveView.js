@@ -1,14 +1,14 @@
 {
-  "release": "v2.5.19-slx.12",
+  "release": "v2.5.28-slx.13",
   "repository": "github.com/apgeo/CaveView.js",
   "branch": "modernized/component",
   "upstream": {
     "name": "LochViewer",
     "repository": "github.com/dankez/CaveView.js",
     "branch": "main",
-    "version": "2.5.19",
-    "commit": "9e976644",
-    "date": "2026-12-07"
+    "version": "2.5.28",
+    "commit": "9e0db9ea",
+    "date": "2026-12-22"
   },
   "origin": {
     "name": "CaveView.js",

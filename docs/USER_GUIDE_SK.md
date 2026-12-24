@@ -1,8 +1,32 @@
-# 📖 LochViewer - Kompletná používateľská príručka (v2.5.19)
+# 📖 LochViewer - Kompletná používateľská príručka (v2.5.28)
+
+Rozšírená podpora súborov Survex `.3d` (vrátane starších verzií v3–v7, názvov staníc a vchodov). Vložené (`<iframe>`) stránky môžu bezpečne odovzdať dáta modelu priamo cez `postMessage` bez ukladania tokenov do URL a knižnica Google Sign-In sa načíta až pri otvorení zdieľania.
+
+Štítky najbližšieho povrchu a kolmej hĺbky si teraz zachovávajú stálu čitateľnú veľkosť pri ľubovoľnom priblížení. Export PNG zobrazí krátke potvrdenie a záložky príručky sa na užších obrazovkách prehľadne zalamujú.
+
+Veľké súbory `.lox` sa po spracovaní prenášajú iba ako binárne polia bez duplicitných objektov, takže sa otvárajú rýchlejšie a spotrebujú menej pamäte. Vyhladený model, profilová analýza aj farebná legenda výšok ostávajú plne funkčné.
+
+Veľké súbory `.lox` sa pripravujú na pozadí (Web Worker) a pri sťahovaní ukážkových modelov beží indikátor plynulo až do dokončenia. Otáčanie kamery je plynulejšie vďaka aktualizácii iba mierky a kompasu a export snímky obrazovky zostáva plne podporovaný.
+
+Pri otvorení súboru `.lox` sú pre okamžitú odozvu predvolene zapnuté iba **steny**, **polygónový ťah** a **povrch** (s vloženou textúrou, ak ju súbor obsahuje, inak tieňovaný model). Ostatné vrstvy (stanice, popisky, splay, vchody, vrstevnice, drôtený model, mriežka, gizmo, rezy) sú predvolene vypnuté. Po vypnutí **Textúra (JPG/PNG)** zostane zobrazený tieňovaný model povrchu.
+
+V **Pohľad & kamera → Projekcia a Pohľady → Podrobnosti → Farba pozadia** vyberte jednu farbu alebo prechod zhora dole. Pri prechode sa horná a dolná farba nastavujú samostatne a zmena sa hneď prejaví v 3D pohľade.
 
 *Webová 3D platforma pre vizualizáciu, speleologické meranie a analýzu jaskynných systémov a LiDAR dát.*  
 *Dizajnový systém: Stitch CAD Precision Glassmorphism & Fieldwork High-Contrast (vrátane jemného pieskového gradientu vo svetlom režime).*  
 *Oficiálny portál: [loch.sss.sk](https://loch.sss.sk)*
+
+### Textúra a samostatný export pre Therion (v2.5.21)
+
+Vrstevnice sú predvolene vypnuté. Zapnete ich v paneli **Povrch & terén**.
+
+Po zapnutí **Textúra** sa rozbalia možnosti. Najprv vyberte online zdroj alebo nahrajte vlastný JPG/PNG. TXT v časti **Kalibrácia textúry** slúži na kalibráciu, nie ako obrázok. Podrobnosti dlaždíc zobrazíte tlačidlom **+**. V **Export povrchu → Therion: samostatné JPG + TXT** získate dva odkazy pre rovnaký výrez: `bitmap.jpg` a `surface.txt` s výškami. Ak potrebujete aj definíciu a georeferenciu, zvoľte kompletný ZIP.
+
+### Vzhľad povrchu (LOX, GeoTIFF, DMR)
+
+Od 2.5.22 je ponuka **Vzhľad tieňovania** pod **Tieňovaným modelom** dostupná aj pre LOX s výškovou mriežkou. Zmena vzhľadu zapne tieňovaný model namiesto siete výšok alebo textúry.
+
+V paneli **Povrch & terén → Tieňovaný model** vyberte vzhľad z rozbaľovacej ponuky. Predvolený **Sklon** zobrazuje roviny svetlo a strmé svahy tmavo; od 55° už neztmavuje. Ponuka obsahuje aj pôvodné 3D tieňovanie, klasický a viacsmerový reliéf, výškové farby, viditeľnosť oblohy, švajčiarsky a kombinovaný štýl. Voľba je iba vizuálna: nemení výšky, textúry, vrstevnice ani export.
 
 ### Klávesnica a načítanie (v2.5.19)
 

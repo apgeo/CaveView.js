@@ -9,7 +9,7 @@ import { thirdPartyNotices } from './scripts/third-party-notices.mjs'
 //   (`__LV_LIBRARY__` switches that code off, and the bundler then leaves it out);
 // - every address in it is relative, so the folder can be served from anywhere (`base: './'`);
 // - nothing of `public/` goes into it: the sample models and the map proxy are the application's.
-//   The one published file the viewer draws with (`assets/cave_limestone.png`) is copied in by
+//   The one published file the viewer draws with (`assets/cave_limestone.webp`) is copied in by
 //   scripts/build-library.mjs.
 // - three keeps to itself: as published, it records its version in a global of the page
 //   (`window.__THREE__`) and warns in the console when another copy has set it first, which a host

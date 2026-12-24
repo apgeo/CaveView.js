@@ -3,9 +3,12 @@
 import type { NavigationBindings } from './types';
 import { SidebarAccordion } from './SidebarAccordion';
 import { requestView } from '@shared/utils/instanceRoot';
+import { useId } from 'react';
 
 export function ViewSection({ bindings }: { bindings: Pick<NavigationBindings, 't' | 'setOpts' | 'opts' | 'setActiveViewPreset' | 'activeViewPreset' | 'setFitTrigger' | 'lang' | 'toggleOpt'> }) {
   const { t, setOpts, opts, setActiveViewPreset, activeViewPreset, setFitTrigger, lang, toggleOpt } = bindings
+  const backgroundTitle = useId()
+  const gradient = opts.colorBackground2 !== undefined
   return <>
       <SidebarAccordion navTarget="views" infoTopic="views" lang={lang} heading={<div className="cad-card-header">
                         <div className="cad-card-title">
@@ -78,6 +81,34 @@ export function ViewSection({ bindings }: { bindings: Pick<NavigationBindings, '
                         </button>
                       </div>
 
+                      <section className="view-background" aria-labelledby={backgroundTitle}>
+                        <h4 id={backgroundTitle}>{t('projection.background.title')}</h4>
+                        <label className="toggle-row">
+                          <span>{t('projection.background.mode')}</span>
+                          <select className="cad-select" value={gradient ? 'gradient' : 'solid'}
+                            onChange={e => {
+                              const useGradient = e.target.value === 'gradient'
+                              setOpts(p => ({ ...p, colorBackground2: useGradient ? p.colorBackground2 ?? '#1d5b9b' : undefined }))
+                            }}>
+                            <option value="solid">{t('projection.background.solid')}</option>
+                            <option value="gradient">{t('projection.background.gradient')}</option>
+                          </select>
+                        </label>
+                        <label className="toggle-row">
+                          <span>{t(gradient ? 'projection.background.top' : 'projection.background.color')}</span>
+                          <input type="color" value={opts.colorBackground} onChange={e => {
+                            const color = e.target.value
+                            setOpts(p => ({ ...p, colorBackground: color }))
+                          }} />
+                        </label>
+                        {gradient && <label className="toggle-row">
+                          <span>{t('projection.background.bottom')}</span>
+                          <input type="color" value={opts.colorBackground2} onChange={e => {
+                            const color = e.target.value
+                            setOpts(p => ({ ...p, colorBackground2: color }))
+                          }} />
+                        </label>}
+                      </section>
       </SidebarAccordion>
       <button type="button" className="btn-back" onClick={event => { setFitTrigger(p => p + 1); requestView(event.currentTarget, 'fit') }}>{t('navigation.fit')}</button>
       <button type="button" className="btn-back" onClick={() => setOpts(p => ({ ...p, altitudeMode: p.altitudeMode === 'relative' ? 'absolute' : 'relative' }))}>{t('navigation.altitude')}: {opts.altitudeMode === 'relative' ? 'REL' : 'ASL'}</button>

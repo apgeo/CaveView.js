@@ -17,10 +17,12 @@ describe('TerrainExportPanel', () => {
     render(<TerrainExportPanel surfaces={[source]} t={(key: string) => getTranslation('sk', key)} opts={opts} downloadableTexture={null} />);
     fireEvent.click(screen.getByText('Export povrchu'));
     expect(screen.getByRole('button', { name: 'Orezaný GeoTIFF' })).toBeDisabled();
-    expect(screen.getByText(/GeoTIFF a Therion ZIP sú vypnuté:/)).toBeVisible();
+    expect(screen.getByText(/GeoTIFF a exporty Therionu sú vypnuté:/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Therion: samostatné JPG + TXT' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Orezaný JPG' })).toBeEnabled();
     fireEvent.change(screen.getByLabelText('Potvrdený súradnicový systém'), { target: { value: '5514' } });
     expect(screen.getByRole('button', { name: 'Therion: TH + TXT + JPG (ZIP)' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Therion: samostatné JPG + TXT' })).toBeEnabled();
     fireEvent.change(screen.getByLabelText('Počet stĺpcov'), { target: { value: '1' } });
     expect(screen.getByRole('button', { name: 'Orezaný JPG' })).toBeDisabled();
     expect(screen.getByRole('alert')).toHaveTextContent('zvoľte platný výrez');

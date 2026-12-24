@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef, useId } from 'react'
 import packageJson from '../../../package.json'
 import { fmt, getTranslation, type Language } from '@shared/i18n'
+import { isHosted } from '@shared/utils/hosted'
 
 export interface HelpModalProps {
   isOpen: boolean
@@ -45,6 +46,8 @@ export const HelpModal: React.FC<HelpModalProps> = ({
   if (!isOpen) return null
 
   const t = (key: string) => getTranslation(lang, key)
+  // The layers a hosted viewer starts with are its host's choice, whatever the file.
+  const hosted = __LV_LIBRARY__ || isHosted()
 
   return (
     <div
@@ -171,6 +174,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
         {/* Tab Navigation */}
         <div style={{
           display: 'flex',
+          flexWrap: 'wrap',
           flexShrink: 0,
           overflowX: 'auto',
           background: 'rgba(30, 41, 59, 0.4)',
@@ -394,6 +398,11 @@ export const HelpModal: React.FC<HelpModalProps> = ({
               <ul style={{ paddingLeft: '18px', fontSize: '12px', color: '#cbd5e1' }}>
                 <li>{t('help.tExportHint')}</li>
                 <li><strong>{t('help.tDmr5')}</strong>: {t('help.tDmr5Desc')}</li>
+                <li><strong>{t('help.tBackground')}</strong>: {t('help.tBackgroundDesc')}</li>
+                {!hosted && <li><strong>{t('help.tFastLox')}</strong>: {t('help.tFastLoxDesc')}</li>}
+                <li><strong>{t('help.tContoursOff')}</strong>: {t('help.tContoursOffDesc')}</li>
+                <li><strong>{t('help.tTexture')}</strong>: {t('help.tTextureDesc')}</li>
+                <li><strong>{t('help.tShading')}</strong>: {t('help.tShadingDesc')}</li>
                 <li><strong>{t('help.tExport')}</strong>: {t('help.tExportDesc')}</li>
                 <li><strong>{t('help.tBpv')}</strong>: {t('help.tBpvDesc')}</li>
                 <li><strong>{t('help.tCrs')}</strong>: {t('help.tCrsDesc')}</li>

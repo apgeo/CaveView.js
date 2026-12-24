@@ -1,6 +1,49 @@
-# 🛠️ LochViewer - Vývojárska a matematická dokumentácia (v2.5.19)
+# 🛠️ LochViewer - Vývojárska a matematická dokumentácia (v2.5.28)
+
+### Príspevky `@apgeo`: Survex `.3d`, `postMessage` embed, `BASE_URL` a lazy GSI (v2.5.28)
+- `parseSvx()` v `src/v1/parsers/caveParser.ts` implementuje byte-accurate čítanie formátov Survex v3–v8 podľa `doc/3dformat.htm` a `doc/3dformat-old.htm` (vrátane správnych veľkostí `0x1f`, LRUD záznamov `0x30–0x33`, anonymných staníc a flagov vchodov).
+- `src/shared/embed/embedMessages.ts` definuje protokol `lochviewer:*` (`ready`, `open`, `loaded`, `error`, `station`, `EMBED_PROTOCOL = 1`). Prijíma správy iba z `window.parent`/`window.opener` a odpovedá iba na pôvodný origin odosielateľa.
+- `src/shared/utils/googleIdentity.ts` dynamicky načíta `https://accounts.google.com/gsi/client` pri `openShareDialog()` (ak je nastavený `GOOGLE_CLIENT_ID`), aby klik na upload nestratil user gesture pre popup.
+- Asset URL v `App.tsx`, `ProjectSection.tsx` a `Scraps.tsx` (`cave_limestone.webp`) používajú `import.meta.env.BASE_URL`.
+
+### Opravy štítkov a UI konzistencie (v2.5.27)
+- `SurfaceDepthVisual.tsx` odstraňuje `distanceFactor={14}` zo všetkých štyroch `<Html>` elementov a lokalizuje `m n.m.`/`m ASL` aj `(kolmo)`/`(vert.)`.
+- `MeasurementPanel.tsx` formátuje odznak počtu bodov ako jeden reťazec s `whiteSpace: 'nowrap'`. `AnalysisSection.tsx` lokalizuje `Segment length`, `Up`, `Down`, `Left`, `Right`. `handleExportScreenshot` v `App.tsx` zobrazí dočasné `success` upozornenie s podmieneným vyčistením. `HelpModal.tsx` používa `flexWrap: 'wrap'` pre panel záložiek.
+
+### Plne binárny prenos stien LOX bez `cave.scraps` objektov (v2.5.26)
+- `PrebuiltScrapBuffers` navyše nesie `minZ` a `maxZ`. Po ich vytvorení `parser.worker.ts` zachová `cave.scrapCount` a nastaví `cave.scraps = []`, čím odstráni structured clone státisícov JS objektov `{x, y, z}` z workeru.
+- `buildScrapsGeo()` používa `prebuiltScrapBuffers` aj pre vetvu `smooth && !isHuge` (`mergeVertices` + Taubin smoothing + angle-weighted normals vytvárajú nové buffery bez mutácie pôvodných `TypedArray`).
+- `speleoAnalysis.ts` obsahuje `raycastPrebuiltScraps()`, ktorý prevádza Three.js súradnice `(px, py, pz)` naspäť do survey súradníc `(px, -pz, py)` a testuje trojuholníky priamo nad `positions`/`indices`.
+- `legendCave` v `App.tsx` číta `minZ`/`maxZ` v `O(1)`. Podmienky `isLargeModel` a `<Scraps>` v `CaveViewer3D` a `CaveViewerNextGen` kontrolujú `scrapCount` a `prebuiltScrapBuffers.vertexCount`.
+
+### Optimalizácia plynulosti, zero-copy Worker geometria a `cameraStore` (v2.5.25)
+- `src/shared/utils/scrapGeometryBuilder.ts` bez závislosti na Three.js zostavuje `PrebuiltScrapBuffers` (`positions`, `uvs`, `relHeights`, `colors`, `normals`, `indices`) v `parser.worker.ts` a prenáša ich cez `Transferable` do hlavného vlákna. Výpočet vertex normál (`(C - B) × (A - B)` akumulácia + normalizácia) je zhodný s `THREE.BufferGeometry.computeVertexNormals()`.
+- `buildScrapsGeo()` pre `!smooth` modely s `prebuiltScrapBuffers` vytvára `BufferGeometry` priamo z prenesených `TypedArray` bufferov. `Scraps.tsx` v `useEffect([scrapGeo])` stráži `computeBoundsTree()` podmienkou `vertexCount <= 1_000_000`; pre väčšie modely sa BVH počíta až na vyžiadanie v `ClippingEdges`.
+- `src/shared/utils/cameraStore.ts` implementuje externý pub/sub (`useSyncExternalStore`) pre `ViewerCameraSnapshot` a stabilné referencie `ContourLevels` (`getContourLevelsForDist`). `CaveViewer3D` a `CaveViewerNextGen` publikujú stav priamo do store; `App` a `CaveViewer3D` sa počas otáčania kamery nere-renderujú.
+- `loadFromUrl` používa `resp.body.getReader()` s throttled aktualizáciou `progress` (10 → 60 %) pri dostupnom `content-length`.
+- Oba renderery používajú `preserveDrawingBuffer: false` a vykreslia scénu ešte raz tesne pred `toDataURL()`. `bg-canvas` sa mimo `welcome`/`error` odpojí z DOM, textúra `cave_limestone.webp` znižuje payload z 1.2 MB na 334 KB a `index.html` obmedzuje váhy Google Fonts a načítava `Material Symbols` asynchrónne.
+
+### Rýchle načítanie terénu LOX a životný cyklus GPU (v2.5.24)
+- `writeElevColor(t, out, offset)` v `src/shared/utils/colorUtils.ts` zapisuje RGB priamo do `Float32Array` bez alokácie `THREE.Color`.
+- `buildTerrainTileData()` vracia typované `Uint16Array`/`Uint32Array` indexy a `buildTerrainGeo()` štandardne preskakuje eager `computeBoundsTree()` (`ClippingEdges` ho počíta lenivo len pri aktívnych hranách rezu).
+- `TerrainMesh` postupne zvyšuje `fullDetailTileCount` po 2 dlaždiciach na `requestAnimationFrame` s pauzou počas `isMoving`; `key` dlaždicových komponentov nezávisí od `imgSize`.
+- `Scraps` chráni `useEffect([scrapGeo])` podmienkou `!(scrapGeo as any).boundsTree` a `ClippingEdges` uvoľňuje `lineGeo`.
+- `PointCloud` používa jeden stabilný indexový buffer (`applyPointCloudLod`) s `DynamicDrawUsage` pre všetky LOD úrovne. `SceneBackground` uvoľňuje gradientovú textúru až po odpojení zo `scene.background`.
+- `processCaveData(..., fileExt)` nastavuje pre `.lox` minimálne predvolené vrstvy a prepínač textúry v `SurfaceSection` pri vypnutí prepne `showSurfaceMesh: true`.
+
+Nastavenie pozadia v `ViewSection` používa spoločné `ViewerOptions`: `colorBackground` je plná alebo horná farba, voliteľná `colorBackground2` je dolná. Bez druhej farby oba renderery použijú plnú farbu scény; s ňou použijú zvislú textúru sRGB a pri výmene ju uvoľnia.
 
 *Kompletná technická špecifikácia, matematický aparát, architektúra a flow diagramy pre vývojárov.*
+
+### Panel textúry a protokol exportu (v2.5.21)
+
+Počiatočné `ViewerOptions.showContours` je `false`; prepínač v paneli povrchu ho môže zapnúť.
+
+Ovládanie a diagnostika textúry nemenia kalibráciu ani načítavanie dlaždíc. Formát workera `therion-pair` používa rovnakú štvorcovú mriežku, kontrolu CRS a úplnosti výšok ako ZIP. Úspech vracia `{ files: [{ name, blob }, ...], width, height, resampled }`. Panel vlastní a uvoľňuje URL všetkých výsledkov a pri dvojici ponecháva dva samostatné používateľské odkazy.
+
+### Štýly reliéfu LOX/GeoTIFF/DMR
+
+Vzhľad tieňovaného modelu je vizualizácia `CaveSurface.dtm` vo v1 bez ohľadu na zdroj mriežky, nie úprava geometrie. Výpočet sklonu používa gradient v metrických súradniciach po zohľadnení afinnej kalibrácie rastra. Uhol je `atan(hypot(dz/dx, dz/dy))`; škála sivej je od bielej pri 0° po tmavosivú pri 55°. Maska NoData odlišuje chýbajúce výšky od platnej nuly. Worker vytvára obrazové dáta mimo hlavného vlákna a vykresľovanie používa existujúcu sieť povrchu. V režime Pôvodný 3D sa worker nepoužíva. Vrstevnice, ortofoto a exportné dáta sa nemenia.
 
 ### Opravy auditu: dialógy a hranice chunkov (v2.5.19)
 

@@ -8,8 +8,11 @@ import { Dmr5DownloadPanel } from './Dmr5DownloadPanel';
 import { isHosted } from '@shared/utils/hosted';
 import { tellReader } from '@shared/utils/pageDialogs';
 import { TerrainExportPanel } from './TerrainExportPanel';
+import { TERRAIN_SHADING_MODES } from '@shared/utils/terrainShading';
 
-export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings, 't' | 'cave' | 'lang' | 'opts' | 'setOpts' | 'toggleOpt' | 'contourLevels' | 'trackObjectUrl' | 'clearSurfaceTextureUrl' | 'textureDownloadInfo' | 'handleClearTileCache' | 'textureFileInputRef' | 'shiftTexture' | 'calibFileInputRef' | 'handleCalibFile' | 'handleTextureFile' | 'shiftCave' | 'tiffFileInputRef' | 'handleTiffFile' | 'tfwFileInputRef' | 'handleDownloadDmr5' | 'isDmrDownloading' | 'lastDownloadedDmr' | 'handleSaveDmrFiles' | 'fullControls' | 'downloadableTexture'> }) {
+export type SurfaceSectionBindings = Pick<NavigationBindings, 't' | 'cave' | 'lang' | 'opts' | 'setOpts' | 'toggleOpt' | 'contourLevels' | 'trackObjectUrl' | 'clearSurfaceTextureUrl' | 'textureDownloadInfo' | 'handleClearTileCache' | 'textureFileInputRef' | 'shiftTexture' | 'calibFileInputRef' | 'handleCalibFile' | 'handleTextureFile' | 'shiftCave' | 'tiffFileInputRef' | 'handleTiffFile' | 'tfwFileInputRef' | 'handleDownloadDmr5' | 'isDmrDownloading' | 'lastDownloadedDmr' | 'handleSaveDmrFiles' | 'fullControls' | 'downloadableTexture'>
+
+export function SurfaceSection({ bindings }: { bindings: SurfaceSectionBindings }) {
   // A hosted viewer requests nothing from map services: no downloaded textures, terrain or Mapbox.
   const hosted = __LV_LIBRARY__ || isHosted()
   const { t, cave, lang, opts, setOpts, toggleOpt, contourLevels, trackObjectUrl, clearSurfaceTextureUrl, textureDownloadInfo, handleClearTileCache, textureFileInputRef, shiftTexture, calibFileInputRef, handleCalibFile, handleTextureFile, shiftCave, tiffFileInputRef, handleTiffFile, tfwFileInputRef, handleDownloadDmr5, isDmrDownloading, lastDownloadedDmr, handleSaveDmrFiles, fullControls } = bindings
@@ -43,6 +46,24 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                               }))} role="switch"
                               aria-checked={opts.showSurfaceMesh} aria-label={t('terrain.shaded')} />
                           </div>
+                          {cave.surfaces.length > 0 && (
+                            <div className="toggle-row">
+                              <label htmlFor="terrain-shading-select">{t('terrain.shading')}</label>
+                              <select id="terrain-shading-select" className="cad-select" style={{ maxWidth: '175px' }}
+                                value={opts.terrainShading}
+                                onChange={e => setOpts(p => ({
+                                  ...p,
+                                  terrainShading: e.target.value as ViewerOptions['terrainShading'],
+                                  showSurfaceMesh: true,
+                                  showSurfaceNetwork: false,
+                                  showSurfaceTexture: false,
+                                }))}>
+                                {TERRAIN_SHADING_MODES.map(mode => (
+                                  <option key={mode} value={mode}>{t(`terrain.shadingModes.${mode}`)}</option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
 <div className="toggle-row">
                             <label className="toggle-label">
                               <div className="dot" style={{ backgroundColor: opts.colorTerrainWire, border: '1px solid #4a7c3f' }} />
@@ -101,58 +122,24 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                                 aria-checked={opts.showContours} aria-label={t('terrain.contours')} />
                             </div>
                           </div>
-<div className="toggle-row" style={{ borderBottom: opts.showSurfaceTexture ? 'none' : '1px solid var(--cv-border)' }}>
+<div className="toggle-row">
                             <label className="toggle-label">
                               <div className="dot" style={{ backgroundColor: '#8fbc8f', border: '1px solid #4a7c3f' }} />
                               {t('terrain.texture')}
                             </label>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              {chooseFiles && <button
-                                onClick={() => {
-                                  const inp = document.createElement('input');
-                                  inp.type = 'file';
-                                  inp.accept = 'image/jpeg,image/png';
-                                  inp.onchange = () => {
-                                    const file = inp.files?.[0];
-                                    if (file) {
-                                      const url = trackObjectUrl(URL.createObjectURL(file));
-                                      setOpts(p => {
-                                        clearSurfaceTextureUrl(p.surfaceTextureUrl)
-                                        return {
-                                          ...p,
-                                          surfaceTextureUrl: url,
-                                          showSurfaceTexture: true,
-                                          showSurfaceMesh: false,
-                                          showSurfaceNetwork: false
-                                        }
-                                      });
-                                    }
-                                  };
-                                  inp.click();
-                                }}
-                                className="btn-mini"
-                              >
-                                {t('surfacePanel.upload')}
-                              </button>}
-                              {opts.surfaceTextureUrl && (
-                                <button
-                                  onClick={() => setOpts(p => {
-                                    clearSurfaceTextureUrl(p.surfaceTextureUrl)
-                                    return { ...p, surfaceTextureUrl: null }
-                                  })}
-                                  style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer', fontSize: '10px', padding: '0 4px' }}
-                                >✕</button>
-                              )}
-                              <button type="button" className={`switch${opts.showSurfaceTexture ? ' on' : ''}`}
-                                onClick={() => setOpts(p => ({
+                            <button type="button" className={`switch${opts.showSurfaceTexture ? ' on' : ''}`}
+                              onClick={() => setOpts(p => {
+                                const next = !p.showSurfaceTexture;
+                                return {
                                   ...p,
-                                  showSurfaceMesh: false,
+                                  showSurfaceMesh: !next,
                                   showSurfaceNetwork: false,
-                                  showSurfaceTexture: !p.showSurfaceTexture
-                                }))} role="switch"
-                                aria-checked={opts.showSurfaceTexture} aria-label={t('terrain.texture')} />
-                            </div>
-                          </div></> : null}>
+                                  showSurfaceTexture: next,
+                                };
+                              })} role="switch"
+                              aria-checked={opts.showSurfaceTexture} aria-label={t('terrain.texture')} />
+                          </div>
+                          {opts.showSurfaceTexture && <TexturePanel bindings={bindings} />}</> : null}>
 {opts.showSurfaceMesh && <div className="toggle-row"><span>{t('terrain.shaded')}</span><ColorPicker t={t} value={opts.surfaceColor} onChange={(c) => setOpts(p => ({ ...p, surfaceColor: c }))} /></div>}
 
 {opts.showSurfaceMeshWire && <div className="toggle-row"><span>{t('terrain.wire')}</span><ColorPicker t={t} value={opts.colorTerrainWire} onChange={(c) => setOpts(p => ({ ...p, colorTerrainWire: c }))} /></div>}
@@ -191,133 +178,6 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
                             </div>
                           )}
 
-                          {opts.showSurfaceTexture && (
-                            <div className="cad-subcard" style={{ marginTop: '6px' }}>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '10px' }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                  <div className="cad-control-label">
-                                    <span className="material-symbols-outlined" style={{ fontSize: '14px', color: 'var(--cv-primary)' }} aria-hidden="true">map</span>
-                                    <span>{t('surfacePanel.textureSource')}</span>
-                                  </div>
-                                  <select
-                                    value={opts.surfaceTextureSource}
-                                    onChange={(e) => setOpts(p => ({ ...p, surfaceTextureSource: e.target.value as ViewerOptions['surfaceTextureSource'] }))}
-                                    className="cad-select"
-                                    style={{ maxWidth: '175px' }}
-                                  >
-                                    <option value="custom">{t('surfacePanel.customFile')}</option>
-                                    {!hosted && <>
-                                    <option value="wms-orto">{t('surfacePanel.srcZbgisOrtho')}</option>
-                                    <option value="wms-orto-freemap">{t('surfacePanel.srcFreemapOrtho')}</option>
-                                    <option value="wms-shadow">{t('surfacePanel.srcZbgisShade')}</option>
-                                    <option value="wms-geology">{t('surfacePanel.srcGeology')}</option>
-                                    </>}
-                                    <option value="none">{t('surfacePanel.sourceOff')}</option>
-                                  </select>
-                                </div>
-
-                                <div className="cad-control-row">
-                                  <span>{t('surfacePanel.textureOpacity')}</span>
-                                  <span className="cad-control-value">{Math.round(opts.surfaceTextureOpacity * 100)}%</span>
-                                </div>
-                                <input
-                                  type="range" min="0" max="1" step="0.05"
-                                  value={opts.surfaceTextureOpacity}
-                                  onChange={(e) => setOpts(p => ({ ...p, surfaceTextureOpacity: parseFloat(e.target.value) }))}
-                                  className="cad-slider w-full"
-                                />
-
-                                {isRemoteTextureSource(opts.surfaceTextureSource) && (
-                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                    <span style={{ fontSize: '10px', color: 'var(--cv-text-muted)' }}>{t('surfacePanel.resolution')}</span>
-                                    <select
-                                      value={opts.surfaceWmsResolution}
-                                      onChange={(e) => setOpts(p => ({ ...p, surfaceWmsResolution: parseInt(e.target.value) }))}
-                                      className="cad-select"
-                                    >
-                                      <option value="512">{t('surfacePanel.autoLow')}</option>
-                                      <option value="1024">{t('surfacePanel.autoMedium')}</option>
-                                      <option value="2048">{t('surfacePanel.autoHigh')}</option>
-                                      <option value="4096">{t('surfacePanel.autoMax')}</option>
-                                    </select>
-                                  </div>
-                                )}
-
-                                {isRemoteTextureSource(opts.surfaceTextureSource) && (
-                                  <TextureDownloadInspectorPanel
-                                    info={textureDownloadInfo}
-                                    lang={lang}
-                                    onClearCache={handleClearTileCache}
-                                  />
-                                )}
-
-                                {opts.surfaceTextureSource === 'custom' && (
-                                  <div style={{ display: 'flex', gap: '4px' }}>
-                                    {chooseFiles && <button
-                                      onClick={() => textureFileInputRef.current?.click()}
-                                      className="btn-mini"
-                                      style={{ flex: 1 }}
-                                    >
-                                      <span className="material-symbols-outlined" style={{ fontSize: '12px' }} aria-hidden="true">upload</span>
-                                      <span>{t('surfacePanel.uploadImage')}</span>
-                                    </button>}
-                                    {opts.surfaceTextureUrl && (
-                                      <button
-                                        onClick={() => setOpts(p => {
-                                          clearSurfaceTextureUrl(p.surfaceTextureUrl)
-                                          return { ...p, surfaceTextureUrl: null }
-                                        })}
-                                        className="btn-mini" style={{ color: '#f87171' }}
-                                      >✕</button>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-
-                              <div style={{ paddingTop: '8px', borderTop: '1px solid var(--cv-border)' }}>
-                                <div className="cad-control-label" style={{ marginBottom: '6px' }}>
-                                  <span className="material-symbols-outlined" style={{ fontSize: '14px', color: 'var(--cv-primary)' }} aria-hidden="true">tune</span>
-                                  <span>{t('surfacePanel.textureCalibration')}</span>
-                                </div>
-
-                                <div style={{ display: 'flex', gap: '4px', marginBottom: '8px', alignItems: 'center' }}>
-                                  <button onClick={() => shiftTexture(-0.5, 0)} className="btn-mini" title={t('surfacePanel.left')}>←</button>
-                                  <div style={{ flex: 1, textAlign: 'center', fontSize: '10.5px', color: 'var(--cv-primary)', fontFamily: 'var(--cv-font-mono)', fontWeight: 700 }}>
-                                    {opts.surfaceTextureOffset.x > 0 ? '+' : ''}{opts.surfaceTextureOffset.x.toFixed(1)} / {opts.surfaceTextureOffset.y > 0 ? '+' : ''}{opts.surfaceTextureOffset.y.toFixed(1)}m
-                                  </div>
-                                  <button onClick={() => shiftTexture(0.5, 0)} className="btn-mini" title={t('surfacePanel.right')}>→</button>
-                                  <button onClick={() => shiftTexture(0, 0.5)} className="btn-mini" title={t('surfacePanel.up')}>↑</button>
-                                  <button onClick={() => shiftTexture(0, -0.5)} className="btn-mini" title={t('surfacePanel.down')}>↓</button>
-                                </div>
-
-                                <button
-                                  onClick={() => setOpts(p => ({ ...p, surfaceTextureOffset: { x: 0, y: 0 } }))}
-                                  className="btn-mini"
-                                  style={{ width: '100%', marginBottom: '8px' }}
-                                >
-                                  {t('surfacePanel.resetTextureOffset')}
-                                </button>
-
-                                {chooseFiles && <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                  <span style={{ fontSize: '10px', color: 'var(--cv-text-muted)' }}>{t('surfacePanel.calibTxt')}</span>
-                                  <button onClick={() => calibFileInputRef.current?.click()} className="btn-mini" style={{ color: '#fbbf24', borderColor: 'rgba(251,191,36,0.3)' }}>
-                                    {t('surfacePanel.load')}
-                                  </button>
-                                </div>}
-                                {opts.surfaceTextureCalibration && (
-                                  <div style={{ fontSize: '9px', color: '#10b981', marginTop: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                    <span className="material-symbols-outlined" style={{ fontSize: '12px' }} aria-hidden="true">check_circle</span>
-                                    {t('surfacePanel.calibrationActive')}
-                                    <button onClick={() => setOpts(p => ({ ...p, surfaceTextureCalibration: null }))} style={{ marginLeft: 'auto', background: 'none', border: 'none', color: '#f87171', padding: 0, cursor: 'pointer' }}>✕</button>
-                                  </div>
-                                )}
-                                {chooseFiles && <>
-                                <input type="file" ref={calibFileInputRef} onChange={handleCalibFile} accept=".txt" style={{ display: 'none' }} aria-label={t('surfacePanel.calibrationFile')} />
-                                <input type="file" ref={textureFileInputRef} onChange={handleTextureFile} accept="image/*" style={{ display: 'none' }} aria-label={t('surfacePanel.surfaceTexture')} />
-                                </>}
-                              </div>
-                            </div>
-                          )}
                         </>
                       ) : !hosted && (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -516,4 +376,109 @@ export function SurfaceSection({ bindings }: { bindings: Pick<NavigationBindings
         </SidebarAccordion>
       )}
   </>
+}
+
+const ONLINE_TEXTURE_SOURCES: { value: ViewerOptions['surfaceTextureSource']; label: string }[] = [
+  { value: 'wms-orto', label: 'surfacePanel.srcZbgisOrtho' },
+  { value: 'wms-orto-freemap', label: 'surfacePanel.srcFreemapOrtho' },
+  { value: 'wms-shadow', label: 'surfacePanel.srcZbgisShade' },
+  { value: 'wms-geology', label: 'surfacePanel.srcGeology' },
+]
+
+function TexturePanel({ bindings }: { bindings: SurfaceSectionBindings }) {
+  const { t, cave, lang, opts, setOpts, clearSurfaceTextureUrl, textureDownloadInfo, handleClearTileCache, textureFileInputRef, calibFileInputRef, handleCalibFile, handleTextureFile, shiftTexture, fullControls } = bindings
+  // A hosted viewer requests nothing from map services, so it lists none.
+  const hosted = __LV_LIBRARY__ || isHosted()
+  // A host whose page hands a file chooser to no one leaves out every control that opens one.
+  const chooseFiles = fullControls.surfaceImage
+  const remote = isRemoteTextureSource(opts.surfaceTextureSource)
+  const isCustom = opts.surfaceTextureSource === 'custom'
+  const hasLocalImage = !!opts.surfaceTextureUrl
+  const hasEmbedded = !!cave?.surfaces?.some(sf => !!sf.bitmapUrl)
+  const localLoaded = isCustom && hasLocalImage
+  const canReturnToLocal = !isCustom && (hasLocalImage || hasEmbedded)
+  const calibActive = isCustom && !!opts.surfaceTextureCalibration
+  const useCustom = () => setOpts(p => ({ ...p, surfaceTextureSource: 'custom' }))
+
+  return <div className="texture-panel">
+    {!hosted && <label className="texture-row texture-online">
+      <span className="texture-label">{t('surfacePanel.onlineSource')}</span>
+      <select
+        value={remote ? opts.surfaceTextureSource : ''}
+        onChange={e => { const source = e.target.value as ViewerOptions['surfaceTextureSource'] | ''; if (source) setOpts(p => ({ ...p, surfaceTextureSource: source })) }}
+        className="cad-select texture-online-select"
+      >
+        {!remote && <option value="">{t('surfacePanel.chooseOnline')}</option>}
+        {ONLINE_TEXTURE_SOURCES.map(o => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
+      </select>
+    </label>}
+
+    {remote && <label className="texture-row">
+      <span className="texture-label">{t('surfacePanel.resolution')}</span>
+      <select value={opts.surfaceWmsResolution} onChange={e => { const resolution = parseInt(e.target.value); setOpts(p => ({ ...p, surfaceWmsResolution: resolution })) }} className="cad-select">
+        <option value="512">{t('surfacePanel.autoLow')}</option>
+        <option value="1024">{t('surfacePanel.autoMedium')}</option>
+        <option value="2048">{t('surfacePanel.autoHigh')}</option>
+        <option value="4096">{t('surfacePanel.autoMax')}</option>
+      </select>
+    </label>}
+
+    {canReturnToLocal && !hasLocalImage && <div className="texture-row">
+      <span className="texture-label">{t('surfacePanel.embeddedTexture')}</span>
+      <span className="texture-actions">
+        <button type="button" className="btn-mini" onClick={useCustom}>{t('surfacePanel.useEmbedded')}</button>
+      </span>
+    </div>}
+
+    {remote && <TextureDownloadInspectorPanel info={textureDownloadInfo} lang={lang} onClearCache={handleClearTileCache} />}
+
+    {(chooseFiles || hasLocalImage) && <div className="texture-row">
+      <span className="texture-label">{t('surfacePanel.localImage')}</span>
+      <span className="texture-actions">
+        {localLoaded && <span className="texture-state" role="status">{t('surfacePanel.loaded')}</span>}
+        {!isCustom && hasLocalImage && <button type="button" className="btn-mini" onClick={useCustom}>{t('surfacePanel.useImage')}</button>}
+        {chooseFiles && <button type="button" className="btn-mini" onClick={() => textureFileInputRef.current?.click()}>
+          {t('surfacePanel.chooseImage')}
+        </button>}
+        {localLoaded && <button type="button" className="btn-mini texture-clear" aria-label={t('surfacePanel.removeImage')}
+          onClick={() => setOpts(p => { clearSurfaceTextureUrl(p.surfaceTextureUrl); return { ...p, surfaceTextureUrl: null } })}>✕</button>}
+      </span>
+    </div>}
+
+    {(chooseFiles || opts.surfaceTextureCalibration) && <div className="texture-row">
+      <span className="texture-label">{t('surfacePanel.calibration')}</span>
+      <span className="texture-actions">
+        {calibActive && <span className="texture-state" role="status">{t('surfacePanel.calibrationOn')}</span>}
+        {!calibActive && opts.surfaceTextureCalibration && <span className="texture-state" role="status">{t('surfacePanel.calibrationSaved')}</span>}
+        {chooseFiles && <button type="button" className="btn-mini" onClick={() => calibFileInputRef.current?.click()}>
+          {t('surfacePanel.chooseTxt')}
+        </button>}
+        {opts.surfaceTextureCalibration && <button type="button" className="btn-mini texture-clear" aria-label={t('surfacePanel.clearCalibration')}
+          onClick={() => setOpts(p => ({ ...p, surfaceTextureCalibration: null }))}>✕</button>}
+      </span>
+    </div>}
+
+    <div className="texture-row">
+      <span className="texture-label">{t('surfacePanel.textureOffset')}</span>
+      <span className="texture-actions">
+        <button type="button" onClick={() => shiftTexture(-0.5, 0)} className="btn-mini" aria-label={t('surfacePanel.left')}>←</button>
+        <span className="texture-offset">{opts.surfaceTextureOffset.x > 0 ? '+' : ''}{opts.surfaceTextureOffset.x.toFixed(1)} / {opts.surfaceTextureOffset.y > 0 ? '+' : ''}{opts.surfaceTextureOffset.y.toFixed(1)}m</span>
+        <button type="button" onClick={() => shiftTexture(0.5, 0)} className="btn-mini" aria-label={t('surfacePanel.right')}>→</button>
+        <button type="button" onClick={() => shiftTexture(0, 0.5)} className="btn-mini" aria-label={t('surfacePanel.up')}>↑</button>
+        <button type="button" onClick={() => shiftTexture(0, -0.5)} className="btn-mini" aria-label={t('surfacePanel.down')}>↓</button>
+        <button type="button" onClick={() => setOpts(p => ({ ...p, surfaceTextureOffset: { x: 0, y: 0 } }))} className="btn-mini" aria-label={t('surfacePanel.resetTextureOffset')}>⟲</button>
+      </span>
+    </div>
+
+    <label className="texture-row">
+      <span className="texture-label">{t('surfacePanel.textureOpacity')} <span className="cad-control-value">{Math.round(opts.surfaceTextureOpacity * 100)}%</span></span>
+      <input type="range" min="0" max="1" step="0.05" value={opts.surfaceTextureOpacity}
+        onChange={e => { const opacity = parseFloat(e.target.value); setOpts(p => ({ ...p, surfaceTextureOpacity: opacity })) }} className="cad-slider" />
+    </label>
+
+    {chooseFiles && <>
+      <input type="file" ref={calibFileInputRef} onChange={handleCalibFile} accept=".txt" hidden aria-label={t('surfacePanel.calibrationFile')} />
+      <input type="file" ref={textureFileInputRef} onChange={handleTextureFile} accept="image/jpeg,image/png" hidden aria-label={t('surfacePanel.surfaceTexture')} />
+    </>}
+  </div>
 }

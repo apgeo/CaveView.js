@@ -1,5 +1,6 @@
 import { parseLox, parsePly, parseSvx, parsePlt } from './caveParser';
 import { parseStl } from './stlParser';
+import { buildPrebuiltScrapBuffers } from '@shared/utils/scrapGeometryBuilder';
 
 self.onmessage = async (e: MessageEvent) => {
   const { buffer, ext } = e.data;
@@ -36,8 +37,28 @@ self.onmessage = async (e: MessageEvent) => {
     // Filtrovanie podľa klasifikácie robí OrganicShell v CaveViewer3D.tsx.
 
     // Vrátime výsledok hlavnému vláknu
-    // Ak je to veľký point cloud, môžeme preniesť typed arrays (transferables) pre výkon
+    // Predpripravíme geometriu pre scraps mimo hlavného vlákna (zero-copy Transferables)
     const transferables: Transferable[] = [];
+    if (cave.scraps?.length > 0) {
+      const prebuilt = buildPrebuiltScrapBuffers(cave.scraps);
+      if (prebuilt) {
+        cave.prebuiltScrapBuffers = prebuilt;
+        cave.scrapCount = cave.scrapCount || cave.scraps.length;
+        // Avoid structured-cloning huge raw {x,y,z} scrap objects back to the main thread.
+        cave.scraps = [];
+        transferables.push(
+          prebuilt.positions.buffer,
+          prebuilt.uvs.buffer,
+          prebuilt.relHeights.buffer,
+          prebuilt.colors.buffer,
+          prebuilt.normals.buffer,
+          prebuilt.indices.buffer,
+          prebuilt.scrapEnds.buffer,
+          prebuilt.scrapSurveys.buffer,
+        );
+      }
+    }
+    // Ak je to veľký point cloud, môžeme preniesť typed arrays (transferables) pre výkon
     if (cave.points?.buffer) transferables.push(cave.points.buffer);
     if (cave.pointColors?.buffer) transferables.push(cave.pointColors.buffer);
     if (cave.pointNormals?.buffer) transferables.push(cave.pointNormals.buffer);

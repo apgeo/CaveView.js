@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, FileArchive, Image, Map } from 'lucide-react';
 import type { CaveSurface, ViewerOptions } from '@shared/types';
-import type { DownloadedSurfaceTexture, TerrainCrop, TerrainExportFormat, TerrainExportRequest } from '@shared/utils/terrainExport';
+import type { DownloadedSurfaceTexture, TerrainCrop, TerrainExportFormat, TerrainExportRequest, TerrainExportResult } from '@shared/utils/terrainExport';
 
 interface Props {
   /** The interface's catalogue; the panel's texts are under `terrainExport.`. */
@@ -21,18 +21,18 @@ export function TerrainExportPanel({ t: translate, surfaces, opts, downloadableT
   const [image, setImage] = useState<'shade' | 'texture'>('shade');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
-  const [result, setResult] = useState<{ url: string; name: string } | null>(null);
+  const [result, setResult] = useState<{ url: string; name: string }[]>([]);
   const worker = useRef<Worker | null>(null);
   const generation = useRef(0);
   useEffect(() => {
     generation.current++;
     worker.current?.terminate();
     worker.current = null;
-    setBusy(false); setStatus(''); setResult(null);
+    setBusy(false); setStatus(''); setResult([]);
     setCrop(fullCrop()); setEpsg(surface?.epsg?.toString() ?? '');
     return () => { generation.current++; worker.current?.terminate(); };
   }, [surface]);
-  useEffect(() => () => { if (result) URL.revokeObjectURL(result.url); }, [result]);
+  useEffect(() => () => { for (const file of result) URL.revokeObjectURL(file.url); }, [result]);
 
   if (!surface) return null;
   const valid = [crop.x, crop.y, crop.width, crop.height].every(Number.isInteger)
@@ -53,7 +53,7 @@ export function TerrainExportPanel({ t: translate, surfaces, opts, downloadableT
   };
   const download = async (format: TerrainExportFormat) => {
     if (!valid || busy || ((format !== 'jpg' || needsTextureCrs) && !epsg)) return;
-    setBusy(true); setStatus(''); setResult(null);
+    setBusy(true); setStatus(''); setResult([]);
     const serial = ++generation.current;
     try {
       const request: TerrainExportRequest = {
@@ -74,15 +74,16 @@ export function TerrainExportPanel({ t: translate, surfaces, opts, downloadableT
       if (generation.current !== serial) return;
       const job = new Worker(new URL('../../workers/terrainExport.worker.ts', import.meta.url), { type: 'module' });
       worker.current = job;
-      job.onmessage = (event: MessageEvent<{ error?: string; blob: Blob; name: string; width: number; height: number }>) => {
+      job.onmessage = (event: MessageEvent<TerrainExportResult>) => {
         if (generation.current !== serial) return;
         job.terminate(); worker.current = null; setBusy(false);
-        if (event.data.error) { setStatus(`${tr('error')}: ${event.data.error}`); return; }
-        const url = URL.createObjectURL(event.data.blob);
-        setResult({ url, name: event.data.name });
+        if ('error' in event.data) { setStatus(`${tr('error')}: ${event.data.error}`); return; }
+        const files = event.data.files.map(({ blob, name }) => ({ url: URL.createObjectURL(blob), name }));
+        setResult(files);
         setStatus(`${tr('done')}: ${event.data.width} × ${event.data.height}`);
+        if (files.length !== 1) return;
         const link = document.createElement('a');
-        link.href = url; link.download = event.data.name;
+        link.href = files[0].url; link.download = files[0].name;
         document.body.appendChild(link); link.click(); link.remove();
       };
       job.onerror = event => {
@@ -132,19 +133,19 @@ export function TerrainExportPanel({ t: translate, surfaces, opts, downloadableT
     {!valid && <p role="alert">{tr('invalidCrop')}</p>}
     {!epsg && <p role="note">{tr('missingCrs')}</p>}
     {image === 'texture' && !textureUrl && <p role="alert">{tr('missingTexture')}</p>}
-    {(['tiff', 'jpg', 'therion'] as const).map(format => {
-      const Icon = format === 'tiff' ? Map : format === 'jpg' ? Image : FileArchive;
-      return <button key={format} type="button" className={`btn-back terrain-export-action terrain-export-${format}`}
+    {(['tiff', 'jpg', 'therion', 'therion-pair'] as const).map(format => {
+      const Icon = format === 'tiff' ? Map : format === 'therion' ? FileArchive : Image;
+      return <button key={format} type="button" className={`btn-back terrain-export-action terrain-export-${format === 'therion-pair' ? 'therion' : format}`}
         disabled={!valid || ((format !== 'jpg' || needsTextureCrs) && !epsg) || (format !== 'tiff' && image === 'texture' && !textureUrl)}
-        onClick={() => void download(format)}><Icon size={17} aria-hidden="true" /><span>{tr(format)}</span></button>;
+        onClick={() => void download(format)}><Icon size={17} aria-hidden="true" /><span>{tr(format === 'therion-pair' ? 'therionPair' : format)}</span></button>;
     })}
     <p role="status" aria-live="polite">{busy ? tr('busy') : status}</p>
     </fieldset>
-    {result && <div className="terrain-export-result">
-      <a className="btn-back terrain-export-action terrain-export-ready" href={result.url} download={result.name}>
-        <Download size={17} aria-hidden="true" /><span>{tr('save')}: {result.name}</span>
-      </a>
-      <p>{tr('saveHint')}</p>
+    {result.length > 0 && <div className="terrain-export-result">
+      {result.map(file => <a key={file.name} className="btn-back terrain-export-action terrain-export-ready" href={file.url} download={file.name}>
+        <Download size={17} aria-hidden="true" /><span>{tr('save')}: {file.name}</span>
+      </a>)}
+      {result.length === 1 && <p>{tr('saveHint')}</p>}
     </div>}
     {busy && <button type="button" className="btn-back" onClick={cancel}>{tr('cancel')}</button>}
   </details>;

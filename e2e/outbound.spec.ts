@@ -352,17 +352,15 @@ for (const query of [`model=${SURFACE_MODEL}&terrain=texture`, `model=${SURFACE_
     const watch = await watchOutbound(context, baseURL!)
     await openModel(page, query)
 
-    const sourceSelect = page.locator('select').filter({ has: page.locator('option[value="custom"]', { hasText: 'Custom File' }) })
+    const texture = page.locator('.texture-panel')
     // The slim bar of an embedded viewer lies over the top of the category column, so the section
     // is reached from the keyboard; the source sits in the terrain panel's folded details.
     await page.getByRole('navigation', { name: 'Control categories' }).getByRole('button', { name: 'Surface & Terrain' }).press('Enter')
     await page.getByRole('button', { name: 'Terrain (Surface) Details' }).click()
-    await expect(sourceSelect.first(), 'the texture source is offered').toBeVisible()
-    const offered = await sourceSelect.first().evaluate(el => Array.from((el as HTMLSelectElement).options).map(o => o.value))
-    for (const value of offered) {
-      await sourceSelect.first().selectOption(value)
-      await page.waitForTimeout(1500)
-    }
+    await expect(texture, 'the texture controls are offered').toBeVisible()
+    // A list in the texture panel is one of map services or of their resolutions; there is none here.
+    const offered = await texture.locator('select option').evaluateAll(options => options.map(o => (o as HTMLOptionElement).value))
+    for (const reset of await texture.getByRole('button', { name: /offset|Left|Right|Up|Down/ }).all()) await reset.click()
     const terrainDownload = page.getByRole('button', { name: /Download & View Terrain/ })
     if (await terrainDownload.count()) await terrainDownload.first().click()
 
@@ -381,7 +379,7 @@ for (const query of [`model=${SURFACE_MODEL}&terrain=texture`, `model=${SURFACE_
     await page.waitForTimeout(DOWNLOAD_SETTLES_MS)
     fs.writeFileSync(test.info().outputPath('offered.txt'), `texture sources: ${offered.join(', ')}\n`)
     expect.soft(await watch.sweep(page), 'requests that left the origin').toEqual([])
-    expect.soft(offered, 'texture sources offered').toEqual(['custom', 'none'])
+    expect.soft(offered, 'texture sources offered').toEqual([])
   })
 }
 

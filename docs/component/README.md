@@ -8,7 +8,7 @@ shown, and hands it a model's bytes. The library build makes no request outside 
 and keeps nothing in the browser's storage, so a page that shows a cave model does not tell anyone else
 which cave it is showing or where it lies. The standalone application keeps working as before.
 
-Releases are named `v2.5.19-slx.N`: 2.5.19 is the upstream version the fork is based on, `N` counts the
+Releases are named `v2.5.28-slx.N`: 2.5.28 is the upstream version the fork is based on, `N` counts the
 fork's own releases (`slx.4` to `slx.11` were based on 2.5.15).
 
 ## Quick start

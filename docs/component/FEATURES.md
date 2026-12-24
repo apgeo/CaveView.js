@@ -222,7 +222,10 @@ changes reach it too:
 - a Romanian catalogue, and texts once written inline moved into the catalogues;
 - a click on a station opens its card with "All stations" off, as CaveView.js does;
 - upstream 2.5.19's surface export, help guide, compass button and skip link are kept, with the export's
-  texts moved into the catalogues (Romanian included) and the guide drawn in place, not as a page dialog.
+  texts moved into the catalogues (Romanian included) and the guide drawn in place, not as a page dialog;
+- upstream 2.5.20–2.5.28's terrain styles, background colour, texture panel and faster `.lox` loading are kept,
+  with their texts in the catalogues. Where the camera is, which upstream keeps once for the page, is kept
+  for each viewer; the walls the reader now sends as buffers still know their survey, so hiding a section hides them.
 
 **The library build leaves out**:
 
@@ -232,6 +235,8 @@ changes reach it too:
 - the application's own embedding through its page address and frame messages, its share link and its
   privacy page;
 - the sample models;
+- the online texture sources, their resolution and the tile inspector of the texture panel;
+- the layers upstream turns on by itself for a `.lox` file since 2.5.24: a host's options stay as it gave them;
 - the surface export upstream added in 2.5.19 (a surface written out georeferenced, with its coordinates), as
   it leaves out every other terrain download.
 
@@ -241,8 +246,8 @@ latitude, longitude or map links.
 
 ## Relation to upstream
 
-The fork is based on dankez/CaveView.js `main` at version 2.5.19, commit `9e976644` (2026-12-07), taken in at
-`slx.12`; `slx.4` to `slx.11` were based on 2.5.15, commit `96601a9f` (2026-10-27). `fork.json` and the About
+The fork is based on dankez/CaveView.js `main` at version 2.5.28, commit `9e0db9ea` (2026-12-22), taken in at
+`slx.13`; `slx.12` was based on 2.5.19, commit `9e976644` (2026-12-07), and `slx.4` to `slx.11` were based on 2.5.15, commit `96601a9f` (2026-10-27). `fork.json` and the About
 panel always name the base a build was made from ([versioning](versioning.md)). That
 repository is a React 18 and react-three-fiber rewrite that carries the history of aardgoose's CaveView.js
 ([github.com/aardgoose/CaveView.js](https://github.com/aardgoose/CaveView.js)).

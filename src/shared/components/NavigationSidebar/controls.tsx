@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
 import { Circle as CircleIcon, Diamond as DiamondIcon, Disc as DiscIcon, Hexagon as HexagonIcon, Square as SquareIcon } from 'lucide-react';
 import type { ViewerOptions, PointCloudShape } from '@shared/types';
 import type { TextureDownloadInspector } from '@shared/utils/XyzTileDownloader';
@@ -62,13 +62,21 @@ export function TextureDownloadInspectorPanel({
     </div>
   )
 
+  const [open, setOpen] = useState(false)
+  const bodyId = useId()
+  const summary = info
+    ? `${getTextureStatusLabel(info, lang)} · ${info.completedTiles}/${info.totalTiles}`
+    : t('tiles.idle')
+
   return (
-    <div style={{ borderTop: '1px solid rgba(148,163,184,0.16)', paddingTop: '9px', marginTop: '2px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '8px' }}>
-        <div style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span className="material-symbols-outlined" style={{ fontSize: '14px' }} aria-hidden="true">troubleshoot</span>
-          {t('tiles.inspector')}
-        </div>
+    <div className="texture-inspector">
+      <button type="button" className="texture-inspector-toggle" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(v => !v)}>
+        <span>{t('tiles.inspector')}</span>
+        <span style={{ color: info ? statusColor : undefined }}>{summary}</span>
+        <span aria-hidden="true">{open ? '−' : '+'}</span>
+      </button>
+      <div id={bodyId} hidden={!open} className="texture-inspector-body">
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button
           type="button"
           onClick={onClearCache}
@@ -122,6 +130,7 @@ export function TextureDownloadInspectorPanel({
           {t('tiles.noDownload')}
         </div>
       )}
+      </div>
     </div>
   )
 }

@@ -26,16 +26,21 @@ import { TectonicPlaneVisual } from '@shared/components/TectonicPlaneVisual'
 import { SurveyPointPicker } from '@shared/components/SurveyPointPicker'
 import { MeasurementOverlay } from '@shared/components/MeasurementOverlay'
 import { Scraps, ClippingEdges } from '@shared/components/Scraps'
+import { useCameraSnapshot, type CameraStore } from '@shared/utils/cameraStore'
 import { SplayCaveWalls } from './SplayCaveWalls'
 import { EDLPass } from '../../v2/components/EDLPass'
 import { ProjectionController, calculateFitParams } from '@shared/components/ProjectionController'
 import { ViewGizmo } from '@shared/components/ViewGizmo'
-import { elevColor, normZ } from '@shared/utils/colorUtils'
+import { elevColor, normZ, writeElevColor } from '@shared/utils/colorUtils'
 import { legPalette, legShadingOf } from '@shared/utils/legShading'
 import { HostCamera, type CameraLink } from '@shared/components/HostCamera'
 import { drawingPixelRatio } from '@shared/utils/drawingPixelRatio'
 import type { EntranceClick } from '@shared/components/CaveSharedElements'
 import type { LegClick } from '@shared/components/SurveyPointPicker'
+import type { TerrainShadingMode } from '@shared/utils/terrainShading'
+import type { TerrainShadingResponse } from '@shared/workers/terrainShading.worker'
+import { startWorker } from '@shared/utils/workers'
+import { shownScraps } from '@shared/utils/sectionMask'
 import type { LegShading, ParsedCave, SectionMask, StationLabel, CaveSurface, Segment, ViewerCameraSnapshot, Vec3 } from '@shared/types'
 import { fmt, getTranslation, type Language } from '@shared/i18n'
 import type { SelStation } from '../../App'
@@ -52,6 +57,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 const _tri = new THREE.Triangle();
 const _line = new THREE.Line3();
+const CAMERA_MONITOR_FALLBACK_VEC = new THREE.Vector3();
 
 /**
  * Robust intersection between a triangle and a plane.
@@ -72,9 +78,18 @@ const CLASSIFICATION_COLORS: Record<number, THREE.Color> = {
 };
 
 // ─── Point Cloud (LiDAR) ──────────────────────────────────────────────────────
-const PointCloud = React.memo(({ cave, options, clippingPlanes, onSurfaceClick, isMoving }: { cave: ParsedCave, options: ViewerOptions, clippingPlanes: any[], onSurfaceClick?: any, isMoving?: boolean }) => {
-  // Ak je zapnuté vyhladenie (Organic), presný mesh (Accurate), drôtený model alebo Surface Nets, mračno bodov skryjeme
-  if (options.smoothScraps || options.accurateScraps || options.scrapsWireframe || options.useSurfaceNet) return null;
+// Jediný stabilný index buffer na celý život geometrie: LOD prechody len prepisujú
+// obsah (kopírovanie + drawRange), aby sa nikdy nealokoval nový WebGLBuffer.
+export function applyPointCloudLod(geo: THREE.BufferGeometry, lods: Uint32Array[], level: number) {
+  const idx = geo.index!;
+  const lod = lods[level];
+  (idx.array as Uint32Array).set(lod);
+  idx.needsUpdate = true;
+  geo.setDrawRange(0, lod.length);
+}
+
+export const PointCloud = React.memo(({ cave, options, clippingPlanes, onSurfaceClick, isMoving }: { cave: ParsedCave, options: ViewerOptions, clippingPlanes: any[], onSurfaceClick?: any, isMoving?: boolean }) => {
+  const hidden = !!(options.smoothScraps || options.accurateScraps || options.scrapsWireframe || options.useSurfaceNet);
 
   const pointsRef = useRef<THREE.Points>(null!);
 
@@ -82,7 +97,7 @@ const PointCloud = React.memo(({ cave, options, clippingPlanes, onSurfaceClick, 
   // Stride = každý K-tý bod → ROVNOMERNÉ pokrytie celého modelu
   const { geo, lods } = useMemo(() => {
     const empty = { geo: null as THREE.BufferGeometry|null, lods: [] as Uint32Array[] };
-    if (!cave.points || cave.pointCount === 0) return empty;
+    if (hidden || !cave.points || cave.pointCount === 0) return empty;
     
     const count  = cave.pointCount;
     const pos    = new Float32Array(count * 3);
@@ -108,8 +123,7 @@ const PointCloud = React.memo(({ cave, options, clippingPlanes, onSurfaceClick, 
       pos[out] = x; pos[out+1] = z; pos[out+2] = -y;
 
       if (options.scrapsAltitude) {
-        const c = elevColor(normZ(z, minZ, maxZ));
-        colors[out] = c.r; colors[out+1] = c.g; colors[out+2] = c.b;
+        writeElevColor(normZ(z, minZ, maxZ), colors, out);
       } else if (hasClr) {
         colors[out] = cave.pointColors![p]; colors[out+1] = cave.pointColors![p+1]; colors[out+2] = cave.pointColors![p+2];
       } else {
@@ -132,11 +146,13 @@ const PointCloud = React.memo(({ cave, options, clippingPlanes, onSurfaceClick, 
     };
 
     // 5 úrovní kvality: [0]=16x, [1]=8x, [2]=4x, [3]=2x, [4]=1x (plná)
-    return {
-      geo:  g,
-      lods: [buildIdx(16), buildIdx(8), buildIdx(4), buildIdx(2), buildIdx(1)]
-    };
-  }, [cave.points, cave.pointCount, cave.pointColors, cave.pointClassification, cave.bounds, options.scrapsAltitude, options.showVegetation, options.showGround, options.showCaveLiDAR]);
+    const lodList = [buildIdx(16), buildIdx(8), buildIdx(4), buildIdx(2), buildIdx(1)];
+    const indexAttr = new THREE.BufferAttribute(new Uint32Array(visibleCount), 1);
+    indexAttr.setUsage(THREE.DynamicDrawUsage);
+    g.setIndex(indexAttr);
+    applyPointCloudLod(g, lodList, 0);
+    return { geo: g, lods: lodList };
+  }, [cave.points, cave.pointCount, cave.pointColors, cave.pointClassification, cave.bounds, hidden, options.scrapsAltitude, options.showVegetation, options.showGround, options.showCaveLiDAR]);
 
   useEffect(() => {
     return () => {
@@ -151,8 +167,12 @@ const PointCloud = React.memo(({ cave, options, clippingPlanes, onSurfaceClick, 
   // ── Progresívne zjemňovanie (Refinement) v useFrame ───────────────────────
   const lodState = useRef({ index: 0, lastUpdate: 0 });
 
+  useEffect(() => {
+    lodState.current = { index: 0, lastUpdate: 0 };
+  }, [geo]);
+
   useFrame((state) => {
-    if (!pointsRef.current || !geo || lods.length === 0) return;
+    if (hidden || !pointsRef.current || !geo || lods.length === 0) return;
 
     const now = state.clock.getElapsedTime() * 1000;
     const targetIdx = isMoving ? 0 : 4; // pri pohybe 16x, v kľude 1x (plná)
@@ -161,8 +181,7 @@ const PointCloud = React.memo(({ cave, options, clippingPlanes, onSurfaceClick, 
     if (isMoving) {
       if (lodState.current.index !== 0) {
         lodState.current.index = 0;
-        geo.setIndex(new THREE.BufferAttribute(lods[0], 1));
-        geo.index!.needsUpdate = true;
+        applyPointCloudLod(geo, lods, 0);
       }
       return;
     }
@@ -171,12 +190,11 @@ const PointCloud = React.memo(({ cave, options, clippingPlanes, onSurfaceClick, 
     if (lodState.current.index < 4 && now - lodState.current.lastUpdate > 150) {
       lodState.current.index++;
       lodState.current.lastUpdate = now;
-      geo.setIndex(new THREE.BufferAttribute(lods[lodState.current.index], 1));
-      geo.index!.needsUpdate = true;
+      applyPointCloudLod(geo, lods, lodState.current.index);
     }
   });
 
-  if (!geo) return null;
+  if (hidden || !geo) return null;
 
   return (
     <points
@@ -392,8 +410,8 @@ const ModernGizmo = ({ visible, modelScale }: { visible: boolean, modelScale: nu
 
 
 // ─── Dynamic Grid ─────────────────────────────────────────────────────────────
-function DynamicGrid({ options, cameraData }: { options: ViewerOptions, cameraData: { dist: number, fov: number, height: number } | null }) {
-  if (!options.showGrid) return null
+function DynamicGridInner({ options, store }: { options: ViewerOptions, store: CameraStore }) {
+  const cameraData = useCameraSnapshot(store)
 
   // Výpočet "peknej" veľkosti mriežky podobne ako ScaleBar
   const targetPx = 80 // chceme mriežku zhruba 80px veľkú
@@ -424,6 +442,11 @@ function DynamicGrid({ options, cameraData }: { options: ViewerOptions, cameraDa
       position={[0, -0.05, 0]} 
     />
   )
+}
+
+function DynamicGrid({ options, store }: { options: ViewerOptions, store: CameraStore }) {
+  if (!options.showGrid) return null
+  return <DynamicGridInner options={options} store={store} />
 }
 
 // ─── Bounding Box ─────────────────────────────────────────────────────────────
@@ -534,8 +557,7 @@ const CYL_UP = new THREE.Vector3(0, 1, 0)
 // ─── CaveLegs moved to shared ───
 
 // ─── Cave traverse — polygonový ťah (InstancedMesh rúrky s altitude farbami) ──
-const CaveTraverse = React.memo(({ cave, radius, shading, singleColor, hidden, isMoving, ...props }: { cave: ParsedCave; radius: number; shading: LegShading; singleColor?: string; hidden?: SectionMask | null, isMoving: boolean, clippingPlanes: any[] }) => {
-  if (isMoving) return null 
+export const CaveTraverse = React.memo(({ cave, radius, shading, singleColor, hidden, isMoving, ...props }: { cave: ParsedCave; radius: number; shading: LegShading; singleColor?: string; hidden?: SectionMask | null, isMoving: boolean, clippingPlanes: any[] }) => {
   const caveLegs = useMemo(() => cave.segments.filter((s: Segment) => s.type === 'cave'), [cave])
   // Which of them are shown: a hidden survey's are left out of the tubes, not out of the colours.
   const shownLegs = useMemo(() => {
@@ -606,7 +628,7 @@ const CaveTraverse = React.memo(({ cave, radius, shading, singleColor, hidden, i
     return () => cylGeo.dispose()
   }, [cylGeo])
 
-  if (!mesh) return null
+  if (isMoving || !mesh) return null
   return <primitive object={mesh} renderOrder={10} />
 })
 
@@ -759,9 +781,9 @@ const ContourLabels = React.memo(({ surface, majorInterval, color, opacity, offs
 // ─── Cave wall scraps — solid + wireframe + altitude (independent) ─────────────
 
 // ─── Terrain geometry builder ────────────────────────────────────────────────
-function buildTerrainGeo(
-  { positions, uvs, bitmapUvs, colors, indices }: { positions: Float32Array, uvs: Float32Array, bitmapUvs?: Float32Array, colors: Float32Array, indices: number[] },
-  buildBoundsTree = true
+export function buildTerrainGeo(
+  { positions, uvs, bitmapUvs, colors, indices }: { positions: Float32Array, uvs: Float32Array, bitmapUvs?: Float32Array, colors: Float32Array, indices: Uint16Array | Uint32Array | number[] },
+  buildBoundsTree = false
 ) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -770,7 +792,11 @@ function buildTerrainGeo(
     g.setAttribute('uv2', new THREE.BufferAttribute(bitmapUvs, 2));
   }
   g.setAttribute('color',    new THREE.BufferAttribute(colors, 3));
-  g.setIndex(indices);
+  if (ArrayBuffer.isView(indices)) {
+    g.setIndex(new THREE.BufferAttribute(indices, 1));
+  } else {
+    g.setIndex(indices);
+  }
   g.computeVertexNormals();
 
   if (buildBoundsTree) {
@@ -822,13 +848,12 @@ function getMovingTerrainSubsample(samples: number, lines: number): number {
   return 1;
 }
 
-function buildTerrainTileData(
+export function buildTerrainTileData(
   surface: CaveSurface,
   colStart: number,
   rowStart: number,
   colCount: number,
   rowCount: number,
-  imgSize?: [number, number],
   subsample = 1,
   heightRange?: { minZ: number; maxZ: number }
 ) {
@@ -844,7 +869,9 @@ function buildTerrainTileData(
   const positions = new Float32Array(lines * samples * 3);
   const uvs = new Float32Array(lines * samples * 2);
   const colors = new Float32Array(lines * samples * 3);
-  const indices: number[] = [];
+  const maxIndices = (lines - 1) * (samples - 1) * 6;
+  const indices = (lines * samples <= 65535) ? new Uint16Array(maxIndices) : new Uint32Array(maxIndices);
+  let idxCount = 0;
 
   // Pre LOX bitmap: vypočítame kalibrované UV priamo na CPU
   // Použijeme bitmapCalib ak existuje, inak DTM calib (pre custom upload)
@@ -863,6 +890,7 @@ function buildTerrainTileData(
 
   const det = calib.xx * calib.yy - calib.xy * calib.yx;
   let vIdx = 0, uIdx = 0, cIdx = 0, buIdx = 0;
+  const valid = dtm.noDataMask ? new Uint8Array(samples * lines) : undefined;
 
   for (let r = 0; r < lines; r++) {
     const row = rowIndexes[r];
@@ -872,7 +900,9 @@ function buildTerrainTileData(
       const idx = row * origSamples + col;
       const wx = calib.xOrigin + col * calib.xx + row * calib.xy;
       const wy = calib.yOrigin + col * calib.yx + row * calib.yy;
-      const wz = data[idx];
+      const hasHeight = !dtm.noDataMask?.[idx] && Number.isFinite(data[idx]);
+      if (valid) valid[r * samples + c] = Number(hasHeight);
+      const wz = hasHeight ? data[idx] : cz;
 
       positions[vIdx++] = wx - cx;
       positions[vIdx++] = wz - cz;
@@ -893,23 +923,38 @@ function buildTerrainTileData(
         bitmapUvs[buIdx++] = py;
       }
 
-      const colorVal = elevColor(normZ(wz, globalMinZ, globalMaxZ));
-      colors[cIdx++] = colorVal.r; colors[cIdx++] = colorVal.g; colors[cIdx++] = colorVal.b;
+      writeElevColor(normZ(wz, globalMinZ, globalMaxZ), colors, cIdx);
+      cIdx += 3;
     }
   }
 
   for (let r = 0; r < lines - 1; r++) {
     for (let c = 0; c < samples - 1; c++) {
       const i0 = r * samples + c, i1 = i0 + 1, i2 = i0 + samples, i3 = i2 + 1;
-      if (det > 0) {
-        indices.push(i0, i1, i2, i2, i1, i3);
-      } else {
-        indices.push(i0, i2, i1, i1, i2, i3);
+      if (!valid || (valid[i0] && valid[i1] && valid[i2])) {
+        if (det > 0) {
+          indices[idxCount++] = i0; indices[idxCount++] = i1; indices[idxCount++] = i2;
+        } else {
+          indices[idxCount++] = i0; indices[idxCount++] = i2; indices[idxCount++] = i1;
+        }
+      }
+      if (!valid || (valid[i1] && valid[i2] && valid[i3])) {
+        if (det > 0) {
+          indices[idxCount++] = i2; indices[idxCount++] = i1; indices[idxCount++] = i3;
+        } else {
+          indices[idxCount++] = i1; indices[idxCount++] = i2; indices[idxCount++] = i3;
+        }
       }
     }
   }
   
-  return { positions, uvs, bitmapUvs, colors, indices };
+  return {
+    positions,
+    uvs,
+    bitmapUvs,
+    colors,
+    indices: idxCount < maxIndices ? indices.subarray(0, idxCount) : indices,
+  };
 }
 
 // ─── Terrain surface mesh (všetky módy) ──────────────────────────────────────
@@ -1044,23 +1089,64 @@ function getWmsImageSize(sjtskBbox: string, requestedSize: number): { width: num
   return { width: Math.max(256, Math.min(4096, Math.round(base * widthMeters / heightMeters))), height: base };
 }
 
+/**
+ * Shading image for a raster surface, computed once per surface and style in a worker.
+ * One texel per DTM sample, sampled through the existing grid UV (col/(samples-1), row/(lines-1)).
+ */
+function useTerrainShadingTexture(surface: CaveSurface, mode: TerrainShadingMode | undefined, enabled: boolean, heightRange: { minZ: number; maxZ: number }) {
+  const gl = useThree(state => state.gl);
+  const [texture, setTexture] = useState<THREE.DataTexture | null>(null);
+  const active = enabled && !!mode && mode !== 'original3d';
+
+  useEffect(() => {
+    if (!active) { setTexture(null); return; }
+    const { data, samples, lines, calib, noDataMask } = surface.dtm;
+    const worker = startWorker(gl.domElement, 'terrainShading');
+    let created: THREE.DataTexture | null = null;
+    let disposed = false;
+    worker.onmessage = (e: MessageEvent<TerrainShadingResponse>) => {
+      worker.terminate();
+      if (disposed || !e.data.ok) return;
+      const tex = new THREE.DataTexture(e.data.pixels as Uint8ClampedArray<ArrayBuffer>, e.data.width, e.data.height, THREE.RGBAFormat);
+      // Texel centres sit on the vertices: u = (col + 0.5) / samples.
+      tex.repeat.set((samples - 1) / samples, (lines - 1) / lines);
+      tex.offset.set(0.5 / samples, 0.5 / lines);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.flipY = false;
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.needsUpdate = true;
+      created = tex;
+      setTexture(tex);
+    };
+    worker.postMessage({ grid: { data, samples, lines, calib, noDataMask }, mode, heightRange });
+    return () => {
+      disposed = true;
+      worker.terminate();
+      created?.dispose();
+      setTexture(null);
+    };
+  }, [active, surface, mode, heightRange, gl]);
+
+  return texture;
+}
+
 const TerrainTile = React.memo(({ surface, colStart, rowStart, colCount, rowCount, imgSize, imgSizeUniformRef, xyzCalib, heightRange, contourMat, ...props }: any) => {
   const [geo, setGeo] = useState<THREE.BufferGeometry | null>(null);
   const terrainSubsample = !props.terrainReadyForFullDetail
     ? getMovingTerrainSubsample(surface.dtm.samples, surface.dtm.lines)
     : 1;
-  const buildPreciseBvh = terrainSubsample === 1 && props.terrainReadyForFullDetail;
-
   useEffect(() => {
-    const data = buildTerrainTileData(surface, colStart, rowStart, colCount, rowCount, imgSize, terrainSubsample, heightRange);
-    const g = buildTerrainGeo(data, buildPreciseBvh);
+    const data = buildTerrainTileData(surface, colStart, rowStart, colCount, rowCount, terrainSubsample, heightRange);
+    const g = buildTerrainGeo(data, false);
     setGeo(g);
     return () => {
       // @ts-ignore
       if (g.boundsTree) g.disposeBoundsTree();
       g.dispose();
     };
-  }, [surface, colStart, rowStart, colCount, rowCount, imgSize, terrainSubsample, heightRange, buildPreciseBvh]);
+  }, [surface, colStart, rowStart, colCount, rowCount, terrainSubsample, heightRange]);
 
   const textureUniforms = useMemo(() => ({
     uIsLoxBitmap: { value: 0.0 },
@@ -1117,12 +1203,20 @@ const TerrainTile = React.memo(({ surface, colStart, rowStart, colCount, rowCoun
     <group renderOrder={1}>
       {props.showMesh && (
         <mesh geometry={geo}>
-          <meshStandardMaterial color={props.surfaceColor} side={THREE.DoubleSide} 
-            transparent={props.opacity < 1} opacity={props.opacity}
-            roughness={0.9} metalness={0.1} flatShading={true} 
-            depthWrite={props.opacity === 1}
-            polygonOffset polygonOffsetFactor={4} polygonOffsetUnits={4}
-            clippingPlanes={props.clippingPlanes} />
+          {props.shadingTexture ? (
+            <meshBasicMaterial map={props.shadingTexture} alphaTest={0.5} side={THREE.DoubleSide}
+              transparent={props.opacity < 1} opacity={props.opacity}
+              depthWrite={props.opacity === 1}
+              polygonOffset polygonOffsetFactor={4} polygonOffsetUnits={4}
+              clippingPlanes={props.clippingPlanes} />
+          ) : (
+            <meshStandardMaterial color={props.surfaceColor} side={THREE.DoubleSide}
+              transparent={props.opacity < 1} opacity={props.opacity}
+              roughness={0.9} metalness={0.1} flatShading={true}
+              depthWrite={props.opacity === 1}
+              polygonOffset polygonOffsetFactor={4} polygonOffsetUnits={4}
+              clippingPlanes={props.clippingPlanes} />
+          )}
         </mesh>
       )}
       {props.showNetwork && (
@@ -1254,20 +1348,8 @@ const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTe
   const tr = (key: string) => getTranslation(lang as Language, key);
   const { samples, lines } = surface.dtm;
   const heightRange = useMemo(() => getTerrainHeightRange(surface), [surface]);
+  const shadingTexture = useTerrainShadingTexture(surface, props.options.terrainShading, !!props.showMesh && !props.showNetwork, heightRange);
   const initialTerrainSubsample = useMemo(() => getMovingTerrainSubsample(samples, lines), [samples, lines]);
-  const [terrainReadyForFullDetail, setTerrainReadyForFullDetail] = useState(initialTerrainSubsample <= 1);
-
-  useEffect(() => {
-    setTerrainReadyForFullDetail(initialTerrainSubsample <= 1);
-    if (initialTerrainSubsample <= 1) return;
-
-    const detailTimer = window.setTimeout(() => {
-      setTerrainReadyForFullDetail(true);
-    }, 1200);
-
-    return () => window.clearTimeout(detailTimer);
-  }, [initialTerrainSubsample, surface]);
-  
   const tiles = useMemo(() => {
     const t = [];
     for (let r = 0; r < lines - 1; r += TILE_SIZE - 1) {
@@ -1279,6 +1361,45 @@ const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTe
     }
     return t;
   }, [samples, lines]);
+
+  const [fullDetailTileCount, setFullDetailTileCount] = useState(initialTerrainSubsample <= 1 ? tiles.length : 0);
+  const isMovingRef = useRef(!!props.isMoving);
+  isMovingRef.current = !!props.isMoving;
+
+  useEffect(() => {
+    if (initialTerrainSubsample <= 1) {
+      setFullDetailTileCount(tiles.length);
+      return;
+    }
+
+    setFullDetailTileCount(0);
+    let cancelled = false;
+    let rafId: number | null = null;
+    let upgraded = 0;
+    const TILES_PER_FRAME = 2;
+
+    const step = () => {
+      if (cancelled) return;
+      if (!isMovingRef.current) {
+        upgraded = Math.min(tiles.length, upgraded + TILES_PER_FRAME);
+        setFullDetailTileCount(upgraded);
+        if (upgraded >= tiles.length) return;
+      }
+      rafId = window.requestAnimationFrame(step);
+    };
+
+    const startTimer = window.setTimeout(() => {
+      if (!cancelled) rafId = window.requestAnimationFrame(step);
+    }, 150);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(startTimer);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, [initialTerrainSubsample, surface, tiles.length]);
+
+  const terrainReadyForFullDetail = fullDetailTileCount >= tiles.length;
 
   const [texture, setTexture] = useState<THREE.Texture | null>(null)
   const [imgSize, setImgSize] = useState<[number, number]>([1, 1])
@@ -1434,7 +1555,10 @@ const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTe
 
         const loader = new THREE.TextureLoader();
         loader.load(result.dataUrl, (t) => {
-          if (!isActive) return;
+          if (!isActive) {
+            t.dispose();
+            return;
+          }
           t.colorSpace = THREE.SRGBColorSpace;
           t.minFilter = THREE.LinearFilter;
           t.magFilter = THREE.LinearFilter;
@@ -1492,7 +1616,10 @@ const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTe
     } else if (typeof url === 'string') {
       const loader = new THREE.TextureLoader()
       loader.load(url, (t) => {
-        if (!isActive) return;
+        if (!isActive) {
+          t.dispose();
+          return;
+        }
         t.colorSpace = THREE.SRGBColorSpace
         t.flipY = true 
         t.needsUpdate = true
@@ -1644,12 +1771,13 @@ const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTe
     >
       {tiles.map((tile, i) => (
         <TerrainTile 
-          key={`${tile.colStart}-${tile.rowStart}-${imgSize[0]}x${imgSize[1]}`} 
+          key={`${tile.colStart}-${tile.rowStart}`} 
           surface={surface} {...tile} {...props} 
           texture={texture} imgSize={imgSize} 
           xyzCalib={xyzCalib}
           heightRange={heightRange}
-          terrainReadyForFullDetail={terrainReadyForFullDetail}
+          shadingTexture={shadingTexture}
+          terrainReadyForFullDetail={i < fullDetailTileCount}
           imgSizeUniformRef={imgSizeUniformRef}
           contourMat={contourMat}
         />
@@ -1676,17 +1804,22 @@ const TerrainMesh = React.memo(({ surface, isMeasuringMode, onStatusChange, onTe
 
 // ─── 3D Jaskyniar (Mierka presne 1.8m) ──────────────────────────────────────
 
-function SceneBackground({ texture, color }: { texture: THREE.Texture | null, color: string }) {
+// Owns `texture` (internally created gradient): detaches it, then disposes it, in the R3F root.
+export function SceneBackground({ texture, color }: { texture: THREE.Texture | null, color: string }) {
   const { scene } = useThree()
-  
+
   useEffect(() => {
-    if (texture) {
-      scene.background = texture
-    } else {
-      scene.background = new THREE.Color(color)
+    const nextBackground: THREE.Texture | THREE.Color = texture || new THREE.Color(color)
+    scene.background = nextBackground
+
+    return () => {
+      if (scene.background === nextBackground) {
+        scene.background = null
+      }
+      texture?.dispose()
     }
   }, [scene, texture, color])
-  
+
   return null
 }
 
@@ -1702,6 +1835,7 @@ function RaycasterManager() {
 
 function CameraMonitor({ onUpdate }: { onUpdate: (data: any) => void }) {
   const { camera, size } = useThree()
+  const onUpdateRef = useRef(onUpdate)
   const lastPos = useRef(new THREE.Vector3())
   const lastQuat = useRef(new THREE.Quaternion())
   const lastTime = useRef(0)
@@ -1709,8 +1843,13 @@ function CameraMonitor({ onUpdate }: { onUpdate: (data: any) => void }) {
   const lastDistBucket = useRef(-1)
 
   useEffect(() => {
-    if (!onUpdate) return
+    onUpdateRef.current = onUpdate
+  }, [onUpdate])
+
+  useEffect(() => {
     const checkUpdate = () => {
+      const currentOnUpdate = onUpdateRef.current
+      if (!currentOnUpdate) return
       const now = performance.now()
       if (now - lastTime.current < 60) return
 
@@ -1720,7 +1859,7 @@ function CameraMonitor({ onUpdate }: { onUpdate: (data: any) => void }) {
 
       // @ts-ignore
       const ctrl = camera.controls || (camera as any).controls
-      const target = ctrl?.target || new THREE.Vector3(0, 0, 0)
+      const target = ctrl?.target || CAMERA_MONITOR_FALLBACK_VEC.set(0, 0, 0)
       const dist = camera.position.distanceTo(target)
 
       const dx = target.x - camera.position.x
@@ -1744,7 +1883,7 @@ function CameraMonitor({ onUpdate }: { onUpdate: (data: any) => void }) {
 
       const fov = (camera as THREE.PerspectiveCamera).fov || 55
       const perspective = camera as THREE.PerspectiveCamera
-      onUpdate({
+      currentOnUpdate({
         dist,
         fov,
         width: size.width,
@@ -1761,7 +1900,7 @@ function CameraMonitor({ onUpdate }: { onUpdate: (data: any) => void }) {
     const timer = setInterval(checkUpdate, 100)
     checkUpdate()
     return () => clearInterval(timer)
-  }, [camera, size, onUpdate])
+  }, [camera, size])
   
   return null
 }
@@ -1807,7 +1946,8 @@ interface Props {
   onSurfaceClick?: (origX: number, origY: number, altitude: number, screenX: number, screenY: number) => void
   onBackgroundClick?: () => void
   onMoveStateChange?: (moving: boolean) => void
-  onCameraUpdate?: (data: ViewerCameraSnapshot) => void
+  /** Told where the camera is, and read by what is drawn to its distance. */
+  cameraStore: CameraStore
   onProcessingStart?: (info: string) => void
   onProcessingEnd?: () => void
   onStatusChange?: (status: { msg: string; type: 'info' | 'error' | 'success' | 'progress'; progress?: number } | null) => void
@@ -1845,15 +1985,14 @@ interface Props {
 // ─── EntranceMarkers moved to shared ───
 
 const CaveViewer3D = ({ 
-  cave, options: o, onStationClick, onSurfaceClick, onBackgroundClick, onMoveStateChange, onCameraUpdate, 
+  cave, options: o, onStationClick, onSurfaceClick, onBackgroundClick, onMoveStateChange, cameraStore, 
   onProcessingStart, onProcessingEnd, onStatusChange, onTextureReady, onTextureDownloadInfo, manualConnection, placedCaver, fitTrigger, selectedStations, activeProfilePoints,
-  contourInterval, minorInterval, isMeasuringMode, lang = 'sk', preserveDrawingBuffer = true, onContextLost,
+  contourInterval, minorInterval, isMeasuringMode, lang = 'sk', preserveDrawingBuffer = false, onContextLost,
   pixelRatioCap = 1.5, powerPreference = 'high-performance', hidden = null, markedStation = null, onLegClick, onEntranceClick, cameraLink, gizmoLift = 0,
 }: Props) => {
   const [isMoving, setIsMoving] = useState(false)
   const [isFullyIdle, setIsFullyIdle] = useState(true)
   const idleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [camData, setCamData] = useState<{ dist: number, fov: number, height: number } | null>(null)
   const handleModelClick = useCallback((x: number, y: number, z: number, screenX: number, screenY: number, ctrl = false) => {
     onStationClick(-1, screenX, screenY, ctrl, {
       x: x - cave.centerOffset.x - o.caveCalibrationOffset.x,
@@ -1899,14 +2038,12 @@ const CaveViewer3D = ({
     const legCount = cave.segments?.length || 0
     const stationCount = cave.stations?.length || 0
     const pointCount = cave.pointCount || 0
-    const scrapCount = cave.scraps?.length || 0
+    const scrapCount = cave.scrapCount || cave.scraps?.length || 0
     return legCount > 800 || stationCount > 800 || pointCount > 100000 || scrapCount > 80
   }, [cave])
 
   // The scraps of a hidden survey are left out of the walls.
-  const scrapCave = useMemo(() => hidden && hidden.scraps.some(Boolean)
-    ? { ...cave, scraps: cave.scraps.filter((_: unknown, i: number) => !hidden.scraps[i]) }
-    : cave, [cave, hidden])
+  const scrapCave = useMemo(() => hidden ? shownScraps(cave, hidden) : cave, [cave, hidden])
 
   const diag     = Math.sqrt(cave.bounds.size.x ** 2 + cave.bounds.size.y ** 2 + cave.bounds.size.z ** 2)
   const gridSize = Math.max(diag * 1.5, 200)
@@ -1981,7 +2118,7 @@ const CaveViewer3D = ({
       camera={{ fov: 55, near: 0.1, far: Math.max(diag * 20, 10000) }}
       onCreated={({ gl }) => {
         // Optimalizácia pre veľké modely – ak GPU nestíha
-        gl.debug.checkShaderErrors = false 
+        gl.debug.checkShaderErrors = false
       }}
       onPointerMissed={() => onBackgroundClick?.()}
     >
@@ -2045,7 +2182,7 @@ const CaveViewer3D = ({
         )}
 
         {/* ── Cave scraps ── */}
-        {(o.showScraps || o.accurateScraps || o.scrapsWireframe) && scrapCave.scraps?.length > 0 && (
+        {(o.showScraps || o.accurateScraps || o.scrapsWireframe) && ((scrapCave.scraps?.length ?? 0) > 0 || (scrapCave.prebuiltScrapBuffers?.faceCount ?? 0) > 0) && (
           <Scraps
             cave={scrapCave} opacity={o.scrapsOpacity} lang={lang as Language}
             // Ak beží Surface Nets, vypneme "Solid" v tomto komponente, aby sa neprekrývali
@@ -2157,7 +2294,7 @@ const CaveViewer3D = ({
       <ViewGizmo visible={o.showHud !== false} lift={gizmoLift} lang={lang as Language} />
       {cameraLink && <HostCamera cave={cave} link={cameraLink} />}
 
-      <DynamicGrid options={o} cameraData={camData} />
+      <DynamicGrid options={o} store={cameraStore} />
       {o.showBoundingBox && <BoundingBox cave={cave} show={o.showBoundingBox} options={o} />}
 
       <OrbitControls
@@ -2178,10 +2315,7 @@ const CaveViewer3D = ({
 
       {o.enableEDL && <EDLPass strength={o.edlStrength || 1.0} radius={o.edlRadius || 1.0} />}
 
-      <CameraMonitor onUpdate={(data) => {
-        setCamData(data)
-        if (onCameraUpdate) onCameraUpdate(data)
-      }} />
+      <CameraMonitor onUpdate={cameraStore.publish} />
     </Canvas>
   )
 }

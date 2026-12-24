@@ -65,7 +65,7 @@ whole, never file by file. A release ships `lib.SHA256SUMS` to check the copy wi
 | `assets/*.worker-*.js` | Workers: reading a model, building passage walls, point clouds and more. |
 | `assets/*-*.js` | Parts loaded when first needed (the help window, the point-cloud engine and others). |
 | `assets/*.woff2` | The text font (Inter), the figures font (JetBrains Mono) and a subset of the icon font (Material Symbols). |
-| `assets/cave_limestone.png` | The wall texture. |
+| `assets/cave_limestone.webp` | The wall texture. |
 | `licenses/` | The viewer's licence, the fonts' licences, the third-party notices and the Apache licence text. |
 
 Rules a host's server must keep:
@@ -76,7 +76,7 @@ Rules a host's server must keep:
   loaded later always come from beside `lochviewer.js`; `assetBase` moves only the workers, fonts and
   texture.
 - **MIME types.** `.js` as JavaScript (module scripts and workers refuse anything else), `.woff2` as
-  `font/woff2`, `.png` as `image/png`.
+  `font/woff2`, `.webp` as `image/webp` (the wall texture; it was a `.png` up to `v2.5.19-slx.12`).
 - **Native module, by address.** Import `lochviewer.js` with a static `import` in a module script or with
   `await import('/path/lochviewer.js')`. Do not pass it through your own bundler. (On a development server
   that rewrites bare `/…` imports, import it by a full `http(s)://` address.)

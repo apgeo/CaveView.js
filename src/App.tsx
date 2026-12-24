@@ -45,6 +45,8 @@ import type { LiDARAnomaly } from '@shared/utils/speleoAnalysis';
 import { DEFAULT_POINT_CLOUD_SHAPE } from '@v2/components/pointCloudShape';
 import { hasRenderablePointColors } from '@shared/utils/pointCloudColors';
 import { CompassRose } from '@shared/components/CompassRose';
+import { createCameraStore, useCameraSnapshot, useContourLevels, type CameraStore } from '@shared/utils/cameraStore';
+import { clearLoadMarks, markLoad } from '@shared/utils/loadMarks';
 import { FloatingClippingSlider } from '@shared/components/FloatingClippingSlider';
 import { MeasurementPanel } from '@shared/components/MeasurementPanel';
 import { isStationPoint, resolveStationPosition } from '@shared/utils/stationInteraction'
@@ -90,6 +92,15 @@ type LidarPlanMapWorkerMessage =
 // The text of every entry is in the catalogues, under changelog.<key> and changelog.<key>_<n>.
 const WELCOME_CHANGELOG = [
   { version: APP_VERSION, current: true, key: 'current', items: 3 },
+  { version: '2.5.27', key: 'v2_5_27', items: 3 },
+  { version: '2.5.26', key: 'v2_5_26', items: 2 },
+  { version: '2.5.25', key: 'v2_5_25', items: 3 },
+  { version: '2.5.24', key: 'v2_5_24', items: 3 },
+  { version: '2.5.23', key: 'v2_5_23', items: 1 },
+  { version: '2.5.22', key: 'v2_5_22', items: 1 },
+  { version: '2.5.21', key: 'v2_5_21', items: 2 },
+  { version: '2.5.20', key: 'v2_5_20', items: 1 },
+  { version: '2.5.19', key: 'v2_5_19', items: 3 },
   { version: '2.5.18', key: 'v2_5_18', items: 2 },
   { version: '2.4.22', key: 'v2_4_22', items: 3 },
   { version: '2.4.20', key: 'v2_4_20', items: 3 },
@@ -787,7 +798,8 @@ const MemoizedStatusBadge = React.memo(({ isMoving }: { isMoving: boolean }) => 
 
 
 // ─── Scale Bar UI Component (Stabilná — mimo Canvasu) ─────────────────────────
-const ScaleBar = ({ cameraData, bottom = 12 }: { cameraData: { dist: number, fov: number, height: number } | null, bottom?: number }) => {
+const ScaleBar = React.memo(({ store, bottom = 12 }: { store: CameraStore, bottom?: number }) => {
+  const cameraData = useCameraSnapshot(store)
   if (!cameraData) return null
   const { dist, fov, height } = cameraData
   const fovRad = fov * Math.PI / 180
@@ -806,7 +818,12 @@ const ScaleBar = ({ cameraData, bottom = 12 }: { cameraData: { dist: number, fov
       <div className="lv-hud-bar" style={{ width: `${width}px`, height: 3, border: '1px solid white', borderTop: 'none', background: 'rgba(255,255,255,0.2)' }} />
     </div>
   )
-}
+})
+
+const CompassRoseConnected = React.memo(({ store, lang, size, onResetNorth }: { store: CameraStore, lang: Language, size: number, onResetNorth: () => void }) => {
+  const cameraData = useCameraSnapshot(store)
+  return <CompassRose cameraData={cameraData} lang={lang} size={size} onResetNorth={onResetNorth} />
+})
 
 // ─── Color Scale Legend (Zobrazenie výšok pre farby) ─────────────────────────
 const ColorScaleLegend = ({ caveLegend, surfLegend, shadingLegend = null, lang, baseAltitude, altitudeMode, bottom = 12 }: { 
@@ -959,7 +976,7 @@ export default function App({ mounted }: AppProps = {}) {
   const showStart = hostSettings ? hostSettings.fileControls && showChrome : true
   // Read once, when a drawing surface is made; the application as the page keeps its pixels for
   // its screenshot and its recording.
-  const preserveDrawingBuffer = hostSettings ? hostSettings.preserveDrawingBuffer : true
+  const preserveDrawingBuffer = hostSettings?.preserveDrawingBuffer ?? false
   const reportContextLost = useCallback(() => link?.reports.problem?.('context_lost', 'The drawing context was lost'), [link])
   const reportDrawingError = useCallback((error: Error) => link?.reports.problem?.('internal', error.message), [link])
   const [appState, setAppState] = useState<AppState>('welcome')
@@ -1089,7 +1106,7 @@ export default function App({ mounted }: AppProps = {}) {
       document.exitFullscreen().catch(() => {})
     }
   }, [fullscreenMode, link])
-  const [cameraData, setCameraData] = useState<ViewerCameraSnapshot | null>(null)
+  const [cameraStore] = useState(createCameraStore)
   const [processingInfo, setProcessingInfo] = useState<string | null>(null)
   const [appStatus, setAppStatus] = useState<{ msg: string; type: 'info' | 'error' | 'success' | 'progress'; progress?: number } | null>(null)
   // What the application as the page says in a message box of the browser, a mounted instance says
@@ -1174,18 +1191,7 @@ export default function App({ mounted }: AppProps = {}) {
     }
   }, [])
 
-  const contourLevels = useMemo(() => {
-    if (!cameraData) return { major: 10, minor: 2.5 };
-    const dist = cameraData.dist;
-    if (dist < 25)   return { major: 0.5, minor: 0.1 };
-    if (dist < 60)   return { major: 1,   minor: 0.25 };
-    if (dist < 120)  return { major: 2.5, minor: 0.5 };
-    if (dist < 300)  return { major: 5,   minor: 1 };
-    if (dist < 600)  return { major: 10,  minor: 2.5 };
-    if (dist < 1200) return { major: 25,  minor: 5 };
-    if (dist < 3000) return { major: 50,  minor: 10 };
-    return { major: 100, minor: 25 };
-  }, [cameraData])
+  const contourLevels = useContourLevels(cameraStore)
   const [opts, setOpts] = useState<ViewerOptions>(() => ({
     engine:              'v1',
     enableScrapsBatching: true,
@@ -1238,10 +1244,11 @@ export default function App({ mounted }: AppProps = {}) {
     traverseAltitude:    true,   // farebné podľa výšky
     // Terrain surface
     showSurfaceMesh:     true,
+    terrainShading:      'slope',
     showSurfaceMeshWire: false,
     showSurfaceTexture:  false,
     showSurfaceNetwork:  false,
-    showContours:        true,
+    showContours:        false,
     showContourLabels:  true,
     contourColor:        '#e1bba2',
     contourColor10:      '#f29d62',
@@ -1650,10 +1657,13 @@ export default function App({ mounted }: AppProps = {}) {
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
+      const msg = t('status.pngSaved');
+      setAppStatus({ msg, type: 'success' });
+      window.setTimeout(() => setAppStatus(prev => (prev?.msg === msg ? null : prev)), 2500);
     } catch (err) {
       console.error('Screenshot export failed:', err);
     }
-  }, [getActiveViewerCanvas]);
+  }, [getActiveViewerCanvas, t]);
 
   const getLidarPointerPoint = useCallback((event: React.PointerEvent<HTMLElement>): LidarScreenPoint | null => {
     const canvas = getActiveViewerCanvas();
@@ -1704,6 +1714,7 @@ export default function App({ mounted }: AppProps = {}) {
   }, [cave, commitEditedLidarCave, lang, pushLidarUndoSnapshot]);
 
   const selectLidarStrokePoints = useCallback(async (stroke: LidarScreenPoint[], existingMask?: Uint8Array | null) => {
+    const cameraData = cameraStore.get();
     if (!cave?.points || cave.pointCount === 0 || !cameraData) return null;
     const canvas = getActiveViewerCanvas();
     if (!canvas) return null;
@@ -1718,11 +1729,11 @@ export default function App({ mounted }: AppProps = {}) {
       existingMask,
       opts.caveCalibrationOffset
     );
-  }, [cameraData, cave, getActiveViewerCanvas, lidarBrushSize, opts.caveCalibrationOffset]);
+  }, [cave, getActiveViewerCanvas, lidarBrushSize, opts.caveCalibrationOffset]);
 
   const applyLidarEditStroke = useCallback((stroke: LidarScreenPoint[], mode: LidarEditMode) => {
     if (mode === 'off' || stroke.length === 0 || lidarEditBusy) return;
-    if (!cameraData) {
+    if (!cameraStore.get()) {
       setAppStatus({
         msg: t('status.lidarCameraNotReady'),
         type: 'error',
@@ -1770,7 +1781,7 @@ export default function App({ mounted }: AppProps = {}) {
         setLidarEditBusy(false);
       }
     });
-  }, [applyLidarMaskEdit, cameraData, cave, lang, lidarEditBusy, selectLidarStrokePoints]);
+  }, [applyLidarMaskEdit, cave, lang, lidarEditBusy, selectLidarStrokePoints]);
 
   const applyLidarKeepSelection = useCallback(() => {
     const mask = lidarKeepMaskRef.current;
@@ -2525,7 +2536,7 @@ export default function App({ mounted }: AppProps = {}) {
       : { ...prev, surfaceTextureSource: 'custom', showMapboxTerrain: false })
   }, [])
 
-  const processCaveData = useCallback((parsed: ParsedCave, buffer?: ArrayBuffer) => {
+  const processCaveData = useCallback((parsed: ParsedCave, buffer?: ArrayBuffer, fileExt?: string) => {
     if (isHosted()) leaveMapServices()
     let hasBitmap = false
     if (parsed.surfaces) {
@@ -2539,7 +2550,9 @@ export default function App({ mounted }: AppProps = {}) {
     }
 
     revokeCaveObjectUrls(lidarOriginalCaveRef.current)
-    const isPLY = isPlyLidarData(loadedFile?.ext, parsed)
+    const effectiveExt = (fileExt || loadedFile?.ext || '').toLowerCase()
+    const isLox = effectiveExt === '.lox'
+    const isPLY = isPlyLidarData(effectiveExt || undefined, parsed)
     lidarUndoCaveRef.current = null
     lidarKeepMaskRef.current = null
     setLidarKeepSelectionCount(0)
@@ -2559,7 +2572,56 @@ export default function App({ mounted }: AppProps = {}) {
     })
     setOpts(prev => {
       const hasBit = !!(hasBitmap)
+      const hasSurface = !!(parsed.hasSurface || (parsed.surfaces && parsed.surfaces.length > 0))
       clearSurfaceTextureUrl(prev.surfaceTextureUrl)
+      // A driven instance keeps the options its host gave it, whatever the format of the next model.
+      if (isLox && !link) {
+        return {
+          ...prev,
+          engine: 'v1',
+          clippingHeight: parsed.bounds.max.z + (parsed.centerOffset?.z || 0),
+          // LOX fast-load defaults: only cave walls + polygon traverse + surface (texture if embedded, else shaded)
+          showScraps: true,
+          scrapsSolid: true,
+          showCenterline: true,
+          showTraverse: true,
+          showSurfaceMesh: hasSurface && !hasBit,
+          showSurfaceTexture: hasBit,
+          ...(hasBit ? { surfaceTextureSource: 'custom' as const } : {}),
+          // Disable all secondary overlays by default
+          showSurfaceNetwork: false,
+          showSurfaceMeshWire: false,
+          showContours: false,
+          showContourLabels: false,
+          showSurfaceClippingEdges: false,
+          showStations: false,
+          showFixedStations: false,
+          showStationNames: false,
+          showStationAlt: false,
+          showSplay: false,
+          showEntrances: false,
+          showEntranceLabels: false,
+          showGrid: false,
+          showGizmo: false,
+          showBoundingBox: false,
+          scrapsWireframe: false,
+          scrapsAltitude: false,
+          smoothScraps: false,
+          accurateScraps: false,
+          showRenderCave: false,
+          enableSplayWalls: false,
+          enableEDL: false,
+          showClipping: false,
+          showProfileClipping: false,
+          showClippingEdges: false,
+          showMapboxTerrain: false,
+          useSurfaceNet: false,
+          autoRotate: false,
+          surfaceTextureUrl: null,
+          surfaceTextureCalibration: null,
+          surfaceTextureOffset: { x: 0, y: 0 },
+        }
+      }
       return { 
         ...prev, 
         engine: isPLY ? prev.engine : 'v1',
@@ -2610,6 +2672,9 @@ export default function App({ mounted }: AppProps = {}) {
       setErrorMsg(fmt(t('errors.unsupportedFormat'), ext))
       return
     }
+
+    clearLoadMarks()
+    markLoad('file-selected')
 
     if (ext === '.tif' || ext === '.tiff') {
       handleTiffFile(file);
@@ -2681,16 +2746,22 @@ export default function App({ mounted }: AppProps = {}) {
       setLoadingStatus('loading_file')
       phase('reading')
 
+      markLoad('file-read-start')
       const buf = await file.arrayBuffer()
       if (!latest()) return
+      markLoad('file-read-end')
       setLastLoadedBuffer(buf)
       setProgress(50)
       phase('parsing')
 
       // We use a clone for the worker because it will be transferred
+      markLoad('buffer-copy-start')
       const workerBuf = buf.slice(0)
+      markLoad('buffer-copy-end')
+      markLoad('parse-start')
       const parsed = await runParserWorker(workerBuf, ext, setLoadingStatus, fraction => phase('parsing', fraction))
       if (!latest()) return
+      markLoad('parse-end')
       phase('building')
 
       setLoadingStatus('finalizing')
@@ -2700,7 +2771,7 @@ export default function App({ mounted }: AppProps = {}) {
         throw new LoadFailure('empty_model', t('errors.emptyModel'), 'the file holds no leg, station or point')
       }
 
-      processCaveData(parsed, buf)
+      processCaveData(parsed, buf, ext)
       shownModelRef.current = { openId, name: file.name, format: ext, cave: parsed }
       if (hostOpenRef.current?.seq === seq) hostOpenRef.current.report = describeModel(file.name, ext, parsed)
       setTimeout(() => {
@@ -2890,9 +2961,52 @@ export default function App({ mounted }: AppProps = {}) {
     try {
       const resp = await fetch(url)
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-      setProgress(40)
       const contentLength = Number(resp.headers.get('content-length') || 0)
-      const buf = await resp.arrayBuffer()
+      let buf: ArrayBuffer
+      if (resp.body && contentLength > 0) {
+        const reader = resp.body.getReader()
+        const combined = new Uint8Array(contentLength)
+        const overflowChunks: Uint8Array[] = []
+        let received = 0
+        let overflowed = false
+        let lastProgressUpdate = 0
+        while (true) {
+          const { done, value } = await reader.read()
+          if (!latest()) { void reader.cancel(); return }
+          if (done) break
+          if (!value) continue
+          if (!overflowed && received + value.byteLength <= combined.byteLength) {
+            combined.set(value, received)
+          } else {
+            if (!overflowed) {
+              overflowed = true
+              if (received > 0) overflowChunks.push(combined.slice(0, received))
+            }
+            overflowChunks.push(value)
+          }
+          received += value.byteLength
+          const now = performance.now()
+          if (now - lastProgressUpdate >= 80) {
+            lastProgressUpdate = now
+            const pct = Math.min(59, 10 + Math.round((received / contentLength) * 50))
+            setProgress(pct)
+          }
+        }
+        if (overflowed) {
+          const merged = new Uint8Array(received)
+          let offset = 0
+          for (const chunk of overflowChunks) {
+            merged.set(chunk, offset)
+            offset += chunk.byteLength
+          }
+          buf = merged.buffer
+        } else {
+          buf = received === combined.byteLength ? combined.buffer : combined.slice(0, received).buffer
+        }
+      } else {
+        setProgress(40)
+        buf = await resp.arrayBuffer()
+      }
       if (!latest()) return
       setLastLoadedBuffer(buf) 
       setProgress(60)
@@ -2967,7 +3081,7 @@ export default function App({ mounted }: AppProps = {}) {
           stationCount: 0, segmentCount: 0, scrapCount: 0, pointCount: 0,
           hasSurface: true
         };
-        processCaveData(emptyCave, buf);
+        processCaveData(emptyCave, buf, '.tif');
         setAppState('viewer');
         return;
       }
@@ -2980,7 +3094,7 @@ export default function App({ mounted }: AppProps = {}) {
       if (parsed.segments.length === 0 && parsed.stations.length === 0 && parsed.pointCount === 0)
         throw new Error(t('errors.noData'))
       
-      processCaveData(parsed, buf)
+      processCaveData(parsed, buf, ext)
       setLoadingStatus('done')
       setProgress(100)
       setTimeout(() => { if (latest()) setAppState('viewer') }, 150)
@@ -3049,7 +3163,7 @@ export default function App({ mounted }: AppProps = {}) {
           stationCount: 0, segmentCount: 0, scrapCount: 0, pointCount: 0,
           hasSurface: true
         };
-        processCaveData(emptyCave, tifBuf);
+        processCaveData(emptyCave, tifBuf, '.tif');
         setAppState('viewer');
       } else {
         // Automatic Reprojection (S-JTSK -> Cave CRS)
@@ -3109,7 +3223,8 @@ export default function App({ mounted }: AppProps = {}) {
         });
         setOpts(prev => ({
           ...prev,
-          showSurfaceMesh: true
+          showSurfaceMesh: true,
+          showSurfaceNetwork: false,
         }));
         setAppState('viewer');
       }
@@ -3223,6 +3338,7 @@ export default function App({ mounted }: AppProps = {}) {
   }
 
   const handleReset = () => {
+    cameraStore.publish(null)
     setAppState('welcome'); setLoadedFile(null)
     revokeCaveObjectUrls(lidarOriginalCaveRef.current)
     lidarOriginalCaveRef.current = null
@@ -3589,7 +3705,10 @@ export default function App({ mounted }: AppProps = {}) {
   const legendCave = useMemo(() => {
     if (!cave || (!opts.scrapsAltitude && !legsByHeight && !(opts.splayAltitude && opts.enableSplayWalls))) return null
     let minZ = Infinity, maxZ = -Infinity
-    if (cave.scraps?.length) {
+    if (cave.prebuiltScrapBuffers && cave.prebuiltScrapBuffers.vertexCount > 0) {
+      minZ = cave.prebuiltScrapBuffers.minZ
+      maxZ = cave.prebuiltScrapBuffers.maxZ
+    } else if (cave.scraps?.length) {
       for (const sc of cave.scraps) {
         for (const v of sc.vertices) {
           if (v.z < minZ) minZ = v.z
@@ -3752,7 +3871,7 @@ export default function App({ mounted }: AppProps = {}) {
 
       {/* The start screen sizes this canvas as it draws on it. A driven instance may show no start
           screen and still shows the background, so there the canvas is stretched over the instance. */}
-      <canvas ref={canvasRef} className="bg-canvas" style={{ backgroundColor: opts.colorBackground, backgroundImage: opts.colorBackground2 ? `linear-gradient(to bottom, ${opts.colorBackground}, ${opts.colorBackground2})` : undefined, ...(link ? { width: '100%', height: '100%' } : {}) }} />
+      {(link || appState === 'welcome' || appState === 'error') && <canvas ref={canvasRef} className="bg-canvas" style={{ backgroundColor: opts.colorBackground, backgroundImage: opts.colorBackground2 ? `linear-gradient(to bottom, ${opts.colorBackground}, ${opts.colorBackground2})` : undefined, ...(link ? { width: '100%', height: '100%' } : {}) }} />}
 
       <div className="app">
 
@@ -4003,9 +4122,9 @@ export default function App({ mounted }: AppProps = {}) {
                         cave={cave}
                         options={opts}
                         onStationClick={handleStationClick}
+                        cameraStore={cameraStore}
                         onSurfaceClick={handleSurfaceClick}
                         onMoveStateChange={setIsModelMoving}
-                        onCameraUpdate={setCameraData}
                         contourInterval={contourLevels.major}
                         minorInterval={contourLevels.minor}
                         onProcessingStart={setProcessingInfo}
@@ -4035,7 +4154,7 @@ export default function App({ mounted }: AppProps = {}) {
                         cave={cave}
                         options={opts}
                         onStationClick={handleStationClick}
-                        onCameraUpdate={setCameraData}
+                        cameraStore={cameraStore}
                         onStatusChange={setAppStatus}
                         fitTrigger={fitTrigger}
                         selectedStations={selectedStations}
@@ -4138,8 +4257,8 @@ export default function App({ mounted }: AppProps = {}) {
 
                 {/* ─── Speleo Compass Rose (Severka & Azimuth) ─── */}
                 {opts.showHud !== false && <div style={{ position: 'absolute', top: isEmbedMode ? '50px' : compactChrome && hostSettings?.toolbarPlacement !== 'bottom' ? `${stripHeight() + 10}px` : '18px', left: '18px', zIndex: 30, transition: 'top 0.25s ease, left 0.25s ease' }}>
-                  <CompassRose
-                    cameraData={cameraData}
+                  <CompassRoseConnected
+                    store={cameraStore}
                     lang={lang}
                     size={54}
                     onResetNorth={() => requestView(anchorRef.current, 'top')}
@@ -4185,7 +4304,7 @@ export default function App({ mounted }: AppProps = {}) {
     }} />
   )}
             {opts.showHud !== false && <>
-            <ScaleBar cameraData={cameraData} bottom={legendBottom} />
+            <ScaleBar store={cameraStore} bottom={legendBottom} />
             <ColorScaleLegend 
               caveLegend={legendCave} 
               surfLegend={legendSurf} 

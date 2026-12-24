@@ -3,7 +3,7 @@ import { SJTSK_DEF } from '../utils/geoUtils';
 import {
   cropTerrain, encodeTerrainTiff, gridPoint, hillshadePixels, inverseGridPoint,
   terrainReadme, terrainWorldFile, therionSurfaceFiles,
-  type ExportGrid, type TerrainExportRequest,
+  type ExportGrid, type TerrainExportFile, type TerrainExportRequest, type TerrainExportResult,
 } from '../utils/terrainExport';
 import { terrainZip } from '../utils/terrainZip';
 
@@ -87,14 +87,23 @@ self.onmessage = async (event: MessageEvent<TerrainExportRequest>) => {
   try {
     const request = event.data;
     const grid = cropTerrain(request.surface, request.crop, request.offset, request.format !== 'tiff');
+    const send = (files: TerrainExportFile[]) =>
+      self.postMessage({ files, width: grid.width, height: grid.height, resampled: grid.resampled } satisfies TerrainExportResult);
     let blob: Blob, name: string;
     if (request.format === 'tiff') {
       const bytes = await encodeTerrainTiff(grid, request.epsg, request.surface.heightSystem);
       blob = new Blob([bytes], { type: 'image/tiff' });
       name = 'surface.tif';
     } else {
-      const files = request.format === 'therion' ? therionSurfaceFiles(grid, request.epsg) : null;
+      const files = request.format === 'jpg' ? null : therionSurfaceFiles(grid, request.epsg);
       const jpg = await terrainJpeg(grid, request);
+      if (request.format === 'therion-pair' && files) {
+        send([
+          { name: 'bitmap.jpg', blob: jpg },
+          { name: 'surface.txt', blob: new Blob([files.txt], { type: 'text/plain;charset=utf-8' }) },
+        ]);
+        return;
+      }
       if (files) {
         const encode = (text: string) => new TextEncoder().encode(text);
         const zip = terrainZip([
@@ -112,7 +121,7 @@ self.onmessage = async (event: MessageEvent<TerrainExportRequest>) => {
         name = 'surface.jpg';
       }
     }
-    self.postMessage({ blob, name, width: grid.width, height: grid.height, resampled: grid.resampled });
+    send([{ blob, name }]);
   } catch (error) {
     self.postMessage({ error: error instanceof Error ? error.message : String(error) });
   }

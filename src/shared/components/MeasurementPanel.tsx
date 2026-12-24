@@ -247,9 +247,10 @@ export const MeasurementPanel: React.FC<MeasurementPanelProps> = ({
             background: isDistance ? '#6366f1' : '#a855f7',
             padding: '2px 6px',
             borderRadius: '10px',
-            color: '#fff'
+            color: '#fff',
+            whiteSpace: 'nowrap'
           }}>
-            {stations.length} {t('measurePanel.pts')}
+            {`${stations.length} ${t('measurePanel.pts')}`}
           </span>
         </div>
 

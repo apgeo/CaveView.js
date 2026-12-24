@@ -59,8 +59,6 @@ const CameraMonitor = ({ controlsRef, onUpdate }: {
   const lastDistBucket = useRef(-1)
 
   useEffect(() => {
-    if (!onUpdate) return
-
     const checkUpdate = () => {
       const now = performance.now()
       if (now - lastTime.current < 60) return
@@ -92,7 +90,7 @@ const CameraMonitor = ({ controlsRef, onUpdate }: {
       lastDistBucket.current = distBucket
 
       const perspective = camera as THREE.PerspectiveCamera
-      onUpdate({
+      const snapshot: ViewerCameraSnapshot = {
         dist,
         fov: perspective.fov || 55,
         width: size.width,
@@ -103,7 +101,8 @@ const CameraMonitor = ({ controlsRef, onUpdate }: {
         position: camera.position.toArray() as [number, number, number],
         quaternion: camera.quaternion.toArray() as [number, number, number, number],
         target: target.toArray() as [number, number, number],
-      })
+      }
+      onUpdate?.(snapshot)
     }
 
     const timer = setInterval(checkUpdate, 100)
@@ -348,9 +347,9 @@ const NavigationHandler = ({
 };
 
 const CaveViewerNextGen = ({ 
-  cave, options: o, onStationClick, onCameraUpdate, onStatusChange, fitTrigger, 
+  cave, options: o, onStationClick, cameraStore, onStatusChange, fitTrigger, 
   selectedStations, activeProfilePoints, isMeasuringMode, manualConnection,
-  anomalies, activeAnomalyId, onSurfaceOffsetChange, lang = 'sk', preserveDrawingBuffer = true, onContextLost, cameraLink, pixelRatioCap = 1.5, powerPreference = 'high-performance'
+  anomalies, activeAnomalyId, onSurfaceOffsetChange, lang = 'sk', preserveDrawingBuffer = false, onContextLost, cameraLink, pixelRatioCap = 1.5, powerPreference = 'high-performance'
 }: CaveViewerNextGenProps) => {
   const [isMoving, setIsModelMoving] = useState(false)
   const [isFullyIdle, setIsFullyIdle] = useState(true)
@@ -362,7 +361,7 @@ const CaveViewerNextGen = ({
     const legCount = cave.segments?.length || 0;
     const stationCount = cave.stations?.length || 0;
     const pointCount = cave.pointCount || 0;
-    const scrapCount = cave.scraps?.length || 0;
+    const scrapCount = cave.scrapCount || cave.scraps?.length || 0;
     return legCount > 800 || stationCount > 800 || pointCount > 100000 || scrapCount > 80;
   }, [cave]);
   
@@ -562,7 +561,7 @@ const CaveViewerNextGen = ({
           />
         )}
 
-        {(o.showScraps || o.accurateScraps || o.scrapsWireframe) && cave.scraps?.length > 0 && (
+        {(o.showScraps || o.accurateScraps || o.scrapsWireframe) && ((cave.scraps?.length ?? 0) > 0 || (cave.prebuiltScrapBuffers?.vertexCount ?? 0) > 0) && (
           <Scraps 
             lang={lang as Language}
             cave={cave} 
@@ -776,7 +775,7 @@ const CaveViewerNextGen = ({
         onEnd={handleCameraMoveEnd}
         onChange={handleCameraChange}
       />
-      <CameraMonitor controlsRef={controlsRef} onUpdate={onCameraUpdate} />
+      <CameraMonitor controlsRef={controlsRef} onUpdate={cameraStore.publish} />
     </Canvas>
   )
 }

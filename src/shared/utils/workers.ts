@@ -5,9 +5,10 @@ import speleo from '@shared/workers/speleo.worker.ts?worker&url'
 import lidarPlanMap from '@shared/workers/lidarPlanMap.worker.ts?worker&url'
 import splayWall from '@v1/workers/splayWall.worker.ts?worker&url'
 import pointcloud from '@v2/parsers/pointcloud.worker.ts?worker&url'
+import terrainShading from '@shared/workers/terrainShading.worker.ts?worker&url'
 import { builtFileAddress } from './instanceRoot'
 
-const addresses = { parser, speleo, lidarPlanMap, splayWall, pointcloud }
+const addresses = { parser, speleo, lidarPlanMap, splayWall, pointcloud, terrainShading }
 
 export type WorkerKind = keyof typeof addresses
 

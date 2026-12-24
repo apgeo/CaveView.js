@@ -106,7 +106,7 @@ test.describe('assetBase', () => {
     const details = viewer.locator('.nav-panel').getByRole('button', { name: /Details/ })
     for (let i = 0; i < await details.count(); i++) await details.nth(i).click()
     await viewer.getByRole('switch', { name: RENDERED_WALLS }).click()
-    await expect.poll(() => watch.requested().filter(path => /cave_limestone/.test(path))).toEqual(['/files/assets/cave_limestone.png'])
+    await expect.poll(() => watch.requested().filter(path => /cave_limestone/.test(path))).toEqual(['/files/assets/cave_limestone.webp'])
     const requested = watch.requested()
     const own = requested.filter(path => /worker|\.woff2$|cave_limestone/.test(path))
     expect(own.filter(path => path.startsWith('/lib/'))).toEqual([])

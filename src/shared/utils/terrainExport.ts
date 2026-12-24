@@ -1,6 +1,10 @@
 import type { Calibration, CaveSurface, SurfaceTextureCalibration, Vec3 } from '@shared/types';
 
-export type TerrainExportFormat = 'tiff' | 'jpg' | 'therion';
+export type TerrainExportFormat = 'tiff' | 'jpg' | 'therion' | 'therion-pair';
+export interface TerrainExportFile { blob: Blob; name: string }
+export type TerrainExportResult =
+  | { error: string }
+  | { files: TerrainExportFile[]; width: number; height: number; resampled: boolean };
 export interface DownloadedSurfaceTexture {
   dataUrl: string;
   bbox: string;
