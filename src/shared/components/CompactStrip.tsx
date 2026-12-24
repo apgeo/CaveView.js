@@ -174,7 +174,7 @@ export const CompactStrip = memo(function CompactStrip(props: CompactStripProps)
     if (control === 'fullInterface') return fullInterface === 'host'
     return true
   }
-  const items = stripItems(controls, available, width, size)
+  const items = stripItems(controls, available, Math.max(0, width - size - GAP), size)
   const fits = (count: number) => count * size + Math.max(0, count - 1) * GAP + 2 * MARGIN <= width
 
   // A row too long for the viewer scrolls, and shows its end: the strip lies in the viewer's corner,
@@ -289,7 +289,9 @@ export const CompactStrip = memo(function CompactStrip(props: CompactStripProps)
       <Button key="viewIso" label={t('compact.viewIso')} icon={Axis3d} role="menuitem" onPress={() => { setOpen(null); onView('iso') }} size={size} />,
       ...(props.onFit ? [<Button key="fit" label={t('compact.fit')} icon={Scan} role="menuitem" onPress={() => { setOpen(null); props.onFit?.() }} size={size} />] : [])]
     // Fold the views into a menu where the row would not fit: about 26 controls side by side.
-    const foldViews = !fits(26)
+    const foldViews = !fits(23)
+    // Narrower still (a phone): the tools move into the More panel, and the separators and About go.
+    const narrow = !fits(17)
     const labelMode = opts.stationLabelMode && LABEL_MODES.includes(opts.stationLabelMode as typeof LABEL_MODES[number]) ? opts.stationLabelMode : 'short'
     const labelScale = opts.stationLabelScale ?? 1
     const more = (
@@ -297,6 +299,16 @@ export const CompactStrip = memo(function CompactStrip(props: CompactStripProps)
         <Button label={t('compact.more')} icon={Ellipsis} haspopup expanded={open === 'more'} size={size} onPress={() => setOpen(open === 'more' ? null : 'more')} />
         {open === 'more' && (
           <div className="lv-strip-menu lv-strip-more" role="dialog" aria-label={t('compact.more')}>
+            {narrow && <>
+              {props.onMeasure && <label className="lv-more-row">
+                <input type="checkbox" checked={Boolean(props.measuring)} onChange={() => { setOpen(null); props.onMeasure?.() }} />
+                <Ruler size={15} aria-hidden="true" /> {t('compact.measure')}
+              </label>}
+              <label className="lv-more-row">
+                <input type="checkbox" checked={Boolean(opts.showClipping)} onChange={() => setOpts(prev => ({ ...prev, showClipping: !prev.showClipping }))} />
+                <SlidersVertical size={15} aria-hidden="true" /> {t('compact.depthSlice')}
+              </label>
+            </>}
             <label className="lv-more-row">
               <input type="checkbox" checked={Boolean(opts.autoRotate)} onChange={() => setOpts(prev => ({ ...prev, autoRotate: !prev.autoRotate }))} />
               <RotateCw size={15} aria-hidden="true" /> {t('compact.autoRotate')}
@@ -329,7 +341,12 @@ export const CompactStrip = memo(function CompactStrip(props: CompactStripProps)
         )}
       </div>
     )
-    const sep = (key: string) => <span key={key} className="lv-strip-sep" aria-hidden="true" />
+    const sep = (key: string) => (narrow ? null : <span key={key} className="lv-strip-sep" aria-hidden="true" />)
+    const tools = narrow ? [] : [
+      ...(props.onMeasure ? [<Button key="measure" label={t('compact.measure')} icon={Ruler} pressed={Boolean(props.measuring)} onPress={props.onMeasure} size={size} />] : []),
+      <Button key="depthSlice" label={t('compact.depthSlice')} icon={SlidersVertical} pressed={Boolean(opts.showClipping)}
+        onPress={() => setOpts(prev => ({ ...prev, showClipping: !prev.showClipping }))} size={size} />,
+    ]
     const slimItems: ReactNode[] = [
       ...(foldViews ? [menu('views', Eye, viewMenuItems)] : viewList),
       sep('s1'),
@@ -339,12 +356,10 @@ export const CompactStrip = memo(function CompactStrip(props: CompactStripProps)
       ...(['stations', 'stationLabels'] as const).filter(has).map(c => slimLayer(c, false)),
       menu('layers', Layers, SLIM_LAYERS_MENU.filter(has).map(c => slimLayer(c, true))),
       sep('s3'),
-      ...(props.onMeasure ? [<Button key="measure" label={t('compact.measure')} icon={Ruler} pressed={Boolean(props.measuring)} onPress={props.onMeasure} size={size} />] : []),
-      <Button key="depthSlice" label={t('compact.depthSlice')} icon={SlidersVertical} pressed={Boolean(opts.showClipping)}
-        onPress={() => setOpts(prev => ({ ...prev, showClipping: !prev.showClipping }))} size={size} />,
+      ...tools,
       more,
       sep('s4'),
-      ...(['about', 'fullscreen', 'fullInterface'] as const).filter(available).map(control => render({ kind: 'control', control })),
+      ...(['about', 'fullscreen', 'fullInterface'] as const).filter(available).filter(c => !(narrow && c === 'about')).map(control => render({ kind: 'control', control })),
       slimToggle,
     ]
     return (
