@@ -2728,6 +2728,81 @@ try {
 
 	}
 
+	// legs drawn in colours of their own, read off the picture: a colour nothing else is drawn in
+
+	const coloured = await page5.evaluate( () => {
+
+		viewer.setLiveMarkers?.( [] );
+		viewer.walls = false;
+		viewer.scraps = false;
+
+		const canvas = viewer.container.querySelector( 'canvas' );
+		const copy = document.createElement( 'canvas' );
+
+		copy.width = canvas.width;
+		copy.height = canvas.height;
+
+		const context = copy.getContext( '2d', { willReadFrequently: true } );
+
+		// pixels that are far more magenta than anything of the theme
+
+		const magenta = () => {
+
+			viewer.renderView();
+			context.clearRect( 0, 0, copy.width, copy.height );
+			context.drawImage( canvas, 0, 0 );
+
+			const data = context.getImageData( 0, 0, copy.width, copy.height ).data;
+			let count = 0;
+
+			for ( let i = 0; i < data.length; i += 4 ) if ( data[ i ] > 150 && data[ i + 2 ] > 150 && data[ i + 1 ] < 60 ) count++;
+
+			return count;
+
+		};
+
+		const names = new Map();
+
+		viewer.forEachStation( station => { if ( station.connectionCount() > 0 ) names.set( station.id(), station.name() ); } );
+
+		const legs = [];
+
+		viewer.forEachStation( station => {
+
+			if ( station.connectionCount() === 0 ) return;
+
+			station.adjacentStationIds().forEach( id => { if ( id > station.id() && names.has( id ) ) legs.push( { to: station.name(), from: names.get( id ), color: '#ff00ff' } ); } );
+
+		} );
+
+		const before = viewer.shadingMode;
+		const plain = magenta();
+		const one = viewer.setLegColors( [ legs[ 0 ], { ...legs[ 1 ], to: 'no.such.station' } ] );
+		const all = viewer.setLegColors( legs );
+		const drawn = magenta();
+		const mode = viewer.shadingMode === CV2.SHADING_CUSTOM;
+
+		viewer.setLegColors( legs, { dashed: true } );
+
+		const dashed = magenta();
+
+		viewer.shadingMode = CV2.SHADING_SURVEY;
+
+		const other = magenta();
+
+		viewer.shadingMode = CV2.SHADING_CUSTOM;
+
+		const again = magenta();
+		const taken = viewer.setLegColors( null );
+
+		return { flag: CV2.LEG_COLORS === true, legs: legs.length, plain, one, all, drawn, mode, dashed, other, again, taken, restored: viewer.shadingMode === before, after: magenta() };
+
+	} );
+
+	check( 'setLegColors() colours the legs named, in either order, and passes over a station that is not there', coloured.flag && coloured.mode && coloured.one >= 1 && coloured.one < 5 && coloured.all >= coloured.legs, `one named: ${coloured.one}, all ${coloured.legs} named: ${coloured.all}` );
+	check( 'the legs are drawn in the colour given, whole or broken, and in it only while that shading is chosen', coloured.plain === 0 && coloured.drawn > 0 && coloured.dashed > 0 && coloured.dashed <= coloured.drawn && coloured.other === 0 && coloured.again > 0, `pixels: ${coloured.plain}, ${coloured.drawn}, broken ${coloured.dashed}, another shading ${coloured.other}, again ${coloured.again}` );
+	check( 'null takes the colours away and restores the shading there was', coloured.taken === 0 && coloured.restored && coloured.after === 0, `restored: ${coloured.restored}, pixels: ${coloured.after}` );
+
 	rejections4 += await page5.evaluate( () => smoke.rejections );
 
 	await fifth.close();

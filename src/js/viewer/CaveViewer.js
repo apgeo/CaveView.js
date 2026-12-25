@@ -2100,6 +2100,71 @@ class CaveViewer extends EventDispatcher {
 
 		};
 
+		// Draw legs of the cave each in a colour the application gives: an array of
+		// { from, to, color }, where from and to are references to the stations at its ends,
+		// in either order, and color a CSS colour. Every other leg is drawn in the colour of
+		// what is not selected. The option dashed draws the lines broken. The model is then in
+		// the shading SHADING_CUSTOM, until another is chosen; choosing that one again brings
+		// the colours back, and null takes them away and restores the shading there was. They
+		// belong to the model loaded, and go with it. A leg naming a station the model does not
+		// have is passed over. Returns how many of the model's legs were coloured, null with no
+		// survey loaded.
+
+		this.setLegColors = function ( legs, { dashed = false } = {} ) {
+
+			if ( survey === null ) return null;
+
+			const colours = new Map();
+			const stations = new Map();
+
+			// every station of a name, and not the one a path leads to: a survey may have the name
+			// of a station beside it, and a file may give one name to several stations
+
+			if ( legs !== null ) survey.stations.forEach( station => {
+
+				const name = station.getPath();
+
+				if ( stations.has( name ) ) stations.get( name ).push( station ); else stations.set( name, [ station ] );
+
+			} );
+
+			const named = ref => {
+
+				const node = stations.get( refName( ref ) ) ?? getNodeByRef( ref );
+
+				return Array.isArray( node ) ? node : node?.isStation() ? [ node ] : [];
+
+			};
+
+			const given = legs === null ? null : legs.flatMap( leg => {
+
+				const from = named( leg.from );
+				const to = named( leg.to );
+
+				// a name so common tells no leg from another
+
+				if ( from.length * to.length > 256 ) return [];
+
+				if ( ! colours.has( leg.color ) ) colours.set( leg.color, new Color( leg.color ) );
+
+				const colour = colours.get( leg.color );
+
+				// of the pairs only those that a leg joins are drawn
+
+				return from.flatMap( a => to.map( b => ( { from: a, to: b, colour } ) ) );
+
+			} );
+
+			const count = survey.setLegColours( given, dashed );
+
+			self.dispatchEvent( { type: 'change', name: 'shadingMode', value: survey.caveShading } );
+
+			renderView();
+
+			return count;
+
+		};
+
 		// settle the move a focus call is waiting on, if any. Cancelling a move ends it
 		// at its own target, signalling an end that cannot be told from an arrival, so a
 		// move that is abandoned part way is settled before anything cancels it.

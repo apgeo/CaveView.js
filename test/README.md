@@ -150,6 +150,9 @@ application that places points in the cave by pointing at its walls. It asserts 
 - a click on the walls with it on dispatches one `surface` event, at the point `pickSurface()`
   finds there;
 - a live marker given that point as `{ position }` is placed, and described with that point.
+- `CV2.LEG_COLORS` is true; `setLegColors()` colours the legs named, in either order, and passes over a
+  station the model does not have; the legs named are drawn in the colour given and no other is; null
+  restores the shading there was; and the colours come back with `CV2.SHADING_CUSTOM`.
 
 The last assertion is that none of the pages raised an uncaught error, left a rejection
 unhandled or opened a dialog.

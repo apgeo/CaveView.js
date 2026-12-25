@@ -10,6 +10,10 @@ export const LIVE_MARKER_OFFSETS = true;
 // a point given by its coordinates, { position }
 export const SURFACE_PICKING = true;
 
+// what a host can ask of this build: legs drawn each in a colour the application gives,
+// setLegColors()
+export const LEG_COLORS = true;
+
 // what a host can ask of this build: a station under a finger or a pen is selected, and
 // the 'station' event dispatched, when the contact ends as a tap rather than as it begins
 export const STATION_SELECTED_ON_TAP = true;

@@ -260,6 +260,23 @@ is not selected.</p>
 	<dt>reference</dt><dd><span>string</span> or <span>Array</span>The name of the survey section.</dd>
 </dl>
 
+<h4>setLegColors( &lt;legs&gt; [, &lt;options&gt;] )</h4>
+<p>Draw legs of the cave each in a colour of its own, for an application that has a figure for each - a
+flow, a temperature, how well a leg closes. Every other leg is drawn in the colour of what is not
+selected. The model is then in the shading CV2.SHADING_CUSTOM until another is chosen; setting
+shadingMode to that value again brings the colours back. They belong to the model loaded and go with it.
+A 'change' event named 'shadingMode' is dispatched.</p>
+<p>Returns the number of the model's legs that were given a colour, 0 after the colours are taken away and
+null if no model is loaded. <code>CV2.LEG_COLORS</code> is true in a build that has this method.</p>
+<h5>Parameters</h5>
+<dl>
+	<dt>legs</dt><dd><span>Array</span> of <span>Object</span>s with the properties from and to, the names of
+	the stations at the ends of a leg in either order, and color, a CSS colour. A leg naming a station the
+	model does not have is passed over. Null takes the colours away and restores the shading there was
+	before them.</dd>
+	<dt>options</dt><dd><span>Object</span>dashed: whether the lines are drawn broken, false by default.</dd>
+</dl>
+
 <h4>setStationMedia( &lt;source&gt; )</h4>
 <p>Supply images to be displayed for stations. A strip of thumbnails is displayed at the left edge of the model, or next to
 the station where the configuration asks for that (stationMediaPlacement), when the pointer comes to rest on a station that has images - which requires the
