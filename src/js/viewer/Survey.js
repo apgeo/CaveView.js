@@ -29,6 +29,17 @@ const __v0 = new Vector3();
 const __v1 = new Vector3();
 const __v2 = new Vector3();
 
+// a leg by the places of its ends, the same in either direction
+
+function legKey ( a, b ) {
+
+	const ka = `${a.x},${a.y},${a.z}`;
+	const kb = `${b.x},${b.y},${b.z}`;
+
+	return ka < kb ? `${ka};${kb}` : `${kb};${ka}`;
+
+}
+
 class Survey extends Object3D {
 
 	constructor ( ctx, surveyData ) {
@@ -44,6 +55,14 @@ class Survey extends Object3D {
 		this.projection = null;
 		this.projectionWGS84 = null;
 		this.caveShading = SHADING_HEIGHT;
+
+		// colours an application has given to single legs, by the places of their two ends -
+		// see setLegColours()
+
+		this.legColours = null;
+		this.legColoursDashed = false;
+		this.shadingBeforeColours = SHADING_HEIGHT;
+
 		this.surfaceShading = SHADING_SINGLE;
 		this.duplicateShading = SHADING_DUPLICATE;
 		this.wallsMode = false;
@@ -1324,9 +1343,65 @@ class Survey extends Object3D {
 
 	setLegCustomColor ( mesh, dashed, filterConnected ) {
 
-		mesh.setShading( this.selection.getIds(), _colourSegment, 'basic', dashed, filterConnected );
+		const legColours = this.legColours;
+		const others = this.ctx.cfg.themeColor( 'shading.unselected' );
 
-		function _colourSegment() {}
+		mesh.setShading( this.selection.getIds(), _colourSegment, 'basic', dashed || this.legColoursDashed, filterConnected );
+
+		function _colourSegment ( vertices, colors, v1, v2 ) {
+
+			if ( legColours === null ) return;
+
+			const colour = legColours.get( legKey( vertices[ v1 ], vertices[ v2 ] ) ) ?? others;
+
+			colour.toArray( colors, v1 * 3 );
+			colour.toArray( colors, v2 * 3 );
+
+		}
+
+	}
+
+	// draw legs each in a colour of its own: an array of { from, to, colour }, two station
+	// nodes and a Color. They are kept by where the stations are and not by the number of
+	// the leg, which changes when the model is cut to a section, nor by the station, as one
+	// place can have several names. Returns how many legs of the model were given a colour.
+
+	setLegColours ( given, dashed ) {
+
+		const legs = this.features.get( LEG_CAVE );
+
+		if ( given === null || legs === undefined ) {
+
+			this.legColours = null;
+			this.legColoursDashed = false;
+
+			if ( this.caveShading === SHADING_CUSTOM ) this.setShadingMode( this.shadingBeforeColours, false );
+
+			return 0;
+
+		}
+
+		if ( this.caveShading !== SHADING_CUSTOM ) this.shadingBeforeColours = this.caveShading;
+
+		const legColours = new Map();
+
+		given.forEach( leg => legColours.set( legKey( leg.from, leg.to ), leg.colour ) );
+
+		this.legColours = legColours;
+		this.legColoursDashed = dashed;
+
+		this.setShadingMode( SHADING_CUSTOM, false );
+
+		const vertices = legs.legVertices;
+		let count = 0;
+
+		for ( let v = 0, l = vertices.length; v < l; v += 2 ) {
+
+			if ( legColours.has( legKey( vertices[ v ], vertices[ v + 1 ] ) ) ) count++;
+
+		}
+
+		return count;
 
 	}
 

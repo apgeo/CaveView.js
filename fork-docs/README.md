@@ -11,6 +11,7 @@ event and option, the fork's included, is `docs/reference.html`.
 | [station-pictures.md](station-pictures.md) | pictures attached to stations, the strip that shows them, camera markers, failures |
 | [live-markers-and-trails.md](live-markers-and-trails.md) | markers for people or teams, moving them, collapsing, labels; routes drawn along the survey; replaying a log |
 | [picking-points.md](picking-points.md) | the point of the walls a reader clicks, and markers placed at a point by its coordinates |
+| [leg-colours.md](leg-colours.md) | legs drawn each in a colour the application gives |
 | [toolbar-and-layout.md](toolbar-and-layout.md) | the toolbar; size classes, phones and touch; label size; fullscreen; reduced motion |
 | [comparing-surveys.md](comparing-surveys.md) | several files in one viewer, labels and colours, hiding sections, linking two viewers' views |
 | [capture.md](capture.md) | rendering the view frame by frame, for a movie |
