@@ -36,6 +36,8 @@ viewer tells a host comes as one of its events. The authoritative declarations a
 | `whenDrawn()` | `Promise<{ openId }>` | See [`whenDrawn()`](#whendrawn). |
 | `close()` | `void` | Takes the model off (raising `closed` if one was shown) and ends an open under way, which rejects `cancelled`. |
 | `setChrome(level)` | `void` | Switches the interface level: `'full'`, `'compact'` or `'none'`. See [interface-levels.md](interface-levels.md). |
+| `setCompactToolbar(toolbar)` | `void` | Shows the small strip (`'strip'`) or the slim toolbar (`'slim'`) in the compact interface; kept while another level is shown. Raises no event. See [the slim toolbar](interface-levels.md#the-slim-toolbar). |
+| `getCompactToolbar()` | `'strip' \| 'slim'` | Which of the two the compact interface shows, or would show. |
 | `setLanguage(code)` | `void` | Switches the interface language; the same reading as the `language` mount option. |
 | `resize()` | `void` | Sizes the drawing surface to the element as it is now. The viewer watches its element itself; this is for a host that restyles and must not wait a frame. |
 | `destroy()` | `void` | Ends the viewer. See [embedding.md](embedding.md#destroying-a-viewer). |
@@ -245,6 +247,7 @@ Subscribe with `viewer.on(type, listener)`.
 | `options` | `{ changed }` | The reader changed options with the viewer's own controls, or an open changed them (a point cloud or mesh turns stations, legs and splays off; the next survey model gives the host's layers back). Told once the open has ended, after `loaded`. Never for `setOptions`. |
 | `fullscreen` | `{ on, requested? }` | The element went into the whole screen or came out; `requested: true` is a request to the host under `fullscreen: 'host'`. |
 | `fullInterface` | `FullInterfaceRequest` | The reader pressed "Open the full viewer" on the compact strip (`fullInterface: 'host'`). |
+| `compactToolbar` | `{ toolbar }` | The reader switched between the small strip and the slim toolbar (`'strip'` or `'slim'`). Never for `setCompactToolbar`. |
 | `liveMarker`, `mediaOpen` | — | Declared; never raised by this build. |
 
 `pointer` is `'mouse'`, `'touch'` or `'pen'`. Coordinates are the file's own, in metres: east, north, up.
@@ -312,6 +315,7 @@ works in this build. A host reads it and hides or greys out what is missing inst
 | `fullInterface` | the `fullInterface` option, strip control and event | slx.8 |
 | `fullControls` | the `fullControls` option | slx.9 |
 | `build` | the `build` member of the `ready` answer | slx.10 |
+| `slimToolbar` | the slim toolbar: the `compactToolbar` option and event, `setCompactToolbar`, `getCompactToolbar`, the `slimToolbar` strip control | slx.14 |
 
 Two things depend on the file, not the build, and are therefore not capabilities: whether a format gives
 full station names (`ready.formats[ext].stationRefs` before a load, `loaded.stationRefs` after it) and

@@ -55,6 +55,7 @@ for assistive technology, so the strip reads the same in any page language.
 | `about` | "About this viewer": a small panel with the name, version and release, and the build's details on a press (slx.10); left out of the narrowest row (slx.11) | always where it fits |
 | `fullscreen` | The whole screen, on or off | `fullscreen` is not `'off'` |
 | `fullInterface` | "Open the full viewer" | `fullInterface: 'host'` |
+| `slimToolbar` | "Slim toolbar": switches to the [slim toolbar](#the-slim-toolbar), whose own last control, "Back to the small strip", switches back (slx.14) | always; last |
 
 A layer control with nothing behind it in the model on screen (see `loaded.layers`) is left out, even from
 a host's own list. Changes made with the strip are the reader's: they raise `options` and, for the views,
@@ -69,9 +70,10 @@ folds by the viewer's width (not the window's), watching the element as it resiz
 2. else the five views folded into one "views" menu;
 3. else the layers folded into a "layers" menu too;
 4. else that row without the About control (slx.11), which the full interface also offers — so a phone's
-   seven 44 px buttons, 336 px with the margins, do not push the layers menu out of a viewer narrower than that.
+   seven 44 px buttons, 336 px with the margins, do not push the layers menu out of a viewer narrower than that;
+5. else that row without the projection too (slx.14), which the slim toolbar offers in its "More" panel.
 
-Projection, colouring, fullscreen and "Open the full viewer" are never folded. A button is 32 px for a
+Colouring, fullscreen, "Open the full viewer" and the switch to the slim toolbar are never folded. A button is 32 px for a
 mouse and 44 px on a coarse pointer (a touch screen). When even the most folded row is wider than the
 viewer, the row scrolls and shows its end, so fullscreen and "Open the full viewer" stay in view.
 
@@ -83,10 +85,59 @@ Menus are not modal: they open on a press and close on a press outside them or o
 mount(el, { chrome: 'compact', compactControls: ['viewPlan', 'viewNorth', 'shading', 'fullscreen'] })
 ```
 
-A host's list is shown as given: in its order, one button each, never folded into menus. A control the
+A host's list is shown as given: in its order, one button each, never folded into menus. A list that does
+not name `slimToolbar` offers no switch to the slim toolbar, and no way back from it. A control the
 model has nothing behind, `fullscreen` under `fullscreen: 'off'` and `fullInterface` under
 `fullInterface: 'off'` are still left out. A name that is no control, or a name given twice, fails `mount`
 with `invalid_argument`. An empty list gives an empty strip.
+
+## The slim toolbar
+
+From slx.14 the compact interface has a second row, the slim toolbar: the strip grown into a toolbar, for a
+viewer that wants more than the strip's quick controls without the full interface's panels. The strip
+stays what a compact viewer starts with; its last control, "Slim toolbar", switches to the slim toolbar, and
+the slim toolbar's last control, "Back to the small strip", switches back.
+
+| Group | Controls |
+|---|---|
+| Views | plan, the four elevations, "3D view", "Fit the model" |
+| Look | projection, the colouring menu |
+| Layers | stations, station names, and a menu of splays, passage walls, drawn walls, entrances, centreline, fixed stations, bounding box and grid (each where the model has something behind it) |
+| Tools | "Measure between stations" (distance, horizontal distance, height difference, slope and azimuth between two pressed stations, in the measurement panel), "Depth slice" (the horizontal slice with its slider) |
+| More | a panel: rotate by itself with its speed, label size, what labels show (short names, full names, altitudes), the rotation gizmo |
+| End | About, fullscreen, "Open the full viewer" (where offered), "Back to the small strip" |
+
+It folds by its width and the pointer, as the strip does:
+
+1. every group in a row of its own controls, the groups divided by a thin line;
+2. else the views in a "Views" menu;
+3. else (a phone with a mouse-sized pointer, about 360 px) no lines and no About control, and the two tools
+   in the "More" panel;
+4. else (a phone's finger-sized controls) the station layers in the layers menu too, and the projection in
+   the "More" panel; a 360 px phone then has seven 44 px buttons, 342 px with the margins.
+
+When even that does not fit, the row scrolls and shows its end.
+
+```js
+mount(el, { chrome: 'compact', compactToolbar: 'slim' })   // start with the slim toolbar
+viewer.setCompactToolbar('strip')                           // the host switches; no event
+viewer.on('compactToolbar', ({ toolbar }) => remember(toolbar)) // the reader switched
+```
+
+- `compactToolbar: 'strip' | 'slim'` (mount option, default `'strip'`) is the row a compact viewer starts with;
+  another value fails `mount` with `invalid_argument`.
+- `setCompactToolbar(toolbar)` changes it, and `getCompactToolbar()` reads it. Both work at every level; the
+  choice is kept while `full` or `none` is shown, and applied when the viewer is `compact` again.
+- The `compactToolbar` event `{ toolbar }` is raised when the reader presses the switch, never for
+  `setCompactToolbar`. The viewer stores nothing; a host that wants the reader's choice to last passes it as
+  `compactToolbar` the next time it mounts a viewer.
+- A host's `compactControls` list chooses the strip's controls only. The slim toolbar lays itself out, and
+  reads the list just for whether it names `slimToolbar`: without it there is no way back to the strip.
+- Changes made with it are the reader's, as on the strip: `options` and `view` events follow. Measuring and
+  the depth slice are drawn by the viewer and report nothing new to the host.
+- Capability `slimToolbar`.
+
+The page `/e2e/host/toolbars.html` of the development server shows both rows of one model at three widths.
 
 ## Fullscreen
 
