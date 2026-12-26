@@ -1383,7 +1383,7 @@ test.describe('the compact interface', () => {
     expect(labels).toEqual([
       'Stations', 'Station names', 'Splays', 'Passage walls from the survey', 'Drawn walls',
       'Plan', 'Elevation looking north', 'Elevation looking east', 'Elevation looking south', 'Elevation looking west',
-      'Orthographic projection', 'Colouring', 'About this viewer', 'Fullscreen',
+      'Orthographic projection', 'Colouring', 'About this viewer', 'Fullscreen', 'Slim toolbar',
     ])
     // Pictures with names as tooltips, no words on the strip itself.
     expect((await strip.innerText()).trim()).toBe('')
@@ -1424,19 +1424,19 @@ test.describe('the compact interface', () => {
 
   test('in a narrow viewer the views, then the layers, fold into menus, and the strip stays inside the viewer', async ({ page }) => {
     await openControllerPage(page)
-    await page.evaluate(() => { document.getElementById('box-a')!.style.width = '360px'; document.getElementById('box-a')!.style.height = '640px' })
+    await page.evaluate(() => { document.getElementById('box-a')!.style.width = '440px'; document.getElementById('box-a')!.style.height = '640px' })
     await mountViewer(page, 'box-a', { chrome: 'compact' })
     await showModel(page, 'box-a', SIMPLE)
-    // At a phone's width, for a mouse, the views go into a menu and the layers stay single buttons.
+    // A little wider than a phone, for a mouse, the views go into a menu and the layers stay single buttons.
     expect(await box(page, 'box-a').getByRole('toolbar').getByRole('button').evaluateAll(b => b.map(x => x.getAttribute('aria-label')))).toEqual([
       'Stations', 'Station names', 'Splays', 'Passage walls from the survey', 'Drawn walls', 'Views', 'Orthographic projection', 'Colouring',
-      'About this viewer', 'Fullscreen',
+      'About this viewer', 'Fullscreen', 'Slim toolbar',
     ])
     await page.evaluate(() => { document.getElementById('box-b')!.style.width = '300px'; document.getElementById('box-b')!.style.height = '640px' })
     await mountViewer(page, 'box-b', { chrome: 'compact' })
     await showModel(page, 'box-b', SIMPLE)
     const strip = box(page, 'box-b').getByRole('toolbar', { name: 'View controls' })
-    expect(await strip.getByRole('button').evaluateAll(b => b.map(x => x.getAttribute('aria-label')))).toEqual(['Layers', 'Views', 'Orthographic projection', 'Colouring', 'About this viewer', 'Fullscreen'])
+    expect(await strip.getByRole('button').evaluateAll(b => b.map(x => x.getAttribute('aria-label')))).toEqual(['Layers', 'Views', 'Orthographic projection', 'Colouring', 'About this viewer', 'Fullscreen', 'Slim toolbar'])
     const area = (await box(page, 'box-b').boundingBox())!
     const bar = (await strip.boundingBox())!
     expect(bar.x).toBeGreaterThanOrEqual(area.x)
@@ -1476,13 +1476,13 @@ test.describe('the full viewer in a window of the host\'s', () => {
   const OPEN_FULL = 'Open the full viewer'
   const labels = (page: Page, id: string) => box(page, id).getByRole('toolbar').getByRole('button').evaluateAll(b => b.map(x => x.getAttribute('aria-label')))
 
-  test('fullInterface host: the compact strip offers it last; off by default, never in the full interface, and where a host\'s list puts it', async ({ page }) => {
+  test('fullInterface host: the compact strip offers it after fullscreen; off by default, never in the full interface, and where a host\'s list puts it', async ({ page }) => {
     await openControllerPage(page)
     await mountViewer(page, 'box-a', { chrome: 'compact', fullInterface: 'host' })
     await mountViewer(page, 'box-b', { chrome: 'compact' })
     await showModel(page, 'box-a', SIMPLE)
     await showModel(page, 'box-b', SIMPLE)
-    expect((await labels(page, 'box-a')).slice(-2)).toEqual(['Fullscreen', OPEN_FULL])
+    expect((await labels(page, 'box-a')).slice(-3)).toEqual(['Fullscreen', OPEN_FULL, 'Slim toolbar'])
     await expect(box(page, 'box-b').getByRole('toolbar')).toBeVisible()
     await expect(box(page, 'box-b').getByRole('button', { name: OPEN_FULL })).toHaveCount(0)
     expect(value<{ capabilities: string[] }>(await call(page, 'box-a', 'getCapabilities')).capabilities).toContain('fullInterface')
@@ -1591,8 +1591,9 @@ test.describe('the full viewer in a window of the host\'s', () => {
     await page.evaluate(() => { const b = document.getElementById('box-b')!; b.style.width = '200px'; b.style.height = '420px' })
     await mountViewer(page, 'box-b', { chrome: 'compact', fullInterface: 'host' })
     await showModel(page, 'box-b', SIMPLE)
-    // Too narrow even for both menus: the About control gives way, the whole interface still says it.
-    expect(await labels(page, 'box-b')).toEqual(['Layers', 'Views', 'Orthographic projection', 'Colouring', 'Fullscreen', OPEN_FULL])
+    // Too narrow even for both menus: the About control gives way, the whole interface still says it, and
+    // the projection, which the slim toolbar still offers.
+    expect(await labels(page, 'box-b')).toEqual(['Layers', 'Views', 'Colouring', 'Fullscreen', OPEN_FULL, 'Slim toolbar'])
     // Seen without scrolling: inside the strip's visible part, and the strip inside the viewer.
     const seen = await box(page, 'box-b').getByRole('button', { name: OPEN_FULL }).evaluate(button => {
       const strip = button.closest('[role="toolbar"]')!.getBoundingClientRect()

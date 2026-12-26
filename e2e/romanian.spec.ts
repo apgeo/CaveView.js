@@ -274,6 +274,20 @@ test.describe('the interface in Romanian', () => {
     await page.screenshot({ path: info.outputPath('compact-colouring.png') })
     await page.keyboard.press('Escape')
 
+    // The slim toolbar, its layers menu and its More panel.
+    await strip.getByRole('button', { name: ro.compact.slimOn }).click()
+    await strip.getByRole('button', { name: ro.compact.layers, exact: true }).click()
+    await expect(box(page, 'box-a').getByRole('menu', { name: ro.compact.layers })).toBeVisible()
+    await expectRomanian(page, 'the slim toolbar\'s layers menu')
+    await page.keyboard.press('Escape')
+    await strip.getByRole('button', { name: ro.compact.more }).click()
+    await expect(box(page, 'box-a').getByRole('dialog', { name: ro.compact.more })).toBeVisible()
+    await expectRomanian(page, 'the slim toolbar\'s More panel')
+    await page.screenshot({ path: info.outputPath('compact-slim-more.png') })
+    await page.keyboard.press('Escape')
+    await strip.getByRole('button', { name: ro.compact.slimOff }).click()
+    await expect(strip.getByRole('button', { name: ro.compact.slimOn })).toBeVisible()
+
     // A narrow viewer folds the views and the layers into menus.
     await page.evaluate(() => { const b = document.getElementById('box-b')!; b.style.width = '300px'; b.style.height = '640px' })
     await mountViewer(page, 'box-b', { chrome: 'compact', language: 'en' })

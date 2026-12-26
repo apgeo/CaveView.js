@@ -28,6 +28,7 @@ export interface EventTypes {
   options: { changed: Record<string, unknown> }; fullscreen: { on: boolean; requested?: boolean }
   fullInterface: { camera: { azimuth: number; polar: number; zoom: number; target: { x: number; y: number; z: number }; projection: string } | null
     mark: string | null; options: Record<string, unknown>; shading: string }
+  compactToolbar: { toolbar: 'strip' | 'slim' }
 }
 
 interface HostPage {
