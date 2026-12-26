@@ -11,7 +11,7 @@ import {
 import { indexModel, type ModelIndex } from './modelIndex'
 import { BUILD_INFO } from '@shared/version'
 import {
-  changedOptions, fromViewOptions, HONOURED, readTheme, readViewOptions, sameTheme, SHADINGS, toViewOptions,
+  changedOptions, fromViewOptions, HONOURED, readCompactToolbar, readTheme, readViewOptions, sameTheme, SHADINGS, toViewOptions,
 } from './viewOptions'
 
 // The controller a host page holds: the calls it makes and the events it hears, kept apart from the
@@ -41,14 +41,14 @@ export const CAPABILITIES: readonly string[] = fixed([
   'open', 'chrome.full', 'chrome.none', 'language', 'stationPick',
   'chrome.compact', 'close', 'progress', 'drawn', 'options', 'theme', 'views', 'camera', 'fullscreen',
   'surveyTree', 'stationList', 'resolveRef', 'focus', 'mark', 'sections', 'legPick', 'entrancePick', 'fullInterface',
-  'fullControls', 'build',
+  'fullControls', 'build', 'slimToolbar',
 ])
 
 export const LANGUAGES: readonly Language[] = fixed(Object.keys(languages) as Language[])
 
 const EVENTS: readonly (keyof ControllerEvents)[] = [
   'ready', 'loaded', 'error', 'station', 'progress', 'closed', 'drawn', 'leg', 'entrance', 'view', 'options',
-  'fullscreen', 'fullInterface', 'liveMarker', 'mediaOpen',
+  'fullscreen', 'fullInterface', 'compactToolbar', 'liveMarker', 'mediaOpen',
 ]
 
 /** What a viewer's options are before its instance runs: the application's own, as a host reads them. */
@@ -489,6 +489,9 @@ export function createController(host: ControllerHost): Controller {
         shading: options.shading,
       })
     },
+    compactToolbar(toolbar) {
+      emit('compactToolbar', { toolbar })
+    },
   }
 
   const refsShown = () => shownFormat !== null && FORMATS[shownFormat]?.stationRefs === true
@@ -669,6 +672,16 @@ export function createController(host: ControllerHost): Controller {
       alive()
       const chrome = readChrome(level)
       link.update(host.stationPopupGiven ? { chrome } : { chrome, stationPopup: chrome !== 'none' })
+    },
+
+    setCompactToolbar(toolbar) {
+      alive()
+      link.update({ compactToolbar: readCompactToolbar(toolbar) })
+    },
+
+    getCompactToolbar() {
+      alive()
+      return link.getSettings().compactToolbar
     },
 
     setLanguage(code: string) {

@@ -67,7 +67,7 @@ function setUp(settings: Partial<HostSettings> = {}) {
   })
   const controller = createController({ link, element: document.createElement('div'), drawing: true, version: '1', teardown: () => {} })
   const events: { type: string; event: unknown }[] = []
-  for (const type of ['progress', 'closed', 'drawn', 'leg', 'entrance', 'view', 'options', 'fullscreen', 'fullInterface', 'error', 'loaded'] as const) {
+  for (const type of ['progress', 'closed', 'drawn', 'leg', 'entrance', 'view', 'options', 'fullscreen', 'fullInterface', 'compactToolbar', 'error', 'loaded'] as const) {
     controller.on(type, event => events.push({ type, event }))
   }
   /** Opens a model and has the instance show it. */
@@ -456,5 +456,31 @@ describe('fullInterface', () => {
     link.attach(instance)
     link.reports.fullInterface?.()
     expect(asked(events)).toEqual([{ camera: null, mark: null, options: controller.getOptions(), shading: 'single' }])
+  })
+})
+
+describe('compactToolbar', () => {
+  const switched = (events: { type: string; event: unknown }[]) => events.filter(e => e.type === 'compactToolbar').map(e => e.event)
+
+  it('starts as the mount says, and is changed by the host with no event', () => {
+    const { link, controller, events } = setUp({ chrome: 'compact' })
+    expect(controller.getCompactToolbar()).toBe('strip')
+    controller.setCompactToolbar('slim')
+    expect(link.getSettings().compactToolbar).toBe('slim')
+    expect(controller.getCompactToolbar()).toBe('slim')
+    expect(switched(events)).toEqual([])
+    expect(() => controller.setCompactToolbar('wide' as never)).toThrowError(expect.objectContaining({ code: 'invalid_argument' }))
+    expect(controller.getCompactToolbar()).toBe('slim')
+    expect(setUp({ chrome: 'compact', compactToolbar: 'slim' }).controller.getCompactToolbar()).toBe('slim')
+  })
+
+  it('tells the host of the reader\'s switch, and keeps it across another chrome level', () => {
+    const { link, controller, events } = setUp({ chrome: 'compact' })
+    link.update({ compactToolbar: 'slim' })
+    link.reports.compactToolbar?.('slim')
+    expect(switched(events)).toEqual([{ toolbar: 'slim' }])
+    controller.setChrome('full')
+    controller.setChrome('compact')
+    expect(controller.getCompactToolbar()).toBe('slim')
   })
 })

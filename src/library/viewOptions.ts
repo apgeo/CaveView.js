@@ -3,7 +3,7 @@ import type { LegShading, ViewerOptions } from '@shared/types'
 import { legShadingOf } from '@shared/utils/legShading'
 export { themeColours } from '@shared/host/theme'
 import { readColour } from './colour'
-import { ControllerError, type CompactControl, type MountOptions, type Shading, type Theme, type ViewOptions } from './api'
+import { ControllerError, type CompactControl, type CompactToolbar, type MountOptions, type Shading, type Theme, type ViewOptions } from './api'
 
 // The options a host reads and sets, put into the viewer's own terms and back. A host's names are
 // the ones CaveView, ThIDE and the plugin already use; the viewer's are its application's.
@@ -156,7 +156,7 @@ export function sameTheme(a: HostTheme, b: HostTheme): boolean {
 
 export const COMPACT_CONTROLS: readonly CompactControl[] = [
   'stations', 'stationLabels', 'splays', 'walls', 'scraps', 'entrances',
-  'viewPlan', 'viewNorth', 'viewEast', 'viewSouth', 'viewWest', 'projection', 'shading', 'fullscreen', 'fullInterface', 'about',
+  'viewPlan', 'viewNorth', 'viewEast', 'viewSouth', 'viewWest', 'projection', 'shading', 'fullscreen', 'fullInterface', 'about', 'slimToolbar',
 ]
 
 export function readCompactControls(list: unknown): readonly StripControl[] | null {
@@ -169,6 +169,12 @@ export function readCompactControls(list: unknown): readonly StripControl[] | nu
     seen.add(item as string)
   }
   return Object.freeze([...(list as StripControl[])])
+}
+
+export function readCompactToolbar(value: unknown, what = 'a compact toolbar'): CompactToolbar {
+  if (value === undefined && what === 'compactToolbar') return 'strip'
+  if (value !== 'strip' && value !== 'slim') fail(`${what} is 'strip' or 'slim'`)
+  return value as CompactToolbar
 }
 
 const FULL_CONTROL_GROUPS = ['export', 'surfaceImage', 'languages'] as const
@@ -201,6 +207,7 @@ export function readDisplayOptions(options: MountOptions) {
     pixelRatioCap: cap ?? 1.5,
     powerPreference: oneOf('powerPreference', options.powerPreference, ['default', 'high-performance', 'low-power'] as const, 'default'),
     toolbarPlacement: oneOf('toolbarPlacement', options.toolbarPlacement, ['top', 'bottom'] as const, 'top'),
+    compactToolbar: readCompactToolbar(options.compactToolbar, 'compactToolbar'),
     fullscreen: oneOf('fullscreen', options.fullscreen, ['self', 'host', 'off'] as const, 'self'),
     fullInterface: oneOf('fullInterface', options.fullInterface, ['host', 'off'] as const, 'off'),
     stationPopup: options.stationPopup,

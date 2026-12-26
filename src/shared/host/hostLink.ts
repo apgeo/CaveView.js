@@ -14,7 +14,10 @@ export type HostChrome = 'full' | 'compact' | 'none'
 export type StripControl =
   | 'stations' | 'stationLabels' | 'splays' | 'walls' | 'scraps' | 'entrances'
   | 'viewPlan' | 'viewNorth' | 'viewEast' | 'viewSouth' | 'viewWest'
-  | 'projection' | 'shading' | 'fullscreen' | 'fullInterface' | 'about'
+  | 'projection' | 'shading' | 'fullscreen' | 'fullInterface' | 'about' | 'slimToolbar'
+
+/** The two rows the compact interface can show: the small strip, or the slim toolbar grown from it. */
+export type CompactToolbar = 'strip' | 'slim'
 
 /** The look an instance is drawn in: the dark or the light one, with colours of the host's own. */
 export interface HostTheme {
@@ -33,6 +36,8 @@ export interface HostSettings {
   /** The controls of the compact strip, in order; null lets the instance choose by its width. */
   compactControls: readonly StripControl[] | null
   toolbarPlacement: 'top' | 'bottom'
+  /** Which row the compact interface shows; the reader switches it with the `slimToolbar` control. */
+  compactToolbar: CompactToolbar
   /** What the fullscreen controls do: the instance's element fills the screen, the host is asked, or nothing. */
   fullscreen: 'self' | 'host' | 'off'
   /** Whether the compact strip offers to open the whole interface elsewhere: 'host' asks the host to, 'off' offers nothing. */
@@ -66,6 +71,7 @@ export function hostSettings(given: Pick<HostSettings, 'chrome' | 'language' | '
   return {
     compactControls: null,
     toolbarPlacement: 'top',
+    compactToolbar: 'strip',
     fullscreen: 'self',
     fullInterface: 'off',
     fullControls: ALL_FULL_CONTROLS,
@@ -198,6 +204,8 @@ export interface HostReports {
   fullscreen(on: boolean, requested?: boolean): void
   /** The reader asked, with the compact strip's control, for the whole interface in a window of the host's. */
   fullInterface(): void
+  /** The reader switched the compact interface between the small strip and the slim toolbar. */
+  compactToolbar(toolbar: CompactToolbar): void
 }
 
 /**

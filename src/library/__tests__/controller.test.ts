@@ -47,7 +47,7 @@ describe('ready', () => {
       'open', 'chrome.full', 'chrome.none', 'language', 'stationPick',
       'chrome.compact', 'close', 'progress', 'drawn', 'options', 'theme', 'views', 'camera', 'fullscreen',
       'surveyTree', 'stationList', 'resolveRef', 'focus', 'mark', 'sections', 'legPick', 'entrancePick', 'fullInterface',
-      'fullControls', 'build',
+      'fullControls', 'build', 'slimToolbar',
     ])
     expect(info.build).toMatchObject({
       release: expect.stringMatching(/^v\d+\.\d+\.\d+-slx\.\d+$/),
@@ -397,7 +397,7 @@ describe('members this build does not have yet', () => {
     for (const name of later) expect(await code(members[name]() as Promise<unknown>), name).toBe('unsupported')
     // Nothing of the interface is left without an answer of one of the two kinds.
     const first = [
-      'whenReady', 'getCapabilities', 'on', 'open', 'setChrome', 'setLanguage', 'resize', 'destroy',
+      'whenReady', 'getCapabilities', 'on', 'open', 'setChrome', 'setCompactToolbar', 'getCompactToolbar', 'setLanguage', 'resize', 'destroy',
       'whenDrawn', 'close', 'getOptions', 'setOptions', 'setTheme', 'setView', 'resetView', 'getCamera', 'setCamera', 'setFullscreen',
       'getSurveyTree', 'getStations', 'getStation', 'resolveRef', 'focusStation', 'focusSurvey', 'markStation', 'clearMark',
       'setSectionVisible', 'showAllSections', 'getHiddenSections',

@@ -50,6 +50,7 @@ export function mount(el: HTMLElement, options: MountOptions = {}): Controller {
     preserveDrawingBuffer: options.preserveDrawingBuffer ?? false,
     compactControls: display.compactControls,
     toolbarPlacement: display.toolbarPlacement,
+    compactToolbar: display.compactToolbar,
     fullscreen: display.fullscreen,
     fullInterface: display.fullInterface,
     fullControls: display.fullControls,

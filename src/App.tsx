@@ -1,6 +1,6 @@
 import { NavigationSidebar } from '@shared/components/NavigationSidebar/NavigationSidebar';
 import { activeRecorders, drawingSurfaces, inFullscreen, instanceElement, type HandedModel, instanceEvents, instanceRoot, instanceSize, isInShadowRoot, isTyping, keyboardEvents, OPEN_DIALOG, requestView, SET_VIEW_EVENT, type SetViewDetail } from '@shared/utils/instanceRoot'
-import { ALL_FULL_CONTROLS, LoadFailure, type HostLink, type HostSettings, type ShownModel } from '@shared/host/hostLink'
+import { ALL_FULL_CONTROLS, LoadFailure, type CompactToolbar, type HostLink, type HostSettings, type ShownModel } from '@shared/host/hostLink'
 import { describeLeg, describeModel, describeStation, modelLayers } from '@shared/host/modelReport'
 import { themeColours } from '@shared/host/theme'
 import { sectionMask } from '@shared/utils/sectionMask'
@@ -2869,6 +2869,10 @@ export default function App({ mounted }: AppProps = {}) {
   const [fullscreenOn, setFullscreenOn] = useState(false)
   // The host opens the whole interface in a window of its own; the viewer only asks.
   const reportFullInterface = useCallback(() => link?.reports.fullInterface?.(), [link])
+  const switchCompactToolbar = useCallback((toolbar: CompactToolbar) => {
+    link?.update({ compactToolbar: toolbar })
+    link?.reports.compactToolbar?.(toolbar)
+  }, [link])
   useEffect(() => {
     if (!link) return
     let on = isHostFullscreen()
@@ -4211,7 +4215,7 @@ export default function App({ mounted }: AppProps = {}) {
                 )}
 
                 {/* Dedicated Measurement Panel (Distance or Polygon Mode) */}
-                {measurementMode !== 'off' && showChrome && (
+                {measurementMode !== 'off' && (showChrome || compactChrome) && (
                   <MeasurementPanel
                     mode={measurementMode}
                     stations={selectedStations}
@@ -4277,11 +4281,20 @@ export default function App({ mounted }: AppProps = {}) {
                     fullInterface={hostSettings.fullInterface}
                     onFullInterface={reportFullInterface}
                     onView={preset => { void cameraDriverRef.current?.goToView(preset, true).catch(() => {}) }}
+                    toolbar={hostSettings.compactToolbar}
+                    onToolbar={switchCompactToolbar}
+                    onFit={() => requestView(anchorRef.current, 'fit')}
+                    measuring={isMeasuringMode}
+                    onMeasure={() => {
+                      setOpts(p => ({ ...p, autoRotate: false }))
+                      setMeasurementMode(prev => (prev === 'off' ? 'distance' : 'off'))
+                      setSelectedStations([])
+                    }}
                   />
                 )}
 
                 {/* ─── Floating Z-Slice Overlay Slider ─── */}
-                {showChrome && <FloatingClippingSlider
+                {(showChrome || compactChrome) && <FloatingClippingSlider
                   cave={cave}
                   opts={opts}
                   setOpts={setOpts}

@@ -67,6 +67,15 @@ export interface MountOptions {
    * into two menus when a row of single buttons would not fit.
    */
   compactControls?: readonly CompactControl[]
+  /**
+   * Which row the compact interface starts with: 'strip' (the default), the small strip; or 'slim',
+   * the slim toolbar grown from it, with all the views, more layers, measuring between stations, a
+   * depth slice and a "More" panel of settings. The reader switches between the two with the
+   * `slimToolbar` control (see `compactControls`), and `setCompactToolbar` does from the host. The
+   * slim toolbar lays itself out by its width and the pointer; a host's `compactControls` list is
+   * read there only for whether it names `slimToolbar`, which offers the way back to the strip.
+   */
+  compactToolbar?: CompactToolbar
   /** Where the compact strip lies. Default 'top'. */
   toolbarPlacement?: 'top' | 'bottom'
   /**
@@ -127,7 +136,9 @@ export interface FullControls {
 export type CompactControl =
   | 'stations' | 'stationLabels' | 'splays' | 'walls' | 'scraps' | 'entrances'
   | 'viewPlan' | 'viewNorth' | 'viewEast' | 'viewSouth' | 'viewWest'
-  | 'projection' | 'shading' | 'fullscreen' | 'fullInterface' | 'about'
+  | 'projection' | 'shading' | 'fullscreen' | 'fullInterface' | 'about' | 'slimToolbar'
+
+export type CompactToolbar = 'strip' | 'slim'
 
 /** Level views are named by the way the camera faces: 'north' looks north. */
 export type ViewName = 'plan' | 'north' | 'east' | 'south' | 'west' | 'below' | 'iso'
@@ -189,6 +200,13 @@ export interface Controller {
    */
   open(file: { name: string; bytes: ArrayBuffer | Uint8Array }): Promise<LoadedInfo>
   setChrome(level: ChromeLevel): void
+  /**
+   * Shows the small strip or the slim toolbar in the compact interface; kept while another chrome
+   * level is shown, and applied when it is 'compact' again. Raises no `compactToolbar` event.
+   */
+  setCompactToolbar(toolbar: CompactToolbar): void
+  /** Which of the two rows the compact interface shows, or would show at the level 'compact'. */
+  getCompactToolbar(): CompactToolbar
   setLanguage(code: string): void
   /**
    * Sizes the drawing surface to the mount element as it is now. The viewer also watches the
@@ -462,6 +480,12 @@ export interface ControllerEvents {
    * from the same place; the host hands it the same model's bytes itself. Raises no `view`.
    */
   fullInterface: FullInterfaceRequest
+  /**
+   * The reader switched the compact interface between the small strip and the slim toolbar, with
+   * the `slimToolbar` control; never raised by `setCompactToolbar`. A host that wants the reader's
+   * choice kept passes it as `compactToolbar` the next time it mounts a viewer.
+   */
+  compactToolbar: { toolbar: CompactToolbar }
   liveMarker: { ids: string[]; pointer: Pointer }
   mediaOpen: { ref: string; index: number; entry: MediaEntry }
 }
