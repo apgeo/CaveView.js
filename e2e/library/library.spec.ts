@@ -224,7 +224,9 @@ for (const model of [SIMPLE, SURFACE]) {
     ].join('\n') + '\n')
     const stripButton = /^BUTTON\|\|(Stations|Station names|Splays|Passage walls from the survey|Drawn walls|Entrances|Plan|Elevation looking \w+|Orthographic projection|Colouring|Layers|Views)\|/
     expect(strip.pressed.filter(label => stripButton.test(label)).length, 'strip controls pressed').toBeGreaterThanOrEqual(11)
-    expect(phone.pressed.filter(label => stripButton.test(label)).length, 'strip controls pressed at a phone\'s width').toBeGreaterThanOrEqual(7)
+    // At a phone's width the strip, with its switch to the slim toolbar at the end, folds the station
+    // layers into the layers menu too; the slim toolbar shows them again.
+    expect(phone.pressed.filter(label => stripButton.test(label)).length, 'strip controls pressed at a phone\'s width').toBeGreaterThanOrEqual(6)
     // Every item of every menu: the six colourings, and at the phone's width the five views too.
     expect(stripMenus, 'strip menu items pressed').toHaveLength(6)
     expect(phoneMenus.length, 'strip menu items pressed at a phone\'s width').toBeGreaterThanOrEqual(11)
