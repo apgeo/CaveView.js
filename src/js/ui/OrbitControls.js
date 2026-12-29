@@ -109,7 +109,19 @@ class OrbitControls extends EventDispatcher {
 
 			const currentDistance = this.target.distanceTo( camera.position );
 
-			const mSize = Math.max( range.x, range.y );
+			// a model with no size in plan is measured by its height: a single shaft. One with
+			// no size at all - a single station, with walls about it or without - has nothing
+			// to be measured by, and is left without limits. Dividing by its size gave a least
+			// distance that was infinite, and the first drag a camera that was not a number.
+
+			const mSize = Math.max( range.x, range.y ) || range.z;
+
+			if ( ! ( mSize > 0 && currentDistance > 0 ) ) {
+
+				this.clearLimits();
+				return;
+
+			}
 
 			let scale = 2;
 
@@ -120,7 +132,7 @@ class OrbitControls extends EventDispatcher {
 
 			// for orthographic camera
 			this.minZoom = 1 / scale;
-			this.maxZoom = Math.max( range.x, range.y );
+			this.maxZoom = mSize;
 
 		};
 
